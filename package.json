@@ -1,0 +1,5 @@
+{
+  "name": "paperwork",
+  "private": true,
+  "web-types": "./shadleaf.web-types.json"
+}

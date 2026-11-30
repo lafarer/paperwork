@@ -1,0 +1,41 @@
+[versions]
+archunit = "1.5.1"
+htmx-spring-boot-thymeleaf="6.0.1"
+java = "25"
+pdfbox = "3.0.8"
+shadleaf-spring-boot-starter="1.0.3"
+spring-modulith = "2.1.2"
+springBoot = "4.1.2"
+sqlite-jdbc = "3.54.1.0"
+webjars-htmx="4.0.1"
+
+[libraries]
+# Platforms (BOMs) - these carry the versions for every module below them.
+spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "springBoot" }
+spring-modulith-bom = { module = "org.springframework.modulith:spring-modulith-bom", version.ref = "spring-modulith" }
+
+# Spring Boot - versions come from spring-boot-bom.
+spring-boot-devtools = { module = "org.springframework.boot:spring-boot-devtools" }
+spring-boot-starter-validation = { module = "org.springframework.boot:spring-boot-starter-validation" }
+spring-boot-starter-thymeleaf  ={ module = "org.springframework.boot:spring-boot-starter-thymeleaf" }
+spring-boot-starter-thymeleaf-test  = { module = "org.springframework.boot:spring-boot-starter-thymeleaf-test" }
+spring-boot-starter-webmvc = { module = "org.springframework.boot:spring-boot-starter-webmvc" }
+spring-boot-starter-webmvc-test = { module = "org.springframework.boot:spring-boot-starter-webmvc-test" }
+
+# Spring Modulith - versions come from spring-modulith-bom.
+spring-modulith-starter-core = { module = "org.springframework.modulith:spring-modulith-starter-core" }
+spring-modulith-starter-test = { module = "org.springframework.modulith:spring-modulith-starter-test" }
+
+# Non Spring Boot - versions come from spring-boot-bom.
+webjars-locator-lite = { module = "org.webjars:webjars-locator-lite" }
+lombok = { module = "org.projectlombok:lombok" }
+
+# Non Spring Boot
+archunit-junit5 = { module = "com.tngtech.archunit:archunit-junit5", version.ref = "archunit" }
+htmx-spring-boot-thymeleaf = { module = "io.github.wimdeblauwe:htmx-spring-boot-thymeleaf", version.ref = "htmx-spring-boot-thymeleaf" }
+pdfbox = { module = "org.apache.pdfbox:pdfbox", version.ref = "pdfbox" }
+shadleaf-spring-boot-starter = { module = "io.github.wimdeblauwe:shadleaf-spring-boot-starter", version.ref = "shadleaf-spring-boot-starter" }
+webjars-htmx = { module = "org.webjars.npm:htmx.org", version.ref = "webjars-htmx" }
+
+[plugins]
+spring-boot-plugin = { id = "org.springframework.boot", version.ref = "springBoot" }

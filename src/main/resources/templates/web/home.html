@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sl="https://shadleaf.dev/sl"
+      th:replace="~{web/layout/main :: layout(title=~{::title}, pageTitle=#{nav_home}, breadcrumb=~{::breadcrumb}, content=~{::main})}">
+<head>
+    <title th:text="#{app_title}">Paperwork</title>
+</head>
+<body>
+<th:block th:ref="breadcrumb">
+    <sl:breadcrumb-item>
+        <sl:breadcrumb-page th:text="#{nav_home}">Home</sl:breadcrumb-page>
+    </sl:breadcrumb-item>
+</th:block>
+<main>
+    <sl:empty>
+        <sl:empty-header>
+            <sl:empty-media variant="icon"><sl:icon name="house"/></sl:empty-media>
+            <sl:empty-title level="2" th:text="#{home_empty_title}">Nothing here yet</sl:empty-title>
+            <sl:empty-description th:text="#{home_empty_description}">
+                Paperwork will show your documents here once it starts watching the inbox.
+            </sl:empty-description>
+        </sl:empty-header>
+    </sl:empty>
+</main>
+</body>
+</html>

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sl="https://shadleaf.dev/sl"
+      th:fragment="layout(title, pageTitle, breadcrumb, content)"
+      th:with="scripts=${scripts?:null}">
+<head>
+    <meta charset="UTF-8">
+    <th:block th:replace="${title}"/>
+    <th:block th:replace="~{sl/layout :: theme-script}"></th:block>
+    <th:block th:replace="~{sl/layout :: assets}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/application.css}">
+
+    <th:block th:if="${_csrf != null}">
+        <meta name="_csrf" th:content="${_csrf.token}"/>
+        <meta name="_csrf_header" th:content="${_csrf.headerName}"/>
+    </th:block>
+    <script defer th:src="@{/webjars/htmx.org/dist/htmx.min.js}"></script>
+</head>
+<body hx-boost="true">
+
+<sl:skip-link/>
+<sl:sidebar-provider>
+    <sl:sidebar variant="floating" collapsible="icon">
+        <sl:sidebar-header>
+            <sl:sidebar-menu>
+                <sl:sidebar-menu-item>
+                    <sl:sidebar-menu-button th:href="@{/}" size="lg">
+                        <sl:slot name="icon-start"><sl:icon name="leaf"/></sl:slot>
+                        <strong>Paperwork</strong>
+                    </sl:sidebar-menu-button>
+                </sl:sidebar-menu-item>
+            </sl:sidebar-menu>
+        </sl:sidebar-header>
+        <sl:sidebar-content>
+
+        </sl:sidebar-content>
+        <sl:sidebar-footer>
+
+        </sl:sidebar-footer>
+    </sl:sidebar>
+    <sl:sidebar-inset>
+        <sl:site-header>
+            <sl:sidebar-trigger/>
+            <sl:separator orientation="vertical"/>
+            <sl:breadcrumb>
+                <sl:breadcrumb-list>
+                    <th:block th:replace="${breadcrumb}"></th:block>
+                </sl:breadcrumb-list>
+            </sl:breadcrumb>
+        </sl:site-header>
+        <div class="page">
+            <h1 th:text="${pageTitle}"></h1>
+            <div th:replace="${content}"></div>
+        </div>
+    </sl:sidebar-inset>
+</sl:sidebar-provider>
+
+<sl:toaster/>
+<div id="modal-root"></div>
+
+<th:block th:if="${scripts != null}">
+    <th:block th:replace="${scripts}"/>
+</th:block>
+
+</body>
+</html>
