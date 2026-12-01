@@ -1,8 +1,12 @@
 package be.lafargue.paperwork.web;
 
-import be.lafargue.paperwork.inbox.DocumentFormat;
+import be.lafargue.paperwork.core.document.DocumentFormat;
+import be.lafargue.paperwork.extraction.ExtractionQueue;
+import be.lafargue.paperwork.inbox.InboxEntry;
 import be.lafargue.paperwork.inbox.InboxFiles;
 import be.lafargue.paperwork.inbox.InboxScanner;
+import be.lafargue.paperwork.storage.Analysis;
+import be.lafargue.paperwork.storage.AnalysisStore;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.NoSuchFileException;
@@ -25,21 +29,26 @@ public class InboxController {
 
   private final InboxScanner inboxScanner;
   private final InboxFiles inboxFiles;
+  private final AnalysisStore analysisStore;
+  private final ExtractionQueue extractionQueue;
 
-  public InboxController(InboxScanner inboxScanner, InboxFiles inboxFiles) {
+  public InboxController(
+      InboxScanner inboxScanner, InboxFiles inboxFiles, AnalysisStore analysisStore, ExtractionQueue extractionQueue) {
     this.inboxScanner = inboxScanner;
     this.inboxFiles = inboxFiles;
+    this.analysisStore = analysisStore;
+    this.extractionQueue = extractionQueue;
   }
 
   @GetMapping("/inbox")
   public String inbox(Model model) {
-    model.addAttribute("rows", rows());
+    addRowsAndProgress(model);
     return "web/inbox/list";
   }
 
   @GetMapping("/inbox/list")
   public String list(Model model) {
-    model.addAttribute("rows", rows());
+    addRowsAndProgress(model);
     return "web/inbox/list :: list";
   }
 
@@ -69,36 +78,71 @@ public class InboxController {
   }
 
   @DeleteMapping("/inbox/file/{*path}")
-  public ResponseEntity<Void> deleteFile(@PathVariable String path) {
-    return delete(stripLeadingSlash(path));
+  public String deleteFile(@PathVariable String path, Model model) {
+    deleteOrNotFound(stripLeadingSlash(path));
+    addProgress(model);
+    return "web/inbox/status :: progress";
   }
 
   @PostMapping("/inbox/delete")
   public String deleteAndRedirect(@RequestParam String relativePath) {
-    delete(relativePath);
+    deleteOrNotFound(relativePath);
     return "redirect:/inbox";
   }
 
-  private ResponseEntity<Void> delete(String relativePath) {
+  @PostMapping("/inbox/reanalyze")
+  public String reanalyze(@RequestParam String relativePath, Model model) {
+    InboxEntry entry = entryOf(relativePath);
+    if (entry.format() == null) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+    }
+    extractionQueue.reanalyze(entry.sha256(), entry.relativePath(), inboxFiles.resolve(entry.relativePath()), entry.format());
+    model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
+    addProgress(model);
+    return "web/inbox/status :: reanalyzeResponse";
+  }
+
+  private void deleteOrNotFound(String relativePath) {
     try {
       inboxScanner.delete(relativePath);
-      return ResponseEntity.ok().build();
     } catch (NoSuchFileException e) {
-      return ResponseEntity.notFound().build();
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, null, e);
     } catch (IOException | IllegalArgumentException e) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, null, e);
     }
   }
 
+  private void addRowsAndProgress(Model model) {
+    List<InboxRow> rows = rows();
+    model.addAttribute("rows", rows);
+    addProgress(model, rows);
+  }
+
+  private void addProgress(Model model) {
+    addProgress(model, rows());
+  }
+
+  private void addProgress(Model model, List<InboxRow> rows) {
+    model.addAttribute("totalCount", rows.stream().filter(InboxRow::supported).count());
+    model.addAttribute(
+        "analyzedCount", rows.stream().filter(row -> row.extractionStatus() == Analysis.Status.EXTRACTED).count());
+  }
+
   private List<InboxRow> rows() {
-    return inboxScanner.entries().stream().map(InboxRow::of).toList();
+    return inboxScanner.entries().stream()
+        .map(entry -> InboxRow.of(entry, analysisStore.find(entry.sha256())))
+        .toList();
   }
 
   private InboxRow rowOf(String relativePath) {
+    InboxEntry entry = entryOf(relativePath);
+    return InboxRow.of(entry, analysisStore.find(entry.sha256()));
+  }
+
+  private InboxEntry entryOf(String relativePath) {
     return inboxScanner.entries().stream()
         .filter(entry -> entry.relativePath().equals(relativePath))
         .findFirst()
-        .map(InboxRow::of)
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
   }
 

@@ -1,10 +1,12 @@
 package be.lafargue.paperwork.web;
 
-import be.lafargue.paperwork.inbox.DocumentFormat;
+import be.lafargue.paperwork.core.document.DocumentFormat;
 import be.lafargue.paperwork.inbox.InboxEntry;
+import be.lafargue.paperwork.storage.Analysis;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
@@ -17,20 +19,28 @@ public record InboxRow(
     long size,
     DocumentFormat format,
     String unsupportedExtension,
-    boolean duplicate) {
+    boolean duplicate,
+    Analysis.Status extractionStatus,
+    String extractionErrorMessage) {
 
   public boolean supported() {
     return format != null;
   }
 
-  public static InboxRow of(InboxEntry entry) {
+  public boolean canReanalyze() {
+    return extractionStatus == Analysis.Status.EXTRACTED || extractionStatus == Analysis.Status.ERROR;
+  }
+
+  public static InboxRow of(InboxEntry entry, Optional<Analysis> analysis) {
     return new InboxRow(
         entry.relativePath(),
         encode(entry.relativePath()),
         entry.size(),
         entry.format(),
         entry.unsupportedExtension(),
-        entry.duplicate());
+        entry.duplicate(),
+        analysis.map(Analysis::status).orElse(null),
+        analysis.map(Analysis::errorMessage).orElse(null));
   }
 
   private static String encode(String relativePath) {

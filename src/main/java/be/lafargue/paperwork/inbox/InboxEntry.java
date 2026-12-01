@@ -1,5 +1,6 @@
 package be.lafargue.paperwork.inbox;
 
+import be.lafargue.paperwork.core.document.DocumentFormat;
 import java.time.Instant;
 
 /**

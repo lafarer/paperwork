@@ -1,4 +1,4 @@
-package be.lafargue.paperwork.inbox;
+package be.lafargue.paperwork.core.document;
 
 import java.util.Arrays;
 import java.util.List;

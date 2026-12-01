@@ -29,6 +29,8 @@
         </sl:alert-title>
     </sl:alert>
 
+    <span th:replace="~{web/inbox/status :: status}"></span>
+
     <form method="post" th:action="@{/inbox/delete}">
         <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
         <sl:button type="submit" variant="destructive" th:text="#{inbox_action_delete}">

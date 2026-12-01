@@ -30,7 +30,12 @@ class FileSystemInboxFilesTest {
             List.of(".*", "._*", "@eaDir", "#recycle", "Thumbs.db", "desktop.ini"),
             Duration.ofSeconds(5),
             Duration.ofSeconds(5),
-            tempDir.resolve("archive").toString());
+            tempDir.resolve("archive").toString(),
+            tempDir.resolve("data").toString(),
+            2,
+            Duration.ofSeconds(120),
+            "tesseract",
+            "fra+nld+eng");
     inboxFiles = new FileSystemInboxFiles(properties);
   }
 

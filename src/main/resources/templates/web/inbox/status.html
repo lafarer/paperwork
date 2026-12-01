@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sl="https://shadleaf.dev/sl">
+<body>
+<!--/*
+  Extraction status badge + "re-analyze" button for one document (${row}). Shared between the
+  inbox list (inside a row) and the preview page, and returned as-is by POST /inbox/reanalyze so
+  the click gives immediate feedback instead of waiting for the next list poll (architecture.md
+  6.2, 6.3).
+*/-->
+<span th:fragment="status" class="extraction-status">
+    <sl:badge th:if="${row.extractionStatus() != null and row.extractionStatus().name() == 'WAITING'}"
+              variant="outline" th:text="#{inbox_status_waiting}">
+        En cours d'analyse
+    </sl:badge>
+    <sl:badge th:if="${row.extractionStatus() != null and row.extractionStatus().name() == 'EXTRACTED'}"
+              th:text="#{inbox_status_extracted}">
+        Extrait
+    </sl:badge>
+    <sl:badge th:if="${row.extractionStatus() != null and row.extractionStatus().name() == 'ERROR'}"
+              variant="destructive" th:attr="title=${row.extractionErrorMessage()}"
+              th:text="#{inbox_status_error}">
+        Erreur d'analyse
+    </sl:badge>
+    <sl:button size="sm" variant="outline" th:if="${row.canReanalyze()}"
+               hx-target="closest .extraction-status" hx-swap="outerHTML"
+               th:attr="hx-post=@{/inbox/reanalyze(relativePath=${row.relativePath()})}"
+               th:text="#{inbox_action_reanalyze}">
+        Ré-analyser
+    </sl:button>
+</span>
+
+<!--/*
+  Out-of-band refresh of the progress line (list.html's #inbox-progress): always rendered (even
+  with empty text when totalCount is 0), so swapping it by id also clears stale text instead of
+  leaving a non-matching element untouched.
+*/-->
+<p th:fragment="progress" id="inbox-progress" hx-swap-oob="true"
+   th:text="${totalCount > 0} ? #{inbox_progress(${analyzedCount}, ${totalCount})} : ''">
+</p>
+
+<!--/* POST /inbox/reanalyze's response: the swapped-in status (main target) plus the OOB progress refresh. */-->
+<th:block th:fragment="reanalyzeResponse">
+    <span th:replace="~{::status}"></span>
+    <p th:replace="~{::progress}"></p>
+</th:block>
+</body>
+</html>

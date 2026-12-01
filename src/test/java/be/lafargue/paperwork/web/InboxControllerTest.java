@@ -1,23 +1,32 @@
 package be.lafargue.paperwork.web;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import be.lafargue.paperwork.inbox.DocumentFormat;
+import be.lafargue.paperwork.core.document.DocumentFormat;
+import be.lafargue.paperwork.core.text.ExtractedText;
+import be.lafargue.paperwork.extraction.ExtractionQueue;
 import be.lafargue.paperwork.inbox.InboxEntry;
 import be.lafargue.paperwork.inbox.InboxFiles;
 import be.lafargue.paperwork.inbox.InboxScanner;
+import be.lafargue.paperwork.storage.Analysis;
+import be.lafargue.paperwork.storage.AnalysisStore;
 import java.io.ByteArrayInputStream;
 import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -31,6 +40,8 @@ class InboxControllerTest {
 
   @MockitoBean private InboxScanner inboxScanner;
   @MockitoBean private InboxFiles inboxFiles;
+  @MockitoBean private AnalysisStore analysisStore;
+  @MockitoBean private ExtractionQueue extractionQueue;
 
   @Test
   void listsSupportedUnsupportedAndDuplicateEntries() throws Exception {
@@ -116,9 +127,78 @@ class InboxControllerTest {
   }
 
   @Test
+  void deleteImmediatelyRefreshesTheProgressCountOutOfBand() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(new InboxEntry("remaining.pdf", 1024, Instant.now(), "sha-remaining", DocumentFormat.PDF, null, false)));
+    given(analysisStore.find("sha-remaining"))
+        .willReturn(
+            Optional.of(Analysis.extracted("sha-remaining", "remaining.pdf", ExtractedText.from(List.of()), Instant.now())));
+
+    mockMvc
+        .perform(delete("/inbox/file/facture.pdf"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("hx-swap-oob")))
+        .andExpect(content().string(containsString("id=\"inbox-progress\"")))
+        .andExpect(content().string(containsString("1 of 1 analyzed")));
+  }
+
+  @Test
   void deleteOfAMissingFileReturnsNotFound() throws Exception {
     willThrow(new NoSuchFileException("facture.pdf")).given(inboxScanner).delete("facture.pdf");
 
     mockMvc.perform(delete("/inbox/file/facture.pdf")).andExpect(status().isNotFound());
+  }
+
+  @Test
+  void progressCountsOnlySupportedDocumentsAndOnlyExtractedAsAnalyzed() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(
+                new InboxEntry("a.pdf", 1024, Instant.now(), "sha-a", DocumentFormat.PDF, null, false),
+                new InboxEntry("b.pdf", 1024, Instant.now(), "sha-b", DocumentFormat.PDF, null, false),
+                new InboxEntry("c.heic", 1024, Instant.now(), "sha-c", null, "heic", false)));
+    given(analysisStore.find("sha-a"))
+        .willReturn(Optional.of(Analysis.extracted("sha-a", "a.pdf", ExtractedText.from(List.of()), Instant.now())));
+    given(analysisStore.find("sha-b")).willReturn(Optional.of(Analysis.waiting("sha-b", "b.pdf", Instant.now())));
+
+    mockMvc
+        .perform(get("/inbox"))
+        .andExpect(status().isOk())
+        .andExpect(model().attribute("totalCount", 2L))
+        .andExpect(model().attribute("analyzedCount", 1L));
+  }
+
+  @Test
+  void reanalyzeTriggersTheQueueAndImmediatelyShowsTheWaitingStatus() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
+    given(inboxFiles.resolve("facture.pdf")).willReturn(Path.of("/inbox/facture.pdf"));
+    given(analysisStore.find("abc123"))
+        .willReturn(Optional.of(Analysis.waiting("abc123", "facture.pdf", Instant.now())));
+
+    mockMvc
+        .perform(post("/inbox/reanalyze").param("relativePath", "facture.pdf"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("Analyzing...")))
+        .andExpect(content().string(not(containsString("Re-analyze"))));
+
+    verify(extractionQueue).reanalyze("abc123", "facture.pdf", Path.of("/inbox/facture.pdf"), DocumentFormat.PDF);
+  }
+
+  @Test
+  void reanalyzeOfAnUnsupportedDocumentReturnsNotFound() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(List.of(new InboxEntry("photo.heic", 2048, Instant.now(), "def456", null, "heic", false)));
+
+    mockMvc.perform(post("/inbox/reanalyze").param("relativePath", "photo.heic")).andExpect(status().isNotFound());
+  }
+
+  @Test
+  void reanalyzeOfAnUnknownPathReturnsNotFound() throws Exception {
+    given(inboxScanner.entries()).willReturn(List.of());
+
+    mockMvc.perform(post("/inbox/reanalyze").param("relativePath", "facture.pdf")).andExpect(status().isNotFound());
   }
 }

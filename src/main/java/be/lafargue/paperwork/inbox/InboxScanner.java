@@ -1,6 +1,8 @@
 package be.lafargue.paperwork.inbox;
 
 import be.lafargue.paperwork.config.PaperworkProperties;
+import be.lafargue.paperwork.core.document.DocumentFormat;
+import be.lafargue.paperwork.extraction.ExtractionQueue;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import java.io.IOException;
@@ -11,9 +13,11 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -33,6 +37,7 @@ public class InboxScanner {
   private final InboxFiles inboxFiles;
   private final PaperworkProperties properties;
   private final Clock clock;
+  private final ExtractionQueue extractionQueue;
 
   private final Map<String, Candidate> candidates = new HashMap<>();
   private final Map<String, HashCacheEntry> hashCache = new HashMap<>();
@@ -46,10 +51,12 @@ public class InboxScanner {
             return thread;
           });
 
-  public InboxScanner(InboxFiles inboxFiles, PaperworkProperties properties, Clock clock) {
+  public InboxScanner(
+      InboxFiles inboxFiles, PaperworkProperties properties, Clock clock, ExtractionQueue extractionQueue) {
     this.inboxFiles = inboxFiles;
     this.properties = properties;
     this.clock = clock;
+    this.extractionQueue = extractionQueue;
   }
 
   @PostConstruct
@@ -128,9 +135,17 @@ public class InboxScanner {
               format.orElse(null),
               format.isPresent() ? null : DocumentFormat.extensionOf(ref.relativePath()),
               hashCounts.get(stableFile.sha256()) > 1));
+      format.ifPresent(
+          value ->
+              extractionQueue.enqueueIfNew(
+                  stableFile.sha256(), ref.relativePath(), inboxFiles.resolve(ref.relativePath()), value));
     }
     entries.sort(Comparator.comparing(InboxEntry::relativePath));
     published.set(List.copyOf(entries));
+
+    Set<String> sha256sStable = new HashSet<>();
+    stableFiles.forEach(stableFile -> sha256sStable.add(stableFile.sha256()));
+    extractionQueue.pruneAnalysesExcept(sha256sStable);
   }
 
   private String hashOf(InboxFileRef ref) {

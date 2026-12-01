@@ -53,7 +53,8 @@ public class FileSystemInboxFiles implements InboxFiles {
     Files.createDirectories(root);
   }
 
-  private Path resolve(String relativePath) {
+  @Override
+  public Path resolve(String relativePath) {
     Path resolved = root.resolve(relativePath).normalize();
     if (!resolved.startsWith(root) || resolved.equals(root)) {
       throw new IllegalArgumentException("Path escapes the inbox root: " + relativePath);

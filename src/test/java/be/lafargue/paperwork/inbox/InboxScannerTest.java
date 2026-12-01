@@ -3,6 +3,10 @@ package be.lafargue.paperwork.inbox;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import be.lafargue.paperwork.config.PaperworkProperties;
+import be.lafargue.paperwork.core.text.ExtractedText;
+import be.lafargue.paperwork.extraction.ExtractionQueue;
+import be.lafargue.paperwork.extraction.FixedTextExtractor;
+import be.lafargue.paperwork.storage.InMemoryAnalysisStore;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -33,9 +37,17 @@ class InboxScannerTest {
             List.of(".*", "._*", "@eaDir", "#recycle", "Thumbs.db", "desktop.ini"),
             Duration.ofSeconds(5),
             Duration.ofSeconds(5),
-            tempDir.resolve("archive").toString());
+            tempDir.resolve("archive").toString(),
+            tempDir.resolve("data").toString(),
+            2,
+            Duration.ofSeconds(120),
+            "tesseract",
+            "fra+nld+eng");
     clock = new MutableClock(Instant.parse("2026-01-01T10:00:00Z"));
-    scanner = new InboxScanner(new FileSystemInboxFiles(properties), properties, clock);
+    ExtractionQueue extractionQueue =
+        new ExtractionQueue(
+            new FixedTextExtractor(ExtractedText.from(List.of())), new InMemoryAnalysisStore(), properties, clock);
+    scanner = new InboxScanner(new FileSystemInboxFiles(properties), properties, clock, extractionQueue);
   }
 
   @Test

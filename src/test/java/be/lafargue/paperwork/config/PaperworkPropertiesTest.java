@@ -20,6 +20,11 @@ class PaperworkPropertiesTest {
     String userHome = System.getProperty("user.home");
     assertThat(properties.inbox()).isEqualTo(userHome + "/paperwork/inbox");
     assertThat(properties.archive()).isEqualTo(userHome + "/paperwork/archive");
+    assertThat(properties.data()).isEqualTo(userHome + "/.paperwork");
+    assertThat(properties.ocrWorkers()).isEqualTo(2);
+    assertThat(properties.ocrTimeout()).isEqualTo(Duration.ofSeconds(120));
+    assertThat(properties.tesseractCommand()).isEqualTo("tesseract");
+    assertThat(properties.tesseractLanguages()).isEqualTo("fra+nld+eng");
     assertThat(properties.inboxScanDelay()).isEqualTo(Duration.ofSeconds(5));
     assertThat(properties.inboxStableDelay()).isEqualTo(Duration.ofSeconds(5));
     assertThat(properties.inboxIgnore()).contains(".*", "Thumbs.db");

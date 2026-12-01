@@ -29,6 +29,7 @@ Ce document décrit la structure du code et les décisions techniques. Le besoin
 ```
 paperwork/
 ├── core/                       pur, sans Spring
+│   ├── document/                format de fichier (DocumentFormat), partagé par inbox/extraction/storage/web
 │   ├── text/                   normalisation, correspondance texte normalisé ↔ original
 │   ├── naming/                 slugification, modèles de nom et de chemin, suffixe _2
 │   ├── dates/                  reconnaissance des dates, libellés, présélection

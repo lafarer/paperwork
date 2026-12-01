@@ -17,6 +17,7 @@ class PaperworkApplicationTests {
   static void paperworkFolders(DynamicPropertyRegistry registry) {
     registry.add("paperwork.inbox", () -> tempDir.resolve("inbox").toString());
     registry.add("paperwork.archive", () -> tempDir.resolve("archive").toString());
+    registry.add("paperwork.data", () -> tempDir.resolve("data").toString());
   }
 
   @Test

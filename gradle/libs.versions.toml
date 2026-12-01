@@ -30,6 +30,7 @@ spring-modulith-starter-test = { module = "org.springframework.modulith:spring-m
 # Non Spring Boot - versions come from spring-boot-bom.
 webjars-locator-lite = { module = "org.webjars:webjars-locator-lite" }
 lombok = { module = "org.projectlombok:lombok" }
+spring-boot-starter-jackson = { module = "org.springframework.boot:spring-boot-starter-jackson" }
 
 # Non Spring Boot
 archunit-junit5 = { module = "com.tngtech.archunit:archunit-junit5", version.ref = "archunit" }

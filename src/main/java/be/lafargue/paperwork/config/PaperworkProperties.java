@@ -19,7 +19,12 @@ public record PaperworkProperties(
         List<String> inboxIgnore,
     @DefaultValue("5s") Duration inboxScanDelay,
     @DefaultValue("5s") Duration inboxStableDelay,
-    String archive) {
+    String archive,
+    String data,
+    @DefaultValue("2") int ocrWorkers,
+    @DefaultValue("120s") Duration ocrTimeout,
+    @DefaultValue("tesseract") String tesseractCommand,
+    @DefaultValue("fra+nld+eng") String tesseractLanguages) {
 
   public PaperworkProperties {
     if (inbox == null) {
@@ -27,6 +32,9 @@ public record PaperworkProperties(
     }
     if (archive == null) {
       archive = defaultFolder("archive");
+    }
+    if (data == null) {
+      data = System.getProperty("user.home") + "/.paperwork";
     }
   }
 

@@ -30,6 +30,7 @@
             </sl:empty-description>
         </sl:empty-header>
     </sl:empty>
+    <p id="inbox-progress" th:if="${totalCount > 0}" th:text="#{inbox_progress(${analyzedCount}, ${totalCount})}">0 sur 0 analysés</p>
     <sl:table th:unless="${rows.isEmpty()}">
         <thead>
         <tr>
@@ -51,6 +52,7 @@
                 <sl:badge th:if="${row.duplicate()}" variant="outline" th:text="#{inbox_duplicate}">
                     Doublon
                 </sl:badge>
+                <span th:replace="~{web/inbox/status :: status}"></span>
             </td>
             <td>
                 <sl:button as="a" size="sm" variant="outline"
