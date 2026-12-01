@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sl="https://shadleaf.dev/sl"
+      th:replace="~{web/layout/main :: layout(title=~{::title}, pageTitle=#{error_404_title}, breadcrumb=~{::breadcrumb}, content=~{::main})}">
+<head>
+    <title th:text="#{error_404_title}">Not found</title>
+</head>
+<body>
+<th:block th:ref="breadcrumb">
+    <sl:breadcrumb-item>
+        <sl:breadcrumb-page th:text="#{error_404_title}">Not found</sl:breadcrumb-page>
+    </sl:breadcrumb-item>
+</th:block>
+<main>
+    <sl:empty>
+        <sl:empty-header>
+            <sl:empty-media variant="icon"><sl:icon name="search-x"/></sl:empty-media>
+            <sl:empty-title level="2" th:text="#{error_404_title}">Document not found</sl:empty-title>
+            <sl:empty-description th:text="#{error_404_description}">
+                It may have already been deleted or moved outside the application.
+            </sl:empty-description>
+        </sl:empty-header>
+    </sl:empty>
+    <sl:button as="a" variant="outline" th:href="@{/inbox}" th:text="#{nav_inbox}">Inbox</sl:button>
+</main>
+</body>
+</html>

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sl="https://shadleaf.dev/sl"
+      th:replace="~{web/layout/main :: layout(title=~{::title}, pageTitle=#{error_generic_title}, breadcrumb=~{::breadcrumb}, content=~{::main})}">
+<head>
+    <title th:text="#{error_generic_title}">Something went wrong</title>
+</head>
+<body>
+<th:block th:ref="breadcrumb">
+    <sl:breadcrumb-item>
+        <sl:breadcrumb-page th:text="#{error_generic_title}">Something went wrong</sl:breadcrumb-page>
+    </sl:breadcrumb-item>
+</th:block>
+<main>
+    <sl:empty>
+        <sl:empty-header>
+            <sl:empty-media variant="icon"><sl:icon name="circle-alert"/></sl:empty-media>
+            <sl:empty-title level="2" th:text="#{error_generic_title}">Something went wrong</sl:empty-title>
+            <sl:empty-description th:text="${status} + ' - ' + #{error_generic_description}">
+                An unexpected error occurred.
+            </sl:empty-description>
+        </sl:empty-header>
+    </sl:empty>
+    <sl:button as="a" variant="outline" th:href="@{/}" th:text="#{nav_home}">Home</sl:button>
+</main>
+</body>
+</html>

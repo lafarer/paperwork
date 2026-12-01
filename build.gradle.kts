@@ -25,6 +25,7 @@ dependencies {
 	implementation(libs.spring.boot.starter.webmvc)
 	implementation(libs.spring.boot.starter.validation)
 	implementation(libs.pdfbox)
+	implementation(libs.pdfjs.dist)
 	compileOnly(libs.lombok)
 	implementation(libs.htmx.spring.boot.thymeleaf)
 	implementation(libs.shadleaf.spring.boot.starter)

@@ -32,7 +32,14 @@
             </sl:sidebar-menu>
         </sl:sidebar-header>
         <sl:sidebar-content>
-
+            <sl:sidebar-menu>
+                <sl:sidebar-menu-item>
+                    <sl:sidebar-menu-button th:href="@{/inbox}">
+                        <sl:slot name="icon-start"><sl:icon name="inbox"/></sl:slot>
+                        <span th:text="#{nav_inbox}">Inbox</span>
+                    </sl:sidebar-menu-button>
+                </sl:sidebar-menu-item>
+            </sl:sidebar-menu>
         </sl:sidebar-content>
         <sl:sidebar-footer>
 

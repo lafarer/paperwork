@@ -1,0 +1,10 @@
+.page {
+    padding: 0 1rem;
+}
+
+.page > h1 {
+    margin-block-end: 1.5rem;
+    font-size: 1.5rem;
+    font-weight: 600;
+}
+

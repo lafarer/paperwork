@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sl="https://shadleaf.dev/sl"
+      th:replace="~{web/layout/main :: layout(title=~{::title}, pageTitle=#{nav_inbox}, breadcrumb=~{::breadcrumb}, content=~{::main})}">
+<head>
+    <title th:text="#{app_title}">Paperwork</title>
+</head>
+<body>
+<th:block th:ref="breadcrumb">
+    <sl:breadcrumb-item>
+        <sl:breadcrumb-page th:text="#{nav_inbox}">Inbox</sl:breadcrumb-page>
+    </sl:breadcrumb-item>
+</th:block>
+<main>
+    <div th:replace="~{::list}"></div>
+</main>
+
+<th:block th:fragment="list">
+<div id="inbox-list"
+     hx-trigger="every 12s"
+     th:attr="hx-get=@{/inbox/list}"
+     hx-target="this"
+     hx-swap="outerHTML">
+    <sl:empty th:if="${rows.isEmpty()}">
+        <sl:empty-header>
+            <sl:empty-media variant="icon"><sl:icon name="inbox"/></sl:empty-media>
+            <sl:empty-title level="2" th:text="#{inbox_empty_title}">Nothing here yet</sl:empty-title>
+            <sl:empty-description th:text="#{inbox_empty_description}">
+                Dropped documents will show up here once they are stable.
+            </sl:empty-description>
+        </sl:empty-header>
+    </sl:empty>
+    <sl:table th:unless="${rows.isEmpty()}">
+        <thead>
+        <tr>
+            <sl:table-head th:text="#{inbox_column_path}">Chemin</sl:table-head>
+            <sl:table-head th:text="#{inbox_column_size}">Taille</sl:table-head>
+            <sl:table-head th:text="#{inbox_column_status}">Statut</sl:table-head>
+            <th></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="row : ${rows}">
+            <td th:text="${row.relativePath()}">document.pdf</td>
+            <td th:text="${#numbers.formatInteger(row.size(), 1, 'DEFAULT')} + ' ' + #{inbox_unit_bytes}">1 024 o</td>
+            <td>
+                <sl:badge th:if="${!row.supported()}" variant="secondary"
+                          th:text="#{inbox_unsupported(${row.unsupportedExtension()})}">
+                    Format non supporté
+                </sl:badge>
+                <sl:badge th:if="${row.duplicate()}" variant="outline" th:text="#{inbox_duplicate}">
+                    Doublon
+                </sl:badge>
+            </td>
+            <td>
+                <sl:button as="a" size="sm" variant="outline"
+                           th:if="${row.supported()}"
+                           th:href="@{'/inbox/preview/' + ${row.encodedPath()}}"
+                           th:text="#{inbox_action_preview}">
+                    Prévisualiser
+                </sl:button>
+                <sl:button size="sm" variant="destructive"
+                           th:attr="command='show-modal', commandfor=|delete-${rowStat.index}|"
+                           th:text="#{inbox_action_delete}">
+                    Supprimer
+                </sl:button>
+                <sl:alert-dialog th:id="|delete-${rowStat.index}|" size="sm">
+                    <sl:alert-dialog-header>
+                        <sl:alert-dialog-media variant="destructive">
+                            <sl:icon name="trash-2"/>
+                        </sl:alert-dialog-media>
+                        <sl:alert-dialog-title th:text="#{inbox_delete_confirm_title}">
+                            Supprimer ce document ?
+                        </sl:alert-dialog-title>
+                        <sl:alert-dialog-description th:text="${row.relativePath()}">
+                            document.pdf
+                        </sl:alert-dialog-description>
+                    </sl:alert-dialog-header>
+                    <sl:alert-dialog-footer>
+                        <sl:alert-dialog-cancel/>
+                        <sl:button variant="destructive"
+                                   th:attr="hx-delete=@{'/inbox/file/' + ${row.encodedPath()}}"
+                                   hx-target="closest tr"
+                                   hx-swap="outerHTML swap:300ms"
+                                   th:text="#{inbox_action_delete}">
+                            Supprimer
+                        </sl:button>
+                    </sl:alert-dialog-footer>
+                </sl:alert-dialog>
+            </td>
+        </tr>
+        </tbody>
+    </sl:table>
+</div>
+</th:block>
+</body>
+</html>

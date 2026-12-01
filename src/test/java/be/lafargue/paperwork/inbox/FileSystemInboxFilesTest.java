@@ -1,0 +1,83 @@
+package be.lafargue.paperwork.inbox;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import be.lafargue.paperwork.config.PaperworkProperties;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class FileSystemInboxFilesTest {
+
+  @TempDir Path tempDir;
+
+  private FileSystemInboxFiles inboxFiles;
+  private Path root;
+
+  @BeforeEach
+  void setUp() {
+    root = tempDir.resolve("inbox");
+    PaperworkProperties properties =
+        new PaperworkProperties(
+            root.toString(),
+            List.of(".*", "._*", "@eaDir", "#recycle", "Thumbs.db", "desktop.ini"),
+            Duration.ofSeconds(5),
+            Duration.ofSeconds(5),
+            tempDir.resolve("archive").toString());
+    inboxFiles = new FileSystemInboxFiles(properties);
+  }
+
+  @Test
+  void ensureRootExistsCreatesTheFolder() throws IOException {
+    inboxFiles.ensureRootExists();
+
+    assertThat(Files.isDirectory(root)).isTrue();
+  }
+
+  @Test
+  void listIsEmptyWhenTheFolderDoesNotExistYet() {
+    assertThat(inboxFiles.list()).isEmpty();
+  }
+
+  @Test
+  void listsFilesRecursivelyAndIgnoresTechnicalPaths() throws IOException {
+    Files.createDirectories(root.resolve("sousdossier"));
+    Files.createDirectories(root.resolve("@eaDir"));
+    Files.writeString(root.resolve("facture.pdf"), "contenu");
+    Files.writeString(root.resolve("sousdossier/photo.jpg"), "contenu");
+    Files.writeString(root.resolve(".DS_Store"), "contenu");
+    Files.writeString(root.resolve("@eaDir/cache"), "contenu");
+
+    List<String> paths = inboxFiles.list().stream().map(InboxFileRef::relativePath).sorted().toList();
+
+    assertThat(paths).containsExactly("facture.pdf", "sousdossier/photo.jpg");
+  }
+
+  @Test
+  void readsAndDeletesAFile() throws IOException {
+    Files.createDirectories(root);
+    Files.writeString(root.resolve("facture.pdf"), "contenu fictif");
+
+    try (var input = inboxFiles.read("facture.pdf")) {
+      assertThat(new String(input.readAllBytes(), StandardCharsets.UTF_8)).isEqualTo("contenu fictif");
+    }
+
+    inboxFiles.delete("facture.pdf");
+
+    assertThat(Files.exists(root.resolve("facture.pdf"))).isFalse();
+  }
+
+  @Test
+  void rejectsAPathEscapingTheInboxRoot() {
+    assertThatThrownBy(() -> inboxFiles.read("../outside.pdf")).isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> inboxFiles.read("../../etc/passwd")).isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> inboxFiles.read("")).isInstanceOf(IllegalArgumentException.class);
+  }
+}

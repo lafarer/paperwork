@@ -10,19 +10,15 @@ import org.springframework.test.context.DynamicPropertySource;
 @SpringBootTest
 class PaperworkApplicationTests {
 
-	@TempDir
-	static Path tempDir;
+  @TempDir static Path tempDir;
 
-	// Keep tests off the developer's real ~/Paperwork and OS data folder now that the
-	// datasource (T03) actually touches disk on startup.
-	@DynamicPropertySource
-	static void paperworkFolders(DynamicPropertyRegistry registry) {
-		registry.add("paperwork.home", () -> tempDir.resolve("home").toString());
-		registry.add("paperwork.data", () -> tempDir.resolve("data").toString());
-	}
+  // Keep tests off the developer's real inbox folder.
+  @DynamicPropertySource
+  static void paperworkFolders(DynamicPropertyRegistry registry) {
+    registry.add("paperwork.inbox", () -> tempDir.resolve("inbox").toString());
+    registry.add("paperwork.archive", () -> tempDir.resolve("archive").toString());
+  }
 
-	@Test
-	void contextLoads() {
-	}
-
+  @Test
+  void contextLoads() {}
 }

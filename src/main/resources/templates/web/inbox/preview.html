@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sl="https://shadleaf.dev/sl"
+      th:replace="~{web/layout/main :: layout(title=~{::title}, pageTitle=${row.relativePath()}, breadcrumb=~{::breadcrumb}, content=~{::main}, scripts=~{::scripts})}">
+<head>
+    <title th:text="${row.relativePath()} + ' - ' + #{app_title}">document.pdf - Paperwork</title>
+</head>
+<body>
+<th:block th:ref="breadcrumb">
+    <sl:breadcrumb-item>
+        <sl:breadcrumb-link th:href="@{/inbox}" th:text="#{nav_inbox}">Inbox</sl:breadcrumb-link>
+    </sl:breadcrumb-item>
+    <sl:breadcrumb-separator/>
+    <sl:breadcrumb-item>
+        <sl:breadcrumb-page th:text="${row.relativePath()}">document.pdf</sl:breadcrumb-page>
+    </sl:breadcrumb-item>
+</th:block>
+<main>
+    <div id="pdf-viewer"
+         th:if="${row.format() != null and row.format().name() == 'PDF'}"
+         th:attr="data-src=@{'/inbox/file/' + ${row.encodedPath()}}">
+    </div>
+    <img th:if="${row.format() != null and row.format().name() != 'PDF'}"
+         th:src="@{'/inbox/file/' + ${row.encodedPath()}}"
+         th:alt="${row.relativePath()}"/>
+    <sl:alert th:if="${row.format() == null}" variant="destructive">
+        <sl:alert-title th:text="#{inbox_unsupported(${row.unsupportedExtension()})}">
+            Format non supporté
+        </sl:alert-title>
+    </sl:alert>
+
+    <form method="post" th:action="@{/inbox/delete}">
+        <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
+        <sl:button type="submit" variant="destructive" th:text="#{inbox_action_delete}">
+            Supprimer
+        </sl:button>
+    </form>
+</main>
+
+<th:block th:fragment="scripts" th:if="${row.format() != null and row.format().name() == 'PDF'}">
+    <script type="module" th:inline="javascript">
+        import * as pdfjsLib from /*[[@{/webjars/pdfjs-dist/build/pdf.mjs}]]*/ '';
+
+        pdfjsLib.GlobalWorkerOptions.workerSrc = /*[[@{/webjars/pdfjs-dist/build/pdf.worker.mjs}]]*/ '';
+
+        const container = document.getElementById('pdf-viewer');
+
+        (async () => {
+            const pdf = await pdfjsLib.getDocument(container.dataset.src).promise;
+            for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+                const page = await pdf.getPage(pageNumber);
+                const viewport = page.getViewport({scale: 1.5});
+                const canvas = document.createElement('canvas');
+                canvas.width = viewport.width;
+                canvas.height = viewport.height;
+                container.appendChild(canvas);
+                await page.render({canvasContext: canvas.getContext('2d'), viewport}).promise;
+            }
+        })();
+    </script>
+</th:block>
+</body>
+</html>
