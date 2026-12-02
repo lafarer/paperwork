@@ -92,6 +92,48 @@ public class InboxController {
     return "web/inbox/preview :: typeChoice";
   }
 
+  @PostMapping("/inbox/choose-rule")
+  public String chooseRule(@RequestParam String relativePath, @RequestParam(required = false) String ruleId, Model model) {
+    InboxEntry entry = entryOf(relativePath);
+    if (entry.format() == null) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+    }
+    Proposition proposition = reviewService.chooseRule(entry.sha256(), ruleId);
+    model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
+    model.addAttribute("proposition", proposition);
+    return "web/inbox/preview :: ruleChoice";
+  }
+
+  @PostMapping("/inbox/rules/test")
+  public String testRule(@RequestParam String relativePath, @RequestParam String contains, Model model) {
+    InboxEntry entry = entryOf(relativePath);
+    model.addAttribute("ruleTest", reviewService.testRule(entry.sha256(), contains));
+    return "web/inbox/preview :: ruleTestResult";
+  }
+
+  @PostMapping("/inbox/rules")
+  public String createRule(
+      @RequestParam String relativePath,
+      @RequestParam String name,
+      @RequestParam String contains,
+      @RequestParam String path,
+      @RequestParam(required = false) String fileName,
+      Model model) {
+    InboxEntry entry = entryOf(relativePath);
+    try {
+      reviewService.createRule(entry.sha256(), name, contains, path, fileName);
+    } catch (IllegalArgumentException | IllegalStateException e) {
+      model.addAttribute("ruleError", e.getMessage());
+    } catch (IOException e) {
+      log.warn("Could not save the new rule for {}", relativePath, e);
+      model.addAttribute("ruleError", "Could not save the rule, please try again.");
+    }
+    model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
+    model.addAttribute("validateForm", new ValidateForm());
+    addProposition(model, entry);
+    return "web/inbox/preview";
+  }
+
   @PostMapping("/inbox/validate")
   public String validate(
       @RequestParam String relativePath,
@@ -197,11 +239,6 @@ public class InboxController {
     return inboxScanner.entries().stream()
         .map(entry -> InboxRow.of(entry, analysisStore.find(entry.sha256())))
         .toList();
-  }
-
-  private InboxRow rowOf(String relativePath) {
-    InboxEntry entry = entryOf(relativePath);
-    return InboxRow.of(entry, analysisStore.find(entry.sha256()));
   }
 
   private InboxEntry entryOf(String relativePath) {

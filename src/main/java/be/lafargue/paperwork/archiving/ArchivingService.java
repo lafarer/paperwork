@@ -1,11 +1,14 @@
 package be.lafargue.paperwork.archiving;
 
 import be.lafargue.paperwork.config.PaperworkProperties;
+import be.lafargue.paperwork.core.definitions.Rule;
 import be.lafargue.paperwork.core.detection.Detector;
+import be.lafargue.paperwork.core.detection.Proposition;
 import be.lafargue.paperwork.core.detection.UserChoices;
 import be.lafargue.paperwork.core.document.DocumentFormat;
 import be.lafargue.paperwork.core.naming.FreeName;
 import be.lafargue.paperwork.core.naming.NameTemplate;
+import be.lafargue.paperwork.core.naming.PathTemplate;
 import be.lafargue.paperwork.core.naming.Slugifier;
 import be.lafargue.paperwork.inbox.InboxFiles;
 import be.lafargue.paperwork.inbox.InboxScanner;
@@ -16,15 +19,19 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 /**
- * Validation (architecture.md 6.4): moves a document from the inbox into the archive, with a
- * systematic fallback to {@code PAPERWORK_FALLBACK_PATH} until tags and rules exist (backlog.md
- * tranche 3). The name includes the type chosen in the review, if any (tranche 4). {@code lock}
- * serializes validations so two documents never race for the same free name.
+ * Validation (architecture.md 6.4): moves a document from the inbox into the archive, using the
+ * path and name of the rule chosen in the review (tranche 5), with a systematic fallback to {@code
+ * PAPERWORK_FALLBACK_PATH} and the default {@code {date}_{type}} name when no rule applies
+ * (backlog.md tranche 3, 4). {@code lock} serializes validations so two documents never race for
+ * the same free name.
  */
 @Slf4j
 @Component
@@ -56,12 +63,21 @@ public class ArchivingService {
   /** Returns the relative path the document was archived under. */
   public String validate(String relativePath, String sha256, LocalDate date) throws IOException {
     String extension = DocumentFormat.extensionOf(relativePath);
-    String folder = properties.fallbackPath();
-    String typeName = chosenType(sha256);
+    Proposition proposition = propositionFor(sha256);
+    String typeName = proposition.selectedType();
+    Map<String, String> values = templateValues(date, typeName);
+
+    Optional<Rule> selectedRule =
+        proposition.selectedRuleId() != null
+            ? definitionsStore.current().ruleById(proposition.selectedRuleId())
+            : Optional.empty();
+
+    String folder = selectedRule.map(rule -> PathTemplate.resolve(rule.path(), values)).orElseGet(properties::fallbackPath);
     String baseName =
-        NameTemplate.join(
-            Arrays.asList(
-                Slugifier.slugify(date.toString()), typeName != null ? Slugifier.slugify(typeName) : null));
+        selectedRule
+            .map(Rule::fileName)
+            .map(fileName -> PathTemplate.resolve(fileName, values))
+            .orElseGet(() -> defaultBaseName(date, typeName));
 
     synchronized (lock) {
       String name = FreeName.find(baseName, candidate -> archiveFiles.exists(relativeFile(folder, candidate, extension)));
@@ -77,17 +93,32 @@ public class ArchivingService {
     }
   }
 
-  /** The type to use for naming: the proposition's selection, which is the user's own choice when there is one. */
-  private String chosenType(String sha256) {
+  private static String defaultBaseName(LocalDate date, String typeName) {
+    return NameTemplate.join(
+        Arrays.asList(Slugifier.slugify(date.toString()), typeName != null ? Slugifier.slugify(typeName) : null));
+  }
+
+  private static Map<String, String> templateValues(LocalDate date, String typeName) {
+    Map<String, String> values = new HashMap<>();
+    values.put("date", date.toString());
+    values.put("année", String.valueOf(date.getYear()));
+    if (typeName != null) {
+      values.put("type", Slugifier.slugify(typeName));
+    }
+    return values;
+  }
+
+  /** The current proposition: the user's own choices win over a fresh detection. */
+  private Proposition propositionFor(String sha256) {
     Optional<Analysis> analysis = analysisStore.find(sha256);
     if (analysis.isEmpty()) {
-      return null;
+      return Proposition.NONE;
     }
     UserChoices userChoices = Optional.ofNullable(analysis.get().userChoices()).orElse(UserChoices.NONE);
     if (analysis.get().status() != Analysis.Status.EXTRACTED) {
-      return userChoices.type();
+      return new Proposition(List.of(), userChoices.type(), List.of(), userChoices.ruleId());
     }
-    return Detector.detect(analysis.get().extractedText(), definitionsStore.current(), userChoices).selectedType();
+    return Detector.detect(analysis.get().extractedText(), definitionsStore.current(), userChoices);
   }
 
   private void cleanUpAfterMove(String relativePath, String sha256) {

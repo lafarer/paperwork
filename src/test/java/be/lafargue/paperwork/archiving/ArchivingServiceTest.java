@@ -3,7 +3,9 @@ package be.lafargue.paperwork.archiving;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import be.lafargue.paperwork.config.PaperworkProperties;
+import be.lafargue.paperwork.core.definitions.ContainsExpression;
 import be.lafargue.paperwork.core.definitions.Definitions;
+import be.lafargue.paperwork.core.definitions.Rule;
 import be.lafargue.paperwork.core.definitions.Type;
 import be.lafargue.paperwork.core.detection.UserChoices;
 import be.lafargue.paperwork.core.text.ExtractedText;
@@ -108,6 +110,76 @@ class ArchivingServiceTest {
         new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture"), true))));
     writeInboxFile("facture.pdf");
     analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("Voici votre facture"), Instant.now()));
+
+    String archivedPath = archivingService.validate("facture.pdf", "sha-1", LocalDate.of(2026, 10, 15));
+
+    assertThat(archivedPath).isEqualTo("divers/a-classer/2026-10-15_facture.pdf");
+  }
+
+  @Test
+  void usesTheChosenRulesPathAndDefaultFileNameWhenItHasNoOverride() throws IOException {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(new Type("facture", "Facture", List.of("facture"), true)),
+            List.of(
+                new Rule(
+                    "eau-swde",
+                    "Eau SWDE",
+                    "facture",
+                    new ContainsExpression(List.of(List.of("swde"))),
+                    "divers/eau",
+                    null,
+                    true))));
+    writeInboxFile("facture.pdf");
+    analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("Facture SWDE du mois"), Instant.now()));
+
+    String archivedPath = archivingService.validate("facture.pdf", "sha-1", LocalDate.of(2026, 10, 15));
+
+    assertThat(archivedPath).isEqualTo("divers/eau/2026-10-15_facture.pdf");
+  }
+
+  @Test
+  void usesTheChosenRulesFileNameTemplateWithTheRealDateAndYear() throws IOException {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(new Type("paie", "Fiche de paie", List.of("fiche de paie"), true)),
+            List.of(
+                new Rule(
+                    "acme",
+                    "Fiches de paie Acme",
+                    "paie",
+                    new ContainsExpression(List.of(List.of("acme sa"))),
+                    "personnes/jean/travail/acme/fiches-de-paie/{année}",
+                    "{date}_fiche-de-paie_acme",
+                    true))));
+    writeInboxFile("fiche.pdf");
+    analysisStore.save(Analysis.extracted("sha-1", "fiche.pdf", textOf("Fiche de paie Acme SA du mois"), Instant.now()));
+
+    String archivedPath = archivingService.validate("fiche.pdf", "sha-1", LocalDate.of(2026, 3, 1));
+
+    assertThat(archivedPath)
+        .isEqualTo("personnes/jean/travail/acme/fiches-de-paie/2026/2026-03-01_fiche-de-paie_acme.pdf");
+  }
+
+  @Test
+  void fallsBackWhenNoRuleApplies() throws IOException {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(new Type("facture", "Facture", List.of("facture"), true)),
+            List.of(
+                new Rule(
+                    "eau-swde",
+                    "Eau SWDE",
+                    "facture",
+                    new ContainsExpression(List.of(List.of("swde"))),
+                    "divers/eau",
+                    null,
+                    true))));
+    writeInboxFile("facture.pdf");
+    analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("Facture Engie du mois"), Instant.now()));
 
     String archivedPath = archivingService.validate("facture.pdf", "sha-1", LocalDate.of(2026, 10, 15));
 

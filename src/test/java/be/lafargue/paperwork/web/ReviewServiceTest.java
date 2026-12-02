@@ -2,7 +2,9 @@ package be.lafargue.paperwork.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import be.lafargue.paperwork.core.definitions.ContainsExpression;
 import be.lafargue.paperwork.core.definitions.Definitions;
+import be.lafargue.paperwork.core.definitions.Rule;
 import be.lafargue.paperwork.core.definitions.Type;
 import be.lafargue.paperwork.core.detection.Proposition;
 import be.lafargue.paperwork.core.detection.TypeCandidate;
@@ -98,6 +100,91 @@ class ReviewServiceTest {
 
     assertThat(proposition.selectedType()).isNull();
     assertThat(analysisStore.find("sha-1").orElseThrow().userChoices().type()).isNull();
+  }
+
+  @Test
+  void choosingARuleSavesItAndKeepsTheTypeChoice() {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(new Type("facture", "Facture", List.of("facture"), true)),
+            List.of(
+                new Rule(
+                    "eau-swde", "Eau SWDE", "facture", new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, true))));
+    analysisStore.save(
+        Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now())
+            .withUserChoices(new UserChoices("Facture")));
+
+    Proposition proposition = reviewService.chooseRule("sha-1", "eau-swde");
+
+    assertThat(proposition.selectedRuleId()).isEqualTo("eau-swde");
+    assertThat(analysisStore.find("sha-1").orElseThrow().userChoices())
+        .isEqualTo(new UserChoices("Facture", "eau-swde"));
+  }
+
+  @Test
+  void clearingTheRuleSavesANullChoice() {
+    analysisStore.save(
+        Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now())
+            .withUserChoices(new UserChoices("Facture", "eau-swde")));
+
+    reviewService.chooseRule("sha-1", " ");
+
+    assertThat(analysisStore.find("sha-1").orElseThrow().userChoices().ruleId()).isNull();
+  }
+
+  @Test
+  void testRuleReportsAMatchOnTheCurrentDocumentAndCountsOtherMatchingDocumentsOfTheSameType() {
+    definitionsStore.save(
+        new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture"), true))));
+    analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now()));
+    analysisStore.save(Analysis.extracted("sha-2", "autre.pdf", textOf("facture swde encore"), Instant.now()));
+    analysisStore.save(Analysis.extracted("sha-3", "sans-rapport.pdf", textOf("facture engie"), Instant.now()));
+
+    RuleTestResult result = reviewService.testRule("sha-1", "swde");
+
+    assertThat(result.matchesCurrentDocument()).isTrue();
+    assertThat(result.otherMatchCount()).isEqualTo(1);
+  }
+
+  @Test
+  void testRuleWithoutASelectedTypeMatchesNothing() {
+    analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now()));
+
+    RuleTestResult result = reviewService.testRule("sha-1", "swde");
+
+    assertThat(result.matchesCurrentDocument()).isFalse();
+    assertThat(result.otherMatchCount()).isZero();
+  }
+
+  @Test
+  void createRulePersistsItAndSelectsItForTheCurrentDocument() throws IOException {
+    definitionsStore.save(
+        new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture"), true))));
+    analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now()));
+
+    Proposition proposition = reviewService.createRule("sha-1", "Eau SWDE", "swde", "divers/eau", null);
+
+    Rule created = definitionsStore.current().rules().get(0);
+    assertThat(created.id()).isEqualTo("eau-swde");
+    assertThat(created.typeId()).isEqualTo("facture");
+    assertThat(created.path()).isEqualTo("divers/eau");
+    assertThat(created.fileName()).isNull();
+    assertThat(proposition.selectedRuleId()).isEqualTo("eau-swde");
+    assertThat(analysisStore.find("sha-1").orElseThrow().userChoices().ruleId()).isEqualTo("eau-swde");
+  }
+
+  @Test
+  void createRuleParsesACommaSeparatedContainsAsOneAndGroup() throws IOException {
+    definitionsStore.save(
+        new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture"), true))));
+    analysisStore.save(
+        Analysis.extracted("sha-1", "facture.pdf", textOf("facture engie borne de recharge"), Instant.now()));
+
+    reviewService.createRule("sha-1", "Recharge Kia Engie", "engie, borne de recharge", "vehicules/entretien", null);
+
+    Rule created = definitionsStore.current().rules().get(0);
+    assertThat(created.contains().alternatives()).containsExactly(List.of("engie", "borne de recharge"));
   }
 
   private static ExtractedText textOf(String sentence) {

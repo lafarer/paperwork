@@ -14,7 +14,10 @@ import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.MethodOrderer;
+import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestMethodOrder;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -25,15 +28,22 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * Exercises backlog.md tranches 3 and 4's acceptance criteria end to end: a manually entered date
+ * Exercises backlog.md tranches 3 to 5's acceptance criteria end to end: a manually entered date
  * moves a document into the configured fallback path, slugified, with a free-name suffix on
- * collision (tranche 3), and a type created from the review, then given a keyword by hand-editing
- * {@code types.yaml}, is auto-detected and included in the archived name (tranche 4). Fixtures are
- * generated in memory, never committed to the repository.
+ * collision (tranche 3); a type created from the review, then given a keyword by hand-editing
+ * {@code types.yaml}, is auto-detected and included in the archived name (tranche 4); a rule
+ * created from the review (the Eau SWDE example) files the current document under its own path,
+ * and a later matching document is filed there automatically, without re-creating anything
+ * (tranche 5). Fixtures are generated in memory, never committed to the repository.
+ *
+ * <p>The three tests share one Spring context and {@code tempDir} (so definitions created by one
+ * are still there for the next, same as a real user's inbox over time) and therefore run in the
+ * tranche order below, not whatever order the JVM would otherwise pick.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 @AutoConfigureMockMvc
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class ArchivingEndToEndTest {
 
   @TempDir static Path tempDir;
@@ -60,6 +70,7 @@ class ArchivingEndToEndTest {
   }
 
   @Test
+  @Order(1)
   void validatingMovesTheDocumentAndASecondCollidingOneGetsASuffix() throws Exception {
     writeFictitiousPdf(inbox.resolve("facture.pdf"));
     writeFictitiousPdf(inbox.resolve("autre-facture.pdf"));
@@ -83,6 +94,7 @@ class ArchivingEndToEndTest {
   }
 
   @Test
+  @Order(2)
   void aTypeCreatedInTheReviewCanBeGivenAKeywordByHandAndIsThenAutoDetected() throws Exception {
     writeFictitiousPdf(inbox.resolve("premiere.pdf"));
     awaitUntil(() -> bodyOf("/inbox").contains("premiere.pdf"));
@@ -108,6 +120,52 @@ class ArchivingEndToEndTest {
     assertThat(Files.exists(archive.resolve("divers/a-classer/2026-10-15_facture.pdf"))).isTrue();
   }
 
+  @Test
+  @Order(3)
+  void aRuleCreatedInTheReviewFilesMatchingDocumentsUnderItsOwnPathAutomatically() throws Exception {
+    writeFictitiousPdf(inbox.resolve("facture-swde-1.pdf"), "Facture SWDE du mois de mars");
+    awaitUntil(() -> bodyOf("/inbox").contains("facture-swde-1.pdf"));
+
+    mockMvc
+        .perform(post("/inbox/choose-type").param("relativePath", "facture-swde-1.pdf").param("type", "Facture"))
+        .andExpect(status().isOk());
+
+    Path typesFile = tempDir.resolve("data/definitions/types.yaml");
+    Files.writeString(typesFile, "- id: \"facture\"\n  nom: \"Facture\"\n  mots-cles: [\"facture\"]\n  actif: true\n");
+    // The saved type choice already shows "Facture" regardless of the keyword reload; wait for
+    // the freshly detected candidate badge instead, since createRule() below re-persists whatever
+    // types the store currently holds and must not race ahead of the hand-edited keyword.
+    awaitUntil(() -> bodyOf("/inbox/preview/facture-swde-1.pdf").contains("Facture (1)"));
+
+    mockMvc
+        .perform(
+            post("/inbox/rules")
+                .param("relativePath", "facture-swde-1.pdf")
+                .param("name", "Eau SWDE")
+                .param("contains", "swde")
+                .param("path", "divers/eau"))
+        .andExpect(status().isOk());
+
+    Path rulesFile = tempDir.resolve("data/definitions/regles.yaml");
+    assertThat(Files.readString(rulesFile)).contains("\"eau-swde\"", "\"Eau SWDE\"", "\"swde\"", "\"divers/eau\"");
+
+    mockMvc
+        .perform(post("/inbox/validate").param("relativePath", "facture-swde-1.pdf").param("date", "2026-10-20"))
+        .andExpect(status().is3xxRedirection());
+
+    assertThat(Files.exists(archive.resolve("divers/eau/2026-10-20_facture.pdf"))).isTrue();
+
+    writeFictitiousPdf(inbox.resolve("facture-swde-2.pdf"), "Facture SWDE compteur releve");
+    awaitUntil(() -> bodyOf("/inbox").contains("facture-swde-2.pdf"));
+    awaitUntil(() -> bodyOf("/inbox/preview/facture-swde-2.pdf").contains("Eau SWDE"));
+
+    mockMvc
+        .perform(post("/inbox/validate").param("relativePath", "facture-swde-2.pdf").param("date", "2026-11-01"))
+        .andExpect(status().is3xxRedirection());
+
+    assertThat(Files.exists(archive.resolve("divers/eau/2026-11-01_facture.pdf"))).isTrue();
+  }
+
   private String bodyOf(String url) throws Exception {
     return mockMvc.perform(get(url)).andReturn().getResponse().getContentAsString();
   }
@@ -127,6 +185,10 @@ class ArchivingEndToEndTest {
   }
 
   private static void writeFictitiousPdf(Path target) throws IOException {
+    writeFictitiousPdf(target, "Facture fictive");
+  }
+
+  private static void writeFictitiousPdf(Path target, String text) throws IOException {
     Files.createDirectories(target.getParent());
     try (PDDocument document = new PDDocument()) {
       PDPage page = new PDPage();
@@ -135,7 +197,7 @@ class ArchivingEndToEndTest {
         contentStream.beginText();
         contentStream.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 12);
         contentStream.newLineAtOffset(50, 700);
-        contentStream.showText("Facture fictive");
+        contentStream.showText(text);
         contentStream.endText();
       }
       document.save(target.toFile());

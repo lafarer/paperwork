@@ -1,7 +1,9 @@
 package be.lafargue.paperwork.storage;
 
 import be.lafargue.paperwork.config.PaperworkProperties;
+import be.lafargue.paperwork.core.definitions.ContainsExpression;
 import be.lafargue.paperwork.core.definitions.Definitions;
+import be.lafargue.paperwork.core.definitions.Rule;
 import be.lafargue.paperwork.core.definitions.Type;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
@@ -28,13 +30,14 @@ import org.yaml.snakeyaml.Yaml;
  * PAPERWORK_DATA/definitions/} (analyse-fonctionnelle.md 9.3; architecture.md 6.5): atomic write
  * with a {@code .bak} copy of the previous version, serialized writes, and a periodic reload so a
  * hand edit takes effect without a restart. An invalid file is logged and the previous valid
- * snapshot stays in service.
+ * snapshot (both kinds together, since it is replaced as a whole) stays in service.
  */
 @Slf4j
 @Component
 public class YamlDefinitionsStore implements DefinitionsStore {
 
   private final Path typesFile;
+  private final Path rulesFile;
   private final PaperworkProperties properties;
   private final Yaml yaml = new Yaml();
   private final Object writeLock = new Object();
@@ -51,7 +54,9 @@ public class YamlDefinitionsStore implements DefinitionsStore {
 
   public YamlDefinitionsStore(PaperworkProperties properties) {
     this.properties = properties;
-    this.typesFile = Path.of(properties.data()).resolve("definitions").resolve("types.yaml");
+    Path definitionsFolder = Path.of(properties.data()).resolve("definitions");
+    this.typesFile = definitionsFolder.resolve("types.yaml");
+    this.rulesFile = definitionsFolder.resolve("regles.yaml");
   }
 
   @PostConstruct
@@ -75,7 +80,8 @@ public class YamlDefinitionsStore implements DefinitionsStore {
   @Override
   public void save(Definitions definitions) throws IOException {
     synchronized (writeLock) {
-      writeTypesFile(definitions);
+      writeFile(typesFile, "types", writeTypes(definitions));
+      writeFile(rulesFile, "regles", writeRules(definitions));
       snapshot.set(definitions);
       lastReloadError = null;
     }
@@ -92,34 +98,39 @@ public class YamlDefinitionsStore implements DefinitionsStore {
     }
   }
 
-  /** Re-reads the file now, bypassing the periodic schedule (used by tests). */
+  /** Re-reads both files now, bypassing the periodic schedule (used by tests). */
   void reload() {
-    if (!Files.isRegularFile(typesFile)) {
-      snapshot.set(Definitions.empty());
-      lastReloadError = null;
-      return;
-    }
     try {
-      List<Type> types = readTypesFile();
-      snapshot.set(new Definitions(Definitions.CURRENT_VERSION, types));
+      List<Type> types = Files.isRegularFile(typesFile) ? readTypesFile() : List.of();
+      List<Rule> rules = Files.isRegularFile(rulesFile) ? readRulesFile() : List.of();
+      snapshot.set(new Definitions(Definitions.CURRENT_VERSION, types, rules));
       lastReloadError = null;
     } catch (RuntimeException | IOException e) {
-      log.warn("Invalid {}, keeping the previous definitions", typesFile, e);
+      log.warn("Invalid definitions, keeping the previous ones", e);
       lastReloadError = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
     }
   }
 
   private List<Type> readTypesFile() throws IOException {
-    try (InputStream input = Files.newInputStream(typesFile)) {
+    List<Type> types = new ArrayList<>();
+    for (Object rawItem : readYamlList(typesFile)) {
+      types.add(toType((Map<?, ?>) rawItem));
+    }
+    return types;
+  }
+
+  private List<Rule> readRulesFile() throws IOException {
+    List<Rule> rules = new ArrayList<>();
+    for (Object rawItem : readYamlList(rulesFile)) {
+      rules.add(toRule((Map<?, ?>) rawItem));
+    }
+    return rules;
+  }
+
+  private List<?> readYamlList(Path file) throws IOException {
+    try (InputStream input = Files.newInputStream(file)) {
       Object loaded = yaml.load(input);
-      if (loaded == null) {
-        return List.of();
-      }
-      List<Type> types = new ArrayList<>();
-      for (Object rawItem : (List<?>) loaded) {
-        types.add(toType((Map<?, ?>) rawItem));
-      }
-      return types;
+      return loaded == null ? List.of() : (List<?>) loaded;
     }
   }
 
@@ -129,6 +140,31 @@ public class YamlDefinitionsStore implements DefinitionsStore {
     boolean active = requireBoolean(map, "actif");
     List<String> keywords = stringList(map.get("mots-cles"));
     return new Type(id, name, keywords, active);
+  }
+
+  private static Rule toRule(Map<?, ?> map) {
+    String id = requireString(map, "id");
+    String name = requireString(map, "nom");
+    boolean active = requireBoolean(map, "actif");
+    String typeId = requireString(map, "type");
+    ContainsExpression contains = toContains(map.get("contient"));
+    String path = requireString(map, "chemin");
+    Object fileName = map.get("nom-fichier");
+    return new Rule(id, name, typeId, contains, path, fileName instanceof String s ? s : null, active);
+  }
+
+  private static ContainsExpression toContains(Object raw) {
+    if (!(raw instanceof List<?> alternatives) || alternatives.isEmpty()) {
+      throw new IllegalArgumentException("Missing or invalid \"contient\"");
+    }
+    List<List<String>> parsed = new ArrayList<>();
+    for (Object alternative : alternatives) {
+      if (!(alternative instanceof List<?> texts) || texts.isEmpty()) {
+        throw new IllegalArgumentException("Invalid \"contient\" alternative");
+      }
+      parsed.add(texts.stream().map(String::valueOf).toList());
+    }
+    return new ContainsExpression(parsed);
   }
 
   private static String requireString(Map<?, ?> map, String key) {
@@ -157,7 +193,7 @@ public class YamlDefinitionsStore implements DefinitionsStore {
     return list.stream().map(String::valueOf).toList();
   }
 
-  private void writeTypesFile(Definitions definitions) throws IOException {
+  private static String writeTypes(Definitions definitions) {
     StringBuilder content = new StringBuilder();
     for (Type type : definitions.types()) {
       content
@@ -168,16 +204,46 @@ public class YamlDefinitionsStore implements DefinitionsStore {
           .append("]\n")
           .append("  actif: ").append(type.active()).append('\n');
     }
+    return content.toString();
+  }
 
-    Path tmp = Files.createTempFile(typesFile.getParent(), "types", ".yaml.tmp");
+  private static String writeRules(Definitions definitions) {
+    StringBuilder content = new StringBuilder();
+    for (Rule rule : definitions.rules()) {
+      content
+          .append("- id: ").append(quote(rule.id())).append('\n')
+          .append("  nom: ").append(quote(rule.name())).append('\n')
+          .append("  actif: ").append(rule.active()).append('\n')
+          .append("  type: ").append(quote(rule.typeId())).append('\n')
+          .append("  contient: ").append(containsLiteral(rule.contains())).append('\n')
+          .append("  chemin: ").append(quote(rule.path())).append('\n');
+      if (rule.fileName() != null) {
+        content.append("  nom-fichier: ").append(quote(rule.fileName())).append('\n');
+      }
+    }
+    return content.toString();
+  }
+
+  private static String containsLiteral(ContainsExpression contains) {
+    return "["
+        + contains.alternatives().stream()
+            .map(
+                group ->
+                    "[" + group.stream().map(YamlDefinitionsStore::quote).collect(Collectors.joining(", ")) + "]")
+            .collect(Collectors.joining(", "))
+        + "]";
+  }
+
+  private void writeFile(Path file, String prefix, String content) throws IOException {
+    Path tmp = Files.createTempFile(file.getParent(), prefix, ".yaml.tmp");
     try {
       try (Writer writer = Files.newBufferedWriter(tmp)) {
-        writer.write(content.toString());
+        writer.write(content);
       }
-      if (Files.exists(typesFile)) {
-        Files.copy(typesFile, typesFile.resolveSibling("types.yaml.bak"), StandardCopyOption.REPLACE_EXISTING);
+      if (Files.exists(file)) {
+        Files.copy(file, file.resolveSibling(file.getFileName() + ".bak"), StandardCopyOption.REPLACE_EXISTING);
       }
-      Files.move(tmp, typesFile, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+      Files.move(tmp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
     } finally {
       Files.deleteIfExists(tmp);
     }

@@ -3,7 +3,9 @@ package be.lafargue.paperwork.storage;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import be.lafargue.paperwork.config.PaperworkProperties;
+import be.lafargue.paperwork.core.definitions.ContainsExpression;
 import be.lafargue.paperwork.core.definitions.Definitions;
+import be.lafargue.paperwork.core.definitions.Rule;
 import be.lafargue.paperwork.core.definitions.Type;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -19,6 +21,7 @@ class YamlDefinitionsStoreTest {
   @TempDir Path tempDir;
 
   private Path typesFile;
+  private Path rulesFile;
   private YamlDefinitionsStore store;
 
   @BeforeEach
@@ -38,6 +41,7 @@ class YamlDefinitionsStoreTest {
             "tesseract",
             "fra+nld+eng");
     typesFile = tempDir.resolve("data").resolve("definitions").resolve("types.yaml");
+    rulesFile = tempDir.resolve("data").resolve("definitions").resolve("regles.yaml");
     store = new YamlDefinitionsStore(properties);
     store.start();
   }
@@ -97,5 +101,80 @@ class YamlDefinitionsStoreTest {
 
     assertThat(store.current()).isEqualTo(Definitions.empty());
     assertThat(store.lastReloadError()).isNull();
+  }
+
+  @Test
+  void savesAndReadsBackARule() throws IOException {
+    Rule rule =
+        new Rule(
+            "eau-swde", "Eau SWDE", "facture", new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, true);
+
+    store.save(new Definitions(Definitions.CURRENT_VERSION, List.of(), List.of(rule)));
+
+    assertThat(store.current().rules()).containsExactly(rule);
+    assertThat(Files.readString(rulesFile))
+        .contains("\"eau-swde\"", "\"Eau SWDE\"", "\"facture\"", "[[\"swde\"]]", "\"divers/eau\"")
+        .doesNotContain("nom-fichier");
+  }
+
+  @Test
+  void savesAndReadsBackARuleWithAFileNameOverrideAndSeveralAlternatives() throws IOException {
+    Rule rule =
+        new Rule(
+            "engie",
+            "Electricite Engie",
+            "facture",
+            new ContainsExpression(List.of(List.of("engie"), List.of("electrabel"))),
+            "habitations/energie/engie",
+            "{date}_facture_engie",
+            true);
+
+    store.save(new Definitions(Definitions.CURRENT_VERSION, List.of(), List.of(rule)));
+
+    assertThat(store.current().rules()).containsExactly(rule);
+    assertThat(Files.readString(rulesFile)).contains("[[\"engie\"], [\"electrabel\"]]", "\"{date}_facture_engie\"");
+  }
+
+  @Test
+  void writesABakCopyOfTheRulesFile() throws IOException {
+    Rule first =
+        new Rule("eau-swde", "Eau SWDE", "facture", new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, true);
+    Rule second =
+        new Rule(
+            "eau-swde", "Eau SWDE", "facture", new ContainsExpression(List.of(List.of("swde", "compteur"))), "divers/eau", null, true);
+
+    store.save(new Definitions(Definitions.CURRENT_VERSION, List.of(), List.of(first)));
+    store.save(new Definitions(Definitions.CURRENT_VERSION, List.of(), List.of(second)));
+
+    Path bak = rulesFile.resolveSibling("regles.yaml.bak");
+    assertThat(Files.readString(bak)).contains("[[\"swde\"]]").doesNotContain("compteur");
+  }
+
+  @Test
+  void reloadsAHandEditedRulesFile() throws IOException {
+    Files.writeString(
+        rulesFile,
+        "- id: \"eau-swde\"\n  nom: \"Eau SWDE\"\n  actif: true\n  type: \"facture\"\n  contient: [[\"swde\"]]\n  chemin: \"divers/eau\"\n");
+
+    store.reload();
+
+    assertThat(store.current().rules())
+        .containsExactly(
+            new Rule(
+                "eau-swde", "Eau SWDE", "facture", new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, true));
+  }
+
+  @Test
+  void anInvalidRulesFileKeepsThePreviousDefinitionsAndReportsAnError() throws IOException {
+    Rule valid =
+        new Rule("eau-swde", "Eau SWDE", "facture", new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, true);
+    store.save(new Definitions(Definitions.CURRENT_VERSION, List.of(), List.of(valid)));
+
+    Files.writeString(rulesFile, "- id: \"eau-swde\"\n  nom: \"Eau SWDE\"\n");
+
+    store.reload();
+
+    assertThat(store.current().rules()).containsExactly(valid);
+    assertThat(store.lastReloadError()).isNotBlank();
   }
 }

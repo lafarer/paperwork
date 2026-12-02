@@ -67,7 +67,7 @@ Remarque sur l'ordre : la tranche 3 (Validation) arrive avant les types, les dat
 
 ## Tranche 5 — Règles sans tags
 
-**Statut :** à faire.
+**Statut :** faite.
 
 **Objectif :** appliquer une règle pour calculer automatiquement le nom et le chemin d'archivage, sans dépendre de tags.
 

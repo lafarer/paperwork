@@ -55,6 +55,81 @@
         </form>
     </div>
 
+    <div id="rule-section" th:fragment="ruleChoice">
+        <form th:if="${row.supported() and !proposition.ruleCandidates().isEmpty()}">
+            <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
+            <sl:field-set>
+                <sl:field-legend th:text="#{inbox_rule_label}">Règle</sl:field-legend>
+                <div th:each="candidate : ${proposition.ruleCandidates()}">
+                    <label>
+                        <input type="radio" name="ruleId" th:value="${candidate.id()}"
+                               th:checked="${candidate.id() == proposition.selectedRuleId()}"
+                               th:attr="hx-post=@{/inbox/choose-rule}"
+                               hx-trigger="change" hx-include="closest form"
+                               hx-target="closest #rule-section" hx-swap="outerHTML"/>
+                        <span th:text="${candidate.name()}">Eau SWDE</span>
+                        <span th:text="'→ ' + ${candidate.pathPreview()} + '/' + (${candidate.fileNamePreview()} ?: '…')">
+                            → divers/eau/…
+                        </span>
+                    </label>
+                </div>
+            </sl:field-set>
+        </form>
+        <p th:if="${row.supported() and proposition.ruleCandidates().isEmpty()}" th:text="#{inbox_rule_none}">
+            Aucune règle ne convient, repli vers le classement par défaut.
+        </p>
+    </div>
+
+    <sl:collapsible th:if="${row.supported()}">
+        <sl:collapsible-trigger variant="outline" size="sm" th:text="#{inbox_rule_create}">
+            Créer une règle
+        </sl:collapsible-trigger>
+        <sl:collapsible-content>
+            <sl:alert th:if="${ruleError != null}" variant="destructive">
+                <sl:alert-description th:text="${ruleError}">message</sl:alert-description>
+            </sl:alert>
+            <form method="post" th:action="@{/inbox/rules}">
+                <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
+                <sl:field>
+                    <sl:field-label th:text="#{inbox_rule_name_label}">Nom</sl:field-label>
+                    <input class="input" type="text" name="name" required/>
+                </sl:field>
+                <sl:field>
+                    <sl:field-label th:text="#{inbox_rule_contains_label}">Contient</sl:field-label>
+                    <input class="input" type="text" name="contains" required
+                           th:attr="hx-post=@{/inbox/rules/test}"
+                           hx-trigger="change" hx-include="closest form"
+                           hx-target="#rule-test-result" hx-swap="innerHTML"/>
+                </sl:field>
+                <div id="rule-test-result"></div>
+                <sl:field>
+                    <sl:field-label th:text="#{inbox_rule_path_label}">Chemin</sl:field-label>
+                    <input class="input" type="text" name="path" required/>
+                </sl:field>
+                <sl:field>
+                    <sl:field-label th:text="#{inbox_rule_filename_label}">Nom de fichier (facultatif)</sl:field-label>
+                    <input class="input" type="text" name="fileName"/>
+                </sl:field>
+                <sl:button type="submit" th:text="#{inbox_rule_save}">
+                    Enregistrer
+                </sl:button>
+            </form>
+        </sl:collapsible-content>
+    </sl:collapsible>
+
+    <th:block th:fragment="ruleTestResult" th:if="${ruleTest != null}">
+        <sl:alert th:if="${ruleTest.matchesCurrentDocument()}">
+            <sl:alert-description th:text="#{inbox_rule_test_matches(${ruleTest.otherMatchCount()})}">
+                Correspond à ce document.
+            </sl:alert-description>
+        </sl:alert>
+        <sl:alert th:unless="${ruleTest.matchesCurrentDocument()}" variant="destructive">
+            <sl:alert-description th:text="#{inbox_rule_test_no_match}">
+                Ne correspond pas à ce document.
+            </sl:alert-description>
+        </sl:alert>
+    </th:block>
+
     <form method="post" th:if="${row.supported()}" th:action="@{/inbox/validate}" th:object="${validateForm}" novalidate>
         <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
         <sl:form-errors/>

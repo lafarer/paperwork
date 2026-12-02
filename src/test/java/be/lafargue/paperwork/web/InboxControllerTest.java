@@ -18,6 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import be.lafargue.paperwork.archiving.ArchivingService;
 import be.lafargue.paperwork.core.detection.Proposition;
+import be.lafargue.paperwork.core.detection.RuleCandidate;
 import be.lafargue.paperwork.core.detection.TypeCandidate;
 import be.lafargue.paperwork.core.document.DocumentFormat;
 import be.lafargue.paperwork.core.text.ExtractedText;
@@ -315,5 +316,86 @@ class InboxControllerTest {
     mockMvc
         .perform(post("/inbox/choose-type").param("relativePath", "facture.pdf").param("type", "Facture"))
         .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void chooseRuleSavesTheChoiceAndRendersTheUpdatedFragment() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
+    given(reviewService.chooseRule("abc123", "eau-swde"))
+        .willReturn(
+            new Proposition(
+                List.of(), "Facture", List.of(new RuleCandidate("eau-swde", "Eau SWDE", "divers/eau", null)), "eau-swde"));
+
+    mockMvc
+        .perform(post("/inbox/choose-rule").param("relativePath", "facture.pdf").param("ruleId", "eau-swde"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("Eau SWDE")));
+
+    verify(reviewService).chooseRule("abc123", "eau-swde");
+  }
+
+  @Test
+  void chooseRuleOfAnUnknownPathReturnsNotFound() throws Exception {
+    given(inboxScanner.entries()).willReturn(List.of());
+
+    mockMvc
+        .perform(post("/inbox/choose-rule").param("relativePath", "facture.pdf").param("ruleId", "eau-swde"))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void testRuleRendersTheTestResultFragment() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
+    given(reviewService.testRule("abc123", "swde")).willReturn(new RuleTestResult(true, 2));
+
+    mockMvc
+        .perform(post("/inbox/rules/test").param("relativePath", "facture.pdf").param("contains", "swde"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("2")));
+  }
+
+  @Test
+  void createRuleSavesItAndRendersTheReview() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
+    given(reviewService.createRule("abc123", "Eau SWDE", "swde", "divers/eau", null))
+        .willReturn(
+            new Proposition(
+                List.of(), "Facture", List.of(new RuleCandidate("eau-swde", "Eau SWDE", "divers/eau", null)), "eau-swde"));
+
+    mockMvc
+        .perform(
+            post("/inbox/rules")
+                .param("relativePath", "facture.pdf")
+                .param("name", "Eau SWDE")
+                .param("contains", "swde")
+                .param("path", "divers/eau"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("facture.pdf")));
+  }
+
+  @Test
+  void createRuleShowsAnErrorWhenItFails() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
+    willThrow(new IllegalStateException("No type selected yet"))
+        .given(reviewService)
+        .createRule("abc123", "Eau SWDE", "swde", "divers/eau", null);
+
+    mockMvc
+        .perform(
+            post("/inbox/rules")
+                .param("relativePath", "facture.pdf")
+                .param("name", "Eau SWDE")
+                .param("contains", "swde")
+                .param("path", "divers/eau"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("No type selected yet")));
   }
 }
