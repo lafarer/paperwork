@@ -1,5 +1,6 @@
 package be.lafargue.paperwork.web;
 
+import be.lafargue.paperwork.archiving.ArchivingService;
 import be.lafargue.paperwork.core.document.DocumentFormat;
 import be.lafargue.paperwork.extraction.ExtractionQueue;
 import be.lafargue.paperwork.inbox.InboxEntry;
@@ -7,23 +8,28 @@ import be.lafargue.paperwork.inbox.InboxFiles;
 import be.lafargue.paperwork.inbox.InboxScanner;
 import be.lafargue.paperwork.storage.Analysis;
 import be.lafargue.paperwork.storage.AnalysisStore;
+import jakarta.validation.Valid;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.NoSuchFileException;
 import java.util.List;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
 
+@Slf4j
 @Controller
 public class InboxController {
 
@@ -31,13 +37,19 @@ public class InboxController {
   private final InboxFiles inboxFiles;
   private final AnalysisStore analysisStore;
   private final ExtractionQueue extractionQueue;
+  private final ArchivingService archivingService;
 
   public InboxController(
-      InboxScanner inboxScanner, InboxFiles inboxFiles, AnalysisStore analysisStore, ExtractionQueue extractionQueue) {
+      InboxScanner inboxScanner,
+      InboxFiles inboxFiles,
+      AnalysisStore analysisStore,
+      ExtractionQueue extractionQueue,
+      ArchivingService archivingService) {
     this.inboxScanner = inboxScanner;
     this.inboxFiles = inboxFiles;
     this.analysisStore = analysisStore;
     this.extractionQueue = extractionQueue;
+    this.archivingService = archivingService;
   }
 
   @GetMapping("/inbox")
@@ -56,7 +68,33 @@ public class InboxController {
   public String preview(@PathVariable String path, Model model) {
     InboxRow row = rowOf(stripLeadingSlash(path));
     model.addAttribute("row", row);
+    model.addAttribute("validateForm", new ValidateForm());
     return "web/inbox/preview";
+  }
+
+  @PostMapping("/inbox/validate")
+  public String validate(
+      @RequestParam String relativePath,
+      @Valid @ModelAttribute("validateForm") ValidateForm form,
+      BindingResult bindingResult,
+      Model model) {
+    InboxEntry entry = entryOf(relativePath);
+    if (entry.format() == null) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+    }
+    if (bindingResult.hasErrors()) {
+      model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
+      return "web/inbox/preview";
+    }
+    try {
+      archivingService.validate(entry.relativePath(), entry.sha256(), form.getDate());
+    } catch (IOException e) {
+      log.warn("Could not archive {}", relativePath, e);
+      bindingResult.reject("validate_error", "Could not move the document, please try again.");
+      model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
+      return "web/inbox/preview";
+    }
+    return "redirect:/inbox";
   }
 
   @GetMapping("/inbox/file/{*path}")

@@ -31,6 +31,19 @@
 
     <span th:replace="~{web/inbox/status :: status}"></span>
 
+    <form method="post" th:if="${row.supported()}" th:action="@{/inbox/validate}" th:object="${validateForm}" novalidate>
+        <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
+        <sl:form-errors/>
+        <sl:field th:field="*{date}">
+            <sl:field-label th:text="#{inbox_validate_date_label}">Date</sl:field-label>
+            <sl:input type="date"/>
+            <sl:field-error/>
+        </sl:field>
+        <sl:button type="submit" th:text="#{inbox_action_validate}">
+            Valider
+        </sl:button>
+    </form>
+
     <form method="post" th:action="@{/inbox/delete}">
         <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
         <sl:button type="submit" variant="destructive" th:text="#{inbox_action_delete}">

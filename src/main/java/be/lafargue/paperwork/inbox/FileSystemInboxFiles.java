@@ -62,6 +62,24 @@ public class FileSystemInboxFiles implements InboxFiles {
     return resolved;
   }
 
+  @Override
+  public void deleteEmptyParents(String relativePath) throws IOException {
+    Path parent = resolve(relativePath).getParent();
+    while (parent != null && !parent.equals(root) && isEmptyDirectory(parent)) {
+      Files.delete(parent);
+      parent = parent.getParent();
+    }
+  }
+
+  private static boolean isEmptyDirectory(Path path) throws IOException {
+    if (!Files.isDirectory(path)) {
+      return false;
+    }
+    try (Stream<Path> entries = Files.list(path)) {
+      return entries.findAny().isEmpty();
+    }
+  }
+
   private boolean isNotIgnored(Path path) {
     for (Path segment : root.relativize(path)) {
       String name = segment.toString();

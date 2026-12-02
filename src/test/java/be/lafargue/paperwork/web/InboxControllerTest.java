@@ -2,8 +2,11 @@ package be.lafargue.paperwork.web;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -13,6 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import be.lafargue.paperwork.archiving.ArchivingService;
 import be.lafargue.paperwork.core.document.DocumentFormat;
 import be.lafargue.paperwork.core.text.ExtractedText;
 import be.lafargue.paperwork.extraction.ExtractionQueue;
@@ -22,9 +26,11 @@ import be.lafargue.paperwork.inbox.InboxScanner;
 import be.lafargue.paperwork.storage.Analysis;
 import be.lafargue.paperwork.storage.AnalysisStore;
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -42,6 +48,7 @@ class InboxControllerTest {
   @MockitoBean private InboxFiles inboxFiles;
   @MockitoBean private AnalysisStore analysisStore;
   @MockitoBean private ExtractionQueue extractionQueue;
+  @MockitoBean private ArchivingService archivingService;
 
   @Test
   void listsSupportedUnsupportedAndDuplicateEntries() throws Exception {
@@ -200,5 +207,67 @@ class InboxControllerTest {
     given(inboxScanner.entries()).willReturn(List.of());
 
     mockMvc.perform(post("/inbox/reanalyze").param("relativePath", "facture.pdf")).andExpect(status().isNotFound());
+  }
+
+  @Test
+  void validateMovesTheDocumentAndRedirectsToTheInbox() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
+
+    mockMvc
+        .perform(post("/inbox/validate").param("relativePath", "facture.pdf").param("date", "2026-10-15"))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(header().string("Location", "/inbox"));
+
+    verify(archivingService).validate("facture.pdf", "abc123", LocalDate.of(2026, 10, 15));
+  }
+
+  @Test
+  void validateWithoutADateReRendersTheReviewWithAnError() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
+
+    mockMvc
+        .perform(post("/inbox/validate").param("relativePath", "facture.pdf"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("facture.pdf")));
+
+    verify(archivingService, never()).validate(anyString(), anyString(), any());
+  }
+
+  @Test
+  void validateOfAnUnsupportedDocumentReturnsNotFound() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(List.of(new InboxEntry("photo.heic", 2048, Instant.now(), "def456", null, "heic", false)));
+
+    mockMvc
+        .perform(post("/inbox/validate").param("relativePath", "photo.heic").param("date", "2026-10-15"))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void validateOfAnUnknownPathReturnsNotFound() throws Exception {
+    given(inboxScanner.entries()).willReturn(List.of());
+
+    mockMvc
+        .perform(post("/inbox/validate").param("relativePath", "facture.pdf").param("date", "2026-10-15"))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void validateShowsAnErrorWhenArchivingFails() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
+    willThrow(new IOException("disk full"))
+        .given(archivingService)
+        .validate("facture.pdf", "abc123", LocalDate.of(2026, 10, 15));
+
+    mockMvc
+        .perform(post("/inbox/validate").param("relativePath", "facture.pdf").param("date", "2026-10-15"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("facture.pdf")));
   }
 }

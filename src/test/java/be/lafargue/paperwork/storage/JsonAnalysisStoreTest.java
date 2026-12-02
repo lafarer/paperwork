@@ -35,6 +35,7 @@ class JsonAnalysisStoreTest {
             Duration.ofSeconds(5),
             Duration.ofSeconds(5),
             tempDir.resolve("archive").toString(),
+            "divers/a-classer",
             tempDir.resolve("data").toString(),
             2,
             Duration.ofSeconds(120),

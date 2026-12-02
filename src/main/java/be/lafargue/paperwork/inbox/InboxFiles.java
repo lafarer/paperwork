@@ -18,4 +18,10 @@ public interface InboxFiles {
 
   /** The absolute path of a document, for adapters (extraction) that need to open it directly. */
   Path resolve(String relativePath);
+
+  /**
+   * Deletes the subfolder a (now moved or removed) document used to live in, and its parents in
+   * turn, as long as each is empty and not the inbox root itself (architecture.md 6.4).
+   */
+  void deleteEmptyParents(String relativePath) throws IOException;
 }

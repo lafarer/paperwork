@@ -20,6 +20,7 @@ public record PaperworkProperties(
     @DefaultValue("5s") Duration inboxScanDelay,
     @DefaultValue("5s") Duration inboxStableDelay,
     String archive,
+    @DefaultValue("divers/a-classer") String fallbackPath,
     String data,
     @DefaultValue("2") int ocrWorkers,
     @DefaultValue("120s") Duration ocrTimeout,

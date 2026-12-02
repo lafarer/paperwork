@@ -82,6 +82,11 @@ public class InboxScanner {
 
   public void delete(String relativePath) throws IOException {
     inboxFiles.delete(relativePath);
+    forget(relativePath);
+  }
+
+  /** Drops a path already moved elsewhere (e.g. by validation, architecture.md 6.4) from the published snapshot. */
+  public void forget(String relativePath) {
     candidates.remove(relativePath);
     hashCache.remove(relativePath);
     published.updateAndGet(

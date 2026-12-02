@@ -38,6 +38,7 @@ class InboxScannerTest {
             Duration.ofSeconds(5),
             Duration.ofSeconds(5),
             tempDir.resolve("archive").toString(),
+            "divers/a-classer",
             tempDir.resolve("data").toString(),
             2,
             Duration.ofSeconds(120),
@@ -148,6 +149,20 @@ class InboxScannerTest {
 
     assertThat(scanner.entries()).isEmpty();
     assertThat(Files.exists(root.resolve("facture.pdf"))).isFalse();
+  }
+
+  @Test
+  void forgettingAPathRemovesItFromThePublishedListWithoutTouchingTheDisk() throws IOException {
+    writeFile("facture.pdf", "contenu");
+    scanner.scan();
+    clock.advance(Duration.ofSeconds(5));
+    scanner.scan();
+    assertThat(scanner.entries()).hasSize(1);
+
+    scanner.forget("facture.pdf");
+
+    assertThat(scanner.entries()).isEmpty();
+    assertThat(Files.exists(root.resolve("facture.pdf"))).isTrue();
   }
 
   private void writeFile(String relativePath, String content) throws IOException {

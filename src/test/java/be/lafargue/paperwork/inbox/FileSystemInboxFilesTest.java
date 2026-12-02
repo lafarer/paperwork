@@ -31,6 +31,7 @@ class FileSystemInboxFilesTest {
             Duration.ofSeconds(5),
             Duration.ofSeconds(5),
             tempDir.resolve("archive").toString(),
+            "divers/a-classer",
             tempDir.resolve("data").toString(),
             2,
             Duration.ofSeconds(120),
@@ -84,5 +85,41 @@ class FileSystemInboxFilesTest {
     assertThatThrownBy(() -> inboxFiles.read("../outside.pdf")).isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> inboxFiles.read("../../etc/passwd")).isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> inboxFiles.read("")).isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void deleteEmptyParentsRemovesEmptyFoldersUpToTheRoot() throws IOException {
+    Files.createDirectories(root.resolve("a/b"));
+    Files.writeString(root.resolve("a/b/facture.pdf"), "contenu");
+    Files.delete(root.resolve("a/b/facture.pdf"));
+
+    inboxFiles.deleteEmptyParents("a/b/facture.pdf");
+
+    assertThat(Files.exists(root.resolve("a"))).isFalse();
+    assertThat(Files.isDirectory(root)).isTrue();
+  }
+
+  @Test
+  void deleteEmptyParentsStopsAtTheFirstNonEmptyFolder() throws IOException {
+    Files.createDirectories(root.resolve("a/b"));
+    Files.writeString(root.resolve("a/autre.pdf"), "contenu");
+    Files.writeString(root.resolve("a/b/facture.pdf"), "contenu");
+    Files.delete(root.resolve("a/b/facture.pdf"));
+
+    inboxFiles.deleteEmptyParents("a/b/facture.pdf");
+
+    assertThat(Files.exists(root.resolve("a/b"))).isFalse();
+    assertThat(Files.exists(root.resolve("a/autre.pdf"))).isTrue();
+  }
+
+  @Test
+  void deleteEmptyParentsDoesNothingForATopLevelFile() throws IOException {
+    Files.createDirectories(root);
+    Files.writeString(root.resolve("facture.pdf"), "contenu");
+    Files.delete(root.resolve("facture.pdf"));
+
+    inboxFiles.deleteEmptyParents("facture.pdf");
+
+    assertThat(Files.isDirectory(root)).isTrue();
   }
 }

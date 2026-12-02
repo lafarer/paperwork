@@ -20,6 +20,7 @@ class PaperworkPropertiesTest {
     String userHome = System.getProperty("user.home");
     assertThat(properties.inbox()).isEqualTo(userHome + "/paperwork/inbox");
     assertThat(properties.archive()).isEqualTo(userHome + "/paperwork/archive");
+    assertThat(properties.fallbackPath()).isEqualTo("divers/a-classer");
     assertThat(properties.data()).isEqualTo(userHome + "/.paperwork");
     assertThat(properties.ocrWorkers()).isEqualTo(2);
     assertThat(properties.ocrTimeout()).isEqualTo(Duration.ofSeconds(120));

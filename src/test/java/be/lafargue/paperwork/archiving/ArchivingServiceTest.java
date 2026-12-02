@@ -1,0 +1,152 @@
+package be.lafargue.paperwork.archiving;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import be.lafargue.paperwork.config.PaperworkProperties;
+import be.lafargue.paperwork.core.text.ExtractedText;
+import be.lafargue.paperwork.extraction.ExtractionQueue;
+import be.lafargue.paperwork.extraction.FixedTextExtractor;
+import be.lafargue.paperwork.inbox.FileSystemInboxFiles;
+import be.lafargue.paperwork.inbox.InboxScanner;
+import be.lafargue.paperwork.storage.Analysis;
+import be.lafargue.paperwork.storage.InMemoryAnalysisStore;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class ArchivingServiceTest {
+
+  @TempDir Path tempDir;
+
+  private Path inboxRoot;
+  private Path archiveRoot;
+  private FileSystemInboxFiles inboxFiles;
+  private FileSystemArchiveFiles archiveFiles;
+  private InMemoryAnalysisStore analysisStore;
+  private InboxScanner inboxScanner;
+  private ArchivingService archivingService;
+
+  @BeforeEach
+  void setUp() {
+    inboxRoot = tempDir.resolve("inbox");
+    archiveRoot = tempDir.resolve("archive");
+    PaperworkProperties properties =
+        new PaperworkProperties(
+            inboxRoot.toString(),
+            List.of(".*"),
+            Duration.ofSeconds(5),
+            Duration.ofSeconds(5),
+            archiveRoot.toString(),
+            "divers/a-classer",
+            tempDir.resolve("data").toString(),
+            2,
+            Duration.ofSeconds(120),
+            "tesseract",
+            "fra+nld+eng");
+    inboxFiles = new FileSystemInboxFiles(properties);
+    archiveFiles = new FileSystemArchiveFiles(properties);
+    analysisStore = new InMemoryAnalysisStore();
+    Clock clock = Clock.fixed(Instant.parse("2026-01-01T10:00:00Z"), ZoneOffset.UTC);
+    ExtractionQueue extractionQueue =
+        new ExtractionQueue(new FixedTextExtractor(ExtractedText.from(List.of())), analysisStore, properties, clock);
+    inboxScanner = new InboxScanner(inboxFiles, properties, clock, extractionQueue);
+    archivingService = new ArchivingService(inboxFiles, inboxScanner, archiveFiles, analysisStore, properties);
+  }
+
+  @Test
+  void movesTheDocumentToTheFallbackPathWithTheChosenDateAsName() throws IOException {
+    writeInboxFile("facture.pdf");
+    analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", ExtractedText.from(List.of()), Instant.now()));
+
+    String archivedPath = archivingService.validate("facture.pdf", "sha-1", LocalDate.of(2026, 10, 15));
+
+    assertThat(archivedPath).isEqualTo("divers/a-classer/2026-10-15.pdf");
+    assertThat(Files.exists(archiveRoot.resolve("divers/a-classer/2026-10-15.pdf"))).isTrue();
+    assertThat(Files.exists(inboxRoot.resolve("facture.pdf"))).isFalse();
+    assertThat(analysisStore.find("sha-1")).isEmpty();
+  }
+
+  @Test
+  void addsASuffixWhenTheNameAlreadyExistsInTheArchive() throws IOException {
+    writeInboxFile("premiere.pdf");
+    writeInboxFile("deuxieme.pdf");
+
+    String first = archivingService.validate("premiere.pdf", "sha-1", LocalDate.of(2026, 10, 15));
+    String second = archivingService.validate("deuxieme.pdf", "sha-2", LocalDate.of(2026, 10, 15));
+
+    assertThat(first).isEqualTo("divers/a-classer/2026-10-15.pdf");
+    assertThat(second).isEqualTo("divers/a-classer/2026-10-15_2.pdf");
+  }
+
+  @Test
+  void deletesTheInboxSubfolderWhenItBecomesEmpty() throws IOException {
+    writeInboxFile("sousdossier/facture.pdf");
+
+    archivingService.validate("sousdossier/facture.pdf", "sha-1", LocalDate.of(2026, 10, 15));
+
+    assertThat(Files.exists(inboxRoot.resolve("sousdossier"))).isFalse();
+    assertThat(Files.exists(inboxRoot)).isTrue();
+  }
+
+  @Test
+  void keepsTheInboxSubfolderWhenItStillHasOtherDocuments() throws IOException {
+    writeInboxFile("sousdossier/facture.pdf");
+    writeInboxFile("sousdossier/autre.pdf");
+
+    archivingService.validate("sousdossier/facture.pdf", "sha-1", LocalDate.of(2026, 10, 15));
+
+    assertThat(Files.exists(inboxRoot.resolve("sousdossier/autre.pdf"))).isTrue();
+  }
+
+  @Test
+  void twoConcurrentValidationsForTheSameDateNeverCollideOnTheSameName() throws Exception {
+    writeInboxFile("premiere.pdf");
+    writeInboxFile("deuxieme.pdf");
+
+    CountDownLatch ready = new CountDownLatch(2);
+    CountDownLatch go = new CountDownLatch(1);
+    ExecutorService executor = Executors.newFixedThreadPool(2);
+    try {
+      var first =
+          executor.submit(
+              () -> {
+                ready.countDown();
+                go.await();
+                return archivingService.validate("premiere.pdf", "sha-1", LocalDate.of(2026, 10, 15));
+              });
+      var second =
+          executor.submit(
+              () -> {
+                ready.countDown();
+                go.await();
+                return archivingService.validate("deuxieme.pdf", "sha-2", LocalDate.of(2026, 10, 15));
+              });
+      ready.await();
+      go.countDown();
+
+      assertThat(List.of(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS)))
+          .containsExactlyInAnyOrder("divers/a-classer/2026-10-15.pdf", "divers/a-classer/2026-10-15_2.pdf");
+    } finally {
+      executor.shutdownNow();
+    }
+  }
+
+  private void writeInboxFile(String relativePath) throws IOException {
+    Path path = inboxRoot.resolve(relativePath);
+    Files.createDirectories(path.getParent());
+    Files.writeString(path, "contenu fictif");
+  }
+}

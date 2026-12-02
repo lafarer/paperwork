@@ -11,7 +11,7 @@ Remarque sur l'ordre : la tranche 3 (Validation) arrive avant les types, les dat
 
 ## Tranche 1 — Inbox
 
-**Statut :** à faire.
+**Statut :** faite.
 
 **Objectif :** voir les documents déposés dans l'inbox, les prévisualiser et les supprimer.
 
@@ -25,7 +25,7 @@ Remarque sur l'ordre : la tranche 3 (Validation) arrive avant les types, les dat
 
 ## Tranche 2 — Extraction
 
-**Statut :** à faire.
+**Statut :** faite.
 
 **Objectif :** extraire automatiquement le texte de chaque document en arrière-plan.
 
@@ -39,7 +39,7 @@ Remarque sur l'ordre : la tranche 3 (Validation) arrive avant les types, les dat
 
 ## Tranche 3 — Validation
 
-**Statut :** à faire.
+**Statut :** faite.
 
 **Objectif :** déplacer un document de l'inbox vers l'archive sans jamais écraser un fichier existant.
 

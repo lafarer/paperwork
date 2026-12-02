@@ -147,6 +147,7 @@ Paramètres techniques regroupés dans `PaperworkProperties` (`@ConfigurationPro
 | `PAPERWORK_INBOX_IGNORE` | `.*, ._*, @eaDir, #recycle, Thumbs.db, desktop.ini` |
 | `PAPERWORK_INBOX_SCAN_DELAY` | 5 s |
 | `PAPERWORK_INBOX_STABLE_DELAY` | 5 s |
+| `PAPERWORK_FALLBACK_PATH` | `divers/a-classer` (sous-dossier de l'archive) |
 | `PAPERWORK_OCR_WORKERS` | 2 |
 | `PAPERWORK_OCR_TIMEOUT` | 120 s |
 | `PAPERWORK_TESSERACT_COMMAND` | `tesseract` |
