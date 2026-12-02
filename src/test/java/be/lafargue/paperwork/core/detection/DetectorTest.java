@@ -12,6 +12,7 @@ import java.util.Map;
 import be.lafargue.paperwork.core.text.ExtractedText;
 import be.lafargue.paperwork.core.text.Page;
 import be.lafargue.paperwork.core.text.Rectangle;
+import be.lafargue.paperwork.core.text.TextPosition;
 import be.lafargue.paperwork.core.text.Word;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -42,7 +43,8 @@ class DetectorTest {
 
     Proposition proposition = Detector.detect(text, definitions, NO_CHOICE, TODAY);
 
-    assertThat(proposition.typeCandidates()).containsExactly(new TypeCandidate("Facture", 1));
+    assertThat(proposition.typeCandidates())
+        .containsExactly(new TypeCandidate("Facture", 1, List.of(new TextPosition(1, 2, 2))));
     assertThat(proposition.selectedType()).isEqualTo("Facture");
   }
 
@@ -53,7 +55,16 @@ class DetectorTest {
 
     Proposition proposition = Detector.detect(text, definitions, NO_CHOICE, TODAY);
 
-    assertThat(proposition.typeCandidates()).containsExactly(new TypeCandidate("Facture", 2));
+    assertThat(proposition.typeCandidates())
+        .containsExactly(
+            new TypeCandidate(
+                "Facture",
+                2,
+                List.of(
+                    new TextPosition(1, 0, 0),
+                    new TextPosition(1, 1, 1),
+                    new TextPosition(1, 2, 2),
+                    new TextPosition(1, 5, 5))));
   }
 
   @Test
@@ -310,7 +321,12 @@ class DetectorTest {
 
     assertThat(proposition.tagSelections()).hasSize(1);
     GenreSelection selection = proposition.tagSelections().get(0);
-    assertThat(selection.candidates()).containsExactly(new TagCandidate("rue-de-la-paix", "Rue de la Paix"));
+    assertThat(selection.candidates())
+        .containsExactly(
+            new TagCandidate(
+                "rue-de-la-paix",
+                "Rue de la Paix",
+                List.of(new TextPosition(1, 2, 5), new TextPosition(1, 6, 6))));
     assertThat(selection.selectedValue()).isEqualTo("rue-de-la-paix");
   }
 

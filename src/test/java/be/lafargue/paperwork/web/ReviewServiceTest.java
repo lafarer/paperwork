@@ -15,6 +15,7 @@ import be.lafargue.paperwork.core.detection.UserChoices;
 import be.lafargue.paperwork.core.text.ExtractedText;
 import be.lafargue.paperwork.core.text.Page;
 import be.lafargue.paperwork.core.text.Rectangle;
+import be.lafargue.paperwork.core.text.TextPosition;
 import be.lafargue.paperwork.core.text.Word;
 import be.lafargue.paperwork.storage.Analysis;
 import be.lafargue.paperwork.storage.InMemoryAnalysisStore;
@@ -68,7 +69,8 @@ class ReviewServiceTest {
 
     Proposition proposition = reviewService.propositionFor("sha-1");
 
-    assertThat(proposition.typeCandidates()).containsExactly(new TypeCandidate("Facture", 1));
+    assertThat(proposition.typeCandidates())
+        .containsExactly(new TypeCandidate("Facture", 1, List.of(new TextPosition(1, 2, 2))));
     assertThat(proposition.selectedType()).isEqualTo("Facture");
   }
 
@@ -344,6 +346,41 @@ class ReviewServiceTest {
 
     assertThat(definitionsStore.current().genres()).hasSize(1);
     assertThat(definitionsStore.current().tags()).hasSize(1);
+  }
+
+  @Test
+  void highlightsForCoversTheMatchedTypeKeywordTagValueAndDate() {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(new Type("facture", "Facture", List.of("facture"), true)),
+            List.of(),
+            List.of(new Genre("emetteur", "emetteur", "#22c55e", true)),
+            List.of(new Tag("swde", "SWDE", "emetteur", new ContainsExpression(List.of(List.of("swde"))), true))));
+    analysisStore.save(
+        Analysis.extracted("sha-1", "facture.pdf", textOf("Facture swde le 15 octobre 2026"), Instant.now()));
+
+    List<Highlight> highlights = reviewService.highlightsFor("sha-1");
+
+    assertThat(highlights).filteredOn(h -> h.kind().equals("type")).hasSize(1);
+    assertThat(highlights)
+        .filteredOn(h -> h.kind().equals("tag"))
+        .hasSize(1)
+        .allSatisfy(h -> {
+          assertThat(h.genreId()).isEqualTo("emetteur");
+          assertThat(h.color()).isEqualTo("#22c55e");
+        });
+    assertThat(highlights)
+        .filteredOn(h -> h.kind().equals("date"))
+        .extracting(Highlight::dateValue)
+        .containsOnly(LocalDate.of(2026, 10, 15));
+  }
+
+  @Test
+  void highlightsForIsEmptyBeforeExtraction() {
+    analysisStore.save(Analysis.waiting("sha-1", "facture.pdf", Instant.now()));
+
+    assertThat(reviewService.highlightsFor("sha-1")).isEmpty();
   }
 
   private static ExtractedText textOf(String sentence) {

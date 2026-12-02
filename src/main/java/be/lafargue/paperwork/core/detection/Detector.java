@@ -11,6 +11,7 @@ import be.lafargue.paperwork.core.naming.PathTemplate;
 import be.lafargue.paperwork.core.naming.Slugifier;
 import be.lafargue.paperwork.core.text.ExtractedText;
 import be.lafargue.paperwork.core.text.PhraseMatcher;
+import be.lafargue.paperwork.core.text.TextPosition;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -63,10 +64,10 @@ public final class Detector {
     String paddedText = PhraseMatcher.pad(text.normalizedText());
     List<TypeCandidate> candidates = new ArrayList<>();
     for (Type type : activeTypes) {
-      int matchCount =
-          (int) type.keywords().stream().filter(keyword -> PhraseMatcher.matches(paddedText, keyword)).count();
-      if (matchCount > 0) {
-        candidates.add(new TypeCandidate(type.name(), matchCount));
+      List<String> matchedKeywords = type.keywords().stream().filter(keyword -> PhraseMatcher.matches(paddedText, keyword)).toList();
+      if (!matchedKeywords.isEmpty()) {
+        List<TextPosition> positions = matchedKeywords.stream().flatMap(keyword -> text.positionsOf(keyword).stream()).toList();
+        candidates.add(new TypeCandidate(type.name(), matchedKeywords.size(), positions));
       }
     }
     return candidates;
@@ -88,8 +89,14 @@ public final class Detector {
     for (Genre genre : definitions.activeGenres()) {
       List<TagCandidate> candidates = new ArrayList<>();
       for (Tag tag : definitions.activeTags()) {
-        if (tag.genreId().equals(genre.id()) && tag.searchValues().matches(paddedText)) {
-          candidates.add(new TagCandidate(tag.id(), tag.name()));
+        if (!tag.genreId().equals(genre.id())) {
+          continue;
+        }
+        Optional<List<String>> matchedAlternative = tag.searchValues().matchingAlternative(paddedText);
+        if (matchedAlternative.isPresent()) {
+          List<TextPosition> positions =
+              matchedAlternative.get().stream().flatMap(value -> text.positionsOf(value).stream()).toList();
+          candidates.add(new TagCandidate(tag.id(), tag.name(), positions));
         }
       }
       String saved = tagChoices.get(genre.id());

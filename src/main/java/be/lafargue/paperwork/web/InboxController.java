@@ -71,6 +71,7 @@ public class InboxController {
     InboxEntry entry = entryOf(stripLeadingSlash(path));
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
     addProposition(model, entry);
+    addHighlights(model, entry);
     return "web/inbox/preview";
   }
 
@@ -148,6 +149,7 @@ public class InboxController {
     }
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
     addProposition(model, entry);
+    addHighlights(model, entry);
     return "web/inbox/preview";
   }
 
@@ -180,6 +182,7 @@ public class InboxController {
     }
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
     addProposition(model, entry);
+    addHighlights(model, entry);
     return "web/inbox/preview";
   }
 
@@ -195,6 +198,7 @@ public class InboxController {
       model.addAttribute("missingGenreNames", proposition.missingRequestedGenreNames());
       model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
       addProposition(model, entry);
+    addHighlights(model, entry);
       return "web/inbox/preview";
     }
     try {
@@ -204,6 +208,7 @@ public class InboxController {
       model.addAttribute("validateError", true);
       model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
       addProposition(model, entry);
+    addHighlights(model, entry);
       return "web/inbox/preview";
     }
     return "redirect:/inbox";
@@ -212,6 +217,13 @@ public class InboxController {
   private void addProposition(Model model, InboxEntry entry) {
     model.addAttribute("proposition", reviewService.propositionFor(entry.sha256()));
     model.addAttribute("activeTypeNames", reviewService.activeTypeNames());
+  }
+
+  private void addHighlights(Model model, InboxEntry entry) {
+    List<Highlight> highlights = reviewService.highlightsFor(entry.sha256());
+    model.addAttribute("highlights", highlights);
+    model.addAttribute("highlightPages", highlights.stream().map(Highlight::page).distinct().sorted().toList());
+    model.addAttribute("activeGenres", reviewService.activeGenres());
   }
 
   @GetMapping("/inbox/file/{*path}")

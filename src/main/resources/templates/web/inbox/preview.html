@@ -16,18 +16,82 @@
     </sl:breadcrumb-item>
 </th:block>
 <main>
-    <div id="pdf-viewer"
-         th:if="${row.format() != null and row.format().name() == 'PDF'}"
-         th:attr="data-src=@{'/inbox/file/' + ${row.encodedPath()}}">
+    <div class="legend" th:if="${row.supported()}">
+        <label>
+            <input type="checkbox" checked data-legend="type"/>
+            <span class="legend-swatch highlight-type"></span>
+            <span th:text="#{inbox_legend_type}">Type</span>
+        </label>
+        <label th:each="genre : ${activeGenres}">
+            <input type="checkbox" checked data-legend="genre" th:attr="data-genre-id=${genre.id()}"/>
+            <span class="legend-swatch" th:style="'background-color:' + ${genre.color()}"></span>
+            <span th:text="${genre.name()}">genre</span>
+        </label>
+        <label>
+            <input type="checkbox" checked data-legend="date"/>
+            <span class="legend-swatch highlight-date"></span>
+            <span th:text="#{inbox_legend_dates}">Dates</span>
+        </label>
     </div>
-    <img th:if="${row.format() != null and row.format().name() != 'PDF'}"
-         th:src="@{'/inbox/file/' + ${row.encodedPath()}}"
-         th:alt="${row.relativePath()}"/>
+
+    <div class="preview-wrapper" th:if="${row.format() != null}">
+        <div id="pdf-viewer"
+             th:if="${row.format().name() == 'PDF'}"
+             th:attr="data-src=@{'/inbox/file/' + ${row.encodedPath()}}">
+        </div>
+        <div class="page-box" th:if="${row.format().name() != 'PDF'}">
+            <img th:src="@{'/inbox/file/' + ${row.encodedPath()}}"
+                 th:alt="${row.relativePath()}"/>
+            <div th:each="h : ${highlights}" th:if="${h.page() == 1}"
+                 th:class="'highlight highlight-' + ${h.kind()}"
+                 th:attr="data-genre=${h.genreId()}, data-date=${h.dateValue()}"
+                 th:style="|left:${h.rectangle().x0() * 100}%; top:${h.rectangle().y0() * 100}%; width:${(h.rectangle().x1() - h.rectangle().x0()) * 100}%; height:${(h.rectangle().y1() - h.rectangle().y0()) * 100}%; ${h.color() != null ? 'background-color:' + h.color() + ';' : ''}|">
+            </div>
+        </div>
+        <template th:each="pageNumber : ${highlightPages}"
+                  th:if="${row.format().name() == 'PDF'}"
+                  th:id="'highlights-page-' + ${pageNumber}">
+            <div th:each="h : ${highlights}" th:if="${h.page() == pageNumber}"
+                 th:class="'highlight highlight-' + ${h.kind()}"
+                 th:attr="data-genre=${h.genreId()}, data-date=${h.dateValue()}"
+                 th:style="|left:${h.rectangle().x0() * 100}%; top:${h.rectangle().y0() * 100}%; width:${(h.rectangle().x1() - h.rectangle().x0()) * 100}%; height:${(h.rectangle().y1() - h.rectangle().y0()) * 100}%; ${h.color() != null ? 'background-color:' + h.color() + ';' : ''}|">
+            </div>
+        </template>
+    </div>
     <sl:alert th:if="${row.format() == null}" variant="destructive">
         <sl:alert-title th:text="#{inbox_unsupported(${row.unsupportedExtension()})}">
             Format non supporté
         </sl:alert-title>
     </sl:alert>
+
+    <script type="module" th:if="${row.format() != null}" th:inline="javascript">
+        const relativePath = /*[[${row.relativePath()}]]*/ '';
+        const chooseDateUrl = /*[[@{/inbox/choose-date}]]*/ '';
+
+        document.querySelector('.preview-wrapper').addEventListener('click', (event) => {
+            const highlight = event.target.closest('.highlight-date');
+            if (!highlight) {
+                return;
+            }
+            htmx.ajax('POST', chooseDateUrl, {
+                target: '#date-section',
+                swap: 'outerHTML',
+                values: {relativePath, date: highlight.dataset.date},
+            });
+        });
+
+        document.querySelectorAll('.legend input[type=checkbox]').forEach((checkbox) => {
+            checkbox.addEventListener('change', () => {
+                const selector =
+                    checkbox.dataset.legend === 'genre'
+                        ? '.highlight-tag[data-genre="' + checkbox.dataset.genreId + '"]'
+                        : '.highlight-' + checkbox.dataset.legend;
+                document.querySelectorAll(selector).forEach((highlight) => {
+                    highlight.classList.toggle('highlight-hidden', !checkbox.checked);
+                });
+            });
+        });
+    </script>
 
     <span th:replace="~{web/inbox/status :: status}"></span>
 
@@ -263,15 +327,22 @@
         const container = document.getElementById('pdf-viewer');
 
         (async () => {
-            const pdf = await pdfjsLib.getDocument(container.dataset.src).promise;
+            const pdf = await pdfjsLib.getDocument({url: container.dataset.src}).promise;
             for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
                 const page = await pdf.getPage(pageNumber);
                 const viewport = page.getViewport({scale: 1.5});
                 const canvas = document.createElement('canvas');
                 canvas.width = viewport.width;
                 canvas.height = viewport.height;
-                container.appendChild(canvas);
+                const pageBox = document.createElement('div');
+                pageBox.className = 'page-box';
+                pageBox.appendChild(canvas);
+                container.appendChild(pageBox);
                 await page.render({canvasContext: canvas.getContext('2d'), viewport}).promise;
+                const highlights = document.getElementById('highlights-page-' + pageNumber);
+                if (highlights) {
+                    pageBox.appendChild(highlights.content.cloneNode(true));
+                }
             }
         })();
     </script>

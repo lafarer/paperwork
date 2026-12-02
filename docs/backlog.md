@@ -109,7 +109,7 @@ Remarque sur l'ordre : la tranche 3 (Validation) arrive avant les types, les dat
 
 ## Tranche 8 — Surlignage et clic sur une date
 
-**Statut :** à faire.
+**Statut :** faite.
 
 **Objectif :** voir dans la prévisualisation où les éléments détectés ont été trouvés, et sélectionner une date en cliquant dessus.
 

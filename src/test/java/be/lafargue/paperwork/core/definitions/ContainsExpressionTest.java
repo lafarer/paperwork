@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import be.lafargue.paperwork.core.text.PhraseMatcher;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class ContainsExpressionTest {
@@ -31,6 +32,16 @@ class ContainsExpressionTest {
 
     assertThat(expression.matches(pad("facture swde 2026"))).isTrue();
     assertThat(expression.matches(pad("facture swde2026 compagnie"))).isFalse();
+  }
+
+  @Test
+  void matchingAlternativeIsTheFirstOneWhoseTextsAreAllPresent() {
+    ContainsExpression expression =
+        new ContainsExpression(List.of(List.of("engie", "borne de recharge"), List.of("electrabel")));
+
+    assertThat(expression.matchingAlternative(pad("recharge borne de recharge chez engie")))
+        .contains(List.of("engie", "borne de recharge"));
+    assertThat(expression.matchingAlternative(pad("facture totalenergies"))).isEqualTo(Optional.empty());
   }
 
   private static String pad(String normalizedText) {

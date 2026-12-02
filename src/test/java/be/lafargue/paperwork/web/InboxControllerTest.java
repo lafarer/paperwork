@@ -60,6 +60,8 @@ class InboxControllerTest {
   void defaultProposition() {
     given(reviewService.propositionFor(anyString())).willReturn(Proposition.NONE);
     given(reviewService.activeTypeNames()).willReturn(List.of());
+    given(reviewService.highlightsFor(anyString())).willReturn(List.of());
+    given(reviewService.activeGenres()).willReturn(List.of());
   }
 
   @Test

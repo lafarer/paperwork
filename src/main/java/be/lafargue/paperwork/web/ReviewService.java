@@ -1,5 +1,6 @@
 package be.lafargue.paperwork.web;
 
+import be.lafargue.paperwork.core.dates.DetectedDate;
 import be.lafargue.paperwork.core.definitions.ContainsExpression;
 import be.lafargue.paperwork.core.definitions.Definitions;
 import be.lafargue.paperwork.core.definitions.Genre;
@@ -9,9 +10,14 @@ import be.lafargue.paperwork.core.definitions.Type;
 import be.lafargue.paperwork.core.detection.Detector;
 import be.lafargue.paperwork.core.detection.GenreSelection;
 import be.lafargue.paperwork.core.detection.Proposition;
+import be.lafargue.paperwork.core.detection.TagCandidate;
+import be.lafargue.paperwork.core.detection.TypeCandidate;
 import be.lafargue.paperwork.core.detection.UserChoices;
 import be.lafargue.paperwork.core.naming.Slugifier;
+import be.lafargue.paperwork.core.text.ExtractedText;
 import be.lafargue.paperwork.core.text.PhraseMatcher;
+import be.lafargue.paperwork.core.text.Rectangle;
+import be.lafargue.paperwork.core.text.TextPosition;
 import be.lafargue.paperwork.storage.Analysis;
 import be.lafargue.paperwork.storage.AnalysisStore;
 import be.lafargue.paperwork.storage.DefinitionsStore;
@@ -70,6 +76,49 @@ public class ReviewService {
 
   public List<String> activeTypeNames() {
     return definitionsStore.current().activeTypes().stream().map(Type::name).toList();
+  }
+
+  public List<Genre> activeGenres() {
+    return definitionsStore.current().activeGenres();
+  }
+
+  /**
+   * Every highlighted rectangle for the document's type keywords, tags and dates
+   * (analyse-fonctionnelle.md 6.2), empty until the text has been extracted.
+   */
+  public List<Highlight> highlightsFor(String sha256) {
+    Optional<Analysis> analysis = analysisStore.find(sha256);
+    if (analysis.isEmpty() || analysis.get().status() != Analysis.Status.EXTRACTED) {
+      return List.of();
+    }
+    ExtractedText text = analysis.get().extractedText();
+    Proposition proposition = propositionFor(sha256);
+    Definitions definitions = definitionsStore.current();
+
+    List<Highlight> highlights = new ArrayList<>();
+    for (TypeCandidate candidate : proposition.typeCandidates()) {
+      for (TextPosition position : candidate.positions()) {
+        for (Rectangle rectangle : text.rectanglesOf(position)) {
+          highlights.add(Highlight.type(position.page(), rectangle));
+        }
+      }
+    }
+    for (GenreSelection selection : proposition.tagSelections()) {
+      String color = definitions.genreById(selection.genreId()).map(Genre::color).orElse(null);
+      for (TagCandidate candidate : selection.candidates()) {
+        for (TextPosition position : candidate.positions()) {
+          for (Rectangle rectangle : text.rectanglesOf(position)) {
+            highlights.add(Highlight.tag(position.page(), rectangle, selection.genreId(), color));
+          }
+        }
+      }
+    }
+    for (DetectedDate date : proposition.dateCandidates()) {
+      for (Rectangle rectangle : text.rectanglesOf(date.position())) {
+        highlights.add(Highlight.date(date.position().page(), rectangle, date.date()));
+      }
+    }
+    return highlights;
   }
 
   /** A hand-edit error on the definitions files, if any (analyse-fonctionnelle.md 9.3). */

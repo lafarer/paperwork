@@ -41,4 +41,42 @@ class ExtractedTextTest {
     assertThat(text.normalizedText()).isEmpty();
     assertThat(text.normalizedWords()).isEmpty();
   }
+
+  @Test
+  void positionsOfFindsEveryOccurrenceOfAPhraseAcrossPages() {
+    Rectangle first = new Rectangle(0, 0, 0.1, 0.1);
+    Rectangle second = new Rectangle(0.2, 0, 0.3, 0.1);
+    Page page1 = new Page(1, List.of(new Word("Facture", first), new Word("SWDE", second)));
+    Page page2 = new Page(2, List.of(new Word("Facture", first)));
+    ExtractedText text = ExtractedText.from(List.of(page1, page2));
+
+    assertThat(text.positionsOf("facture"))
+        .containsExactly(new TextPosition(1, 0, 0), new TextPosition(2, 0, 0));
+  }
+
+  @Test
+  void positionsOfSpansAllTheWordsOfAMultiWordPhrase() {
+    Page page =
+        new Page(
+            1,
+            List.of(
+                new Word("Rue", ANY),
+                new Word("de", ANY),
+                new Word("la", ANY),
+                new Word("Paix", ANY),
+                new Word("Bruxelles", ANY)));
+    ExtractedText text = ExtractedText.from(List.of(page));
+
+    assertThat(text.positionsOf("rue de la paix")).containsExactly(new TextPosition(1, 0, 3));
+  }
+
+  @Test
+  void rectanglesOfReturnsTheRectanglesOfTheWordsInThePosition() {
+    Rectangle first = new Rectangle(0, 0, 0.1, 0.1);
+    Rectangle second = new Rectangle(0.2, 0, 0.3, 0.1);
+    Page page = new Page(1, List.of(new Word("Rue", first), new Word("Bruxelles", second)));
+    ExtractedText text = ExtractedText.from(List.of(page));
+
+    assertThat(text.rectanglesOf(new TextPosition(1, 0, 1))).containsExactly(first, second);
+  }
 }

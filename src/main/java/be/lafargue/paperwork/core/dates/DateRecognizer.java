@@ -2,6 +2,7 @@ package be.lafargue.paperwork.core.dates;
 
 import be.lafargue.paperwork.core.text.Page;
 import be.lafargue.paperwork.core.text.Rectangle;
+import be.lafargue.paperwork.core.text.TextPosition;
 import be.lafargue.paperwork.core.text.Word;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -33,7 +34,7 @@ public final class DateRecognizer {
           int[] wordRange = line.wordRangeOf(match.start(), match.end());
           String key = match.date() + "|" + label;
           if (seen.add(key)) {
-            result.add(new DetectedDate(match.date(), label, page.number(), wordRange[0], wordRange[1]));
+            result.add(new DetectedDate(match.date(), label, new TextPosition(page.number(), wordRange[0], wordRange[1])));
           }
         }
       }

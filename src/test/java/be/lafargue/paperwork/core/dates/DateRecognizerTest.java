@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import be.lafargue.paperwork.core.text.Page;
 import be.lafargue.paperwork.core.text.Rectangle;
+import be.lafargue.paperwork.core.text.TextPosition;
 import be.lafargue.paperwork.core.text.Word;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -23,7 +24,7 @@ class DateRecognizerTest {
     assertThat(dates).hasSize(1);
     assertThat(dates.get(0).date()).isEqualTo(LocalDate.of(2026, 10, 15));
     assertThat(dates.get(0).label()).isEqualTo("Facture Acme le");
-    assertThat(dates.get(0).page()).isEqualTo(1);
+    assertThat(dates.get(0).position()).isEqualTo(new TextPosition(1, 3, 5));
   }
 
   @Test
