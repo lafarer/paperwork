@@ -35,8 +35,10 @@ import org.springframework.test.web.servlet.MockMvc;
  * created from the review (the Eau SWDE example) files the current document under its own path,
  * and a later matching document is filed there automatically, without re-creating anything
  * (tranche 5); a date found in the document's own text is presented and preselected, with no
- * action needed in the review, and used as-is in the archived name (tranche 6). Fixtures are
- * generated in memory, never committed to the repository.
+ * action needed in the review, and used as-is in the archived name (tranche 6); a tag created from
+ * the review is auto-detected in a later document and resolves a rule's {@code {genre}} token in
+ * the archived path (tranche 7). Fixtures are generated in memory, never committed to the
+ * repository.
  *
  * <p>The tests share one Spring context and {@code tempDir} (so definitions created by one are
  * still there for the next, same as a real user's inbox over time) and therefore run in the
@@ -181,6 +183,54 @@ class ArchivingEndToEndTest {
         .andExpect(status().is3xxRedirection());
 
     assertThat(Files.exists(archive.resolve("divers/a-classer/2026-10-15_facture.pdf"))).isTrue();
+  }
+
+  @Test
+  @Order(5)
+  void aTagCreatedInTheReviewIsAutoDetectedLaterAndResolvesTheRulesGenreToken() throws Exception {
+    writeFictitiousPdf(inbox.resolve("premier-loyer.pdf"), "Facture Rue de la Paix loyer mensuel");
+    awaitUntil(() -> bodyOf("/inbox").contains("premier-loyer.pdf"));
+    awaitUntil(() -> bodyOf("/inbox/preview/premier-loyer.pdf").contains("value=\"Facture\""));
+
+    mockMvc
+        .perform(
+            post("/inbox/tags")
+                .param("relativePath", "premier-loyer.pdf")
+                .param("genreId", "habitation")
+                .param("name", "Rue de la Paix")
+                .param("searchValues", "rue de la paix"))
+        .andExpect(status().isOk());
+
+    Path tagsFile = tempDir.resolve("data/definitions/tags.yaml");
+    assertThat(Files.readString(tagsFile)).contains("\"rue-de-la-paix\"", "\"Rue de la Paix\"", "\"habitation\"");
+
+    mockMvc
+        .perform(
+            post("/inbox/rules")
+                .param("relativePath", "premier-loyer.pdf")
+                .param("name", "Loyer Rue de la Paix")
+                .param("contains", "paix")
+                .param("path", "habitations/{habitation}")
+                .param("requestedGenres", "habitation"))
+        .andExpect(status().isOk());
+
+    chooseDate("premier-loyer.pdf", "2026-10-01");
+    mockMvc
+        .perform(post("/inbox/validate").param("relativePath", "premier-loyer.pdf"))
+        .andExpect(status().is3xxRedirection());
+
+    assertThat(Files.exists(archive.resolve("habitations/rue-de-la-paix/2026-10-01_facture.pdf"))).isTrue();
+
+    writeFictitiousPdf(inbox.resolve("deuxieme-loyer.pdf"), "Facture Rue de la Paix loyer mensuel");
+    awaitUntil(() -> bodyOf("/inbox").contains("deuxieme-loyer.pdf"));
+    awaitUntil(() -> bodyOf("/inbox/preview/deuxieme-loyer.pdf").contains("Loyer Rue de la Paix"));
+
+    chooseDate("deuxieme-loyer.pdf", "2026-11-01");
+    mockMvc
+        .perform(post("/inbox/validate").param("relativePath", "deuxieme-loyer.pdf"))
+        .andExpect(status().is3xxRedirection());
+
+    assertThat(Files.exists(archive.resolve("habitations/rue-de-la-paix/2026-11-01_facture.pdf"))).isTrue();
   }
 
   private void chooseDate(String relativePath, String date) throws Exception {

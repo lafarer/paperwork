@@ -1,10 +1,13 @@
 package be.lafargue.paperwork.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import be.lafargue.paperwork.core.definitions.ContainsExpression;
 import be.lafargue.paperwork.core.definitions.Definitions;
+import be.lafargue.paperwork.core.definitions.Genre;
 import be.lafargue.paperwork.core.definitions.Rule;
+import be.lafargue.paperwork.core.definitions.Tag;
 import be.lafargue.paperwork.core.definitions.Type;
 import be.lafargue.paperwork.core.detection.Proposition;
 import be.lafargue.paperwork.core.detection.TypeCandidate;
@@ -22,6 +25,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -191,7 +195,7 @@ class ReviewServiceTest {
         new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture"), true))));
     analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now()));
 
-    Proposition proposition = reviewService.createRule("sha-1", "Eau SWDE", "swde", "divers/eau", null, null);
+    Proposition proposition = reviewService.createRule("sha-1", "Eau SWDE", "swde", "divers/eau", null, null, null, null);
 
     Rule created = definitionsStore.current().rules().get(0);
     assertThat(created.id()).isEqualTo("eau-swde");
@@ -210,7 +214,8 @@ class ReviewServiceTest {
     analysisStore.save(
         Analysis.extracted("sha-1", "facture.pdf", textOf("facture engie borne de recharge"), Instant.now()));
 
-    reviewService.createRule("sha-1", "Recharge Kia Engie", "engie, borne de recharge", "vehicules/entretien", null, null);
+    reviewService.createRule(
+        "sha-1", "Recharge Kia Engie", "engie, borne de recharge", "vehicules/entretien", null, null, null, null);
 
     Rule created = definitionsStore.current().rules().get(0);
     assertThat(created.contains().alternatives()).containsExactly(List.of("engie", "borne de recharge"));
@@ -222,10 +227,123 @@ class ReviewServiceTest {
         new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture"), true))));
     analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now()));
 
-    reviewService.createRule("sha-1", "Eau SWDE", "swde", "divers/eau", null, "Periode du");
+    reviewService.createRule("sha-1", "Eau SWDE", "swde", "divers/eau", null, "Periode du", null, null);
 
     Rule created = definitionsStore.current().rules().get(0);
     assertThat(created.preferredDateLabel()).isEqualTo("Periode du");
+  }
+
+  @Test
+  void choosingATagByNameSavesItsIdAndKeepsOtherChoices() {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(),
+            List.of(),
+            List.of(new Genre("habitation", "habitation", "#22c55e", true)),
+            List.of(
+                new Tag(
+                    "rue-de-la-paix",
+                    "Rue de la Paix",
+                    "habitation",
+                    new ContainsExpression(List.of(List.of("rue de la paix"))),
+                    true))));
+    analysisStore.save(
+        Analysis.extracted("sha-1", "facture.pdf", textOf("facture sans rapport"), Instant.now())
+            .withUserChoices(new UserChoices("Facture")));
+
+    Proposition proposition = reviewService.chooseTag("sha-1", "habitation", "Rue de la Paix");
+
+    assertThat(proposition.selectedType()).isEqualTo("Facture");
+    assertThat(analysisStore.find("sha-1").orElseThrow().userChoices().tagChoices())
+        .containsEntry("habitation", "rue-de-la-paix");
+  }
+
+  @Test
+  void choosingATagWithAnUnknownNameKeepsItAsFreeText() {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION, List.of(), List.of(), List.of(new Genre("habitation", "habitation", "#22c55e", true)), List.of()));
+    analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture sans rapport"), Instant.now()));
+
+    reviewService.chooseTag("sha-1", "habitation", "Une maison inconnue");
+
+    assertThat(analysisStore.find("sha-1").orElseThrow().userChoices().tagChoices())
+        .containsEntry("habitation", "Une maison inconnue");
+  }
+
+  @Test
+  void clearingATagRemovesItFromTheChoices() {
+    analysisStore.save(
+        Analysis.extracted("sha-1", "facture.pdf", textOf("facture sans rapport"), Instant.now())
+            .withUserChoices(new UserChoices(null, null, null, Map.of("habitation", "rue-de-la-paix"))));
+
+    reviewService.chooseTag("sha-1", "habitation", " ");
+
+    assertThat(analysisStore.find("sha-1").orElseThrow().userChoices().tagChoices()).isEmpty();
+  }
+
+  @Test
+  void createTagPersistsItAndSelectsItForTheCurrentDocument() throws IOException {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION, List.of(), List.of(), List.of(new Genre("habitation", "habitation", "#22c55e", true)), List.of()));
+    analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture sans rapport"), Instant.now()));
+
+    reviewService.createTag("sha-1", "habitation", "Rue de la Paix", "rue de la paix, bruxelles");
+
+    Tag created = definitionsStore.current().tags().get(0);
+    assertThat(created.id()).isEqualTo("rue-de-la-paix");
+    assertThat(created.genreId()).isEqualTo("habitation");
+    assertThat(created.searchValues().alternatives()).containsExactly(List.of("rue de la paix", "bruxelles"));
+    assertThat(analysisStore.find("sha-1").orElseThrow().userChoices().tagChoices())
+        .containsEntry("habitation", "rue-de-la-paix");
+  }
+
+  @Test
+  void createTagOfAnUnknownGenreFails() {
+    analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture sans rapport"), Instant.now()));
+
+    assertThatThrownBy(() -> reviewService.createTag("sha-1", "inconnu", "Rue de la Paix", "rue de la paix"))
+        .isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test
+  void createRuleSavesPreciseTagsAndRequestedGenres() throws IOException {
+    definitionsStore.save(
+        new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture"), true))));
+    analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now()));
+
+    reviewService.createRule(
+        "sha-1", "Eau SWDE", "swde", "divers/eau", null, null, List.of("jean-dupont"), "personne, habitation");
+
+    Rule created = definitionsStore.current().rules().get(0);
+    assertThat(created.preciseTags()).containsExactly("jean-dupont");
+    assertThat(created.requestedGenres()).containsExactly("personne", "habitation");
+  }
+
+  @Test
+  void creatingATypeOrARuleNeverErasesExistingGenresAndTags() throws IOException {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(),
+            List.of(),
+            List.of(new Genre("habitation", "habitation", "#22c55e", true)),
+            List.of(
+                new Tag(
+                    "rue-de-la-paix",
+                    "Rue de la Paix",
+                    "habitation",
+                    new ContainsExpression(List.of(List.of("rue de la paix"))),
+                    true))));
+    analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now()));
+
+    reviewService.chooseType("sha-1", "Facture");
+    reviewService.createRule("sha-1", "Eau SWDE", "swde", "divers/eau", null, null, null, null);
+
+    assertThat(definitionsStore.current().genres()).hasSize(1);
+    assertThat(definitionsStore.current().tags()).hasSize(1);
   }
 
   private static ExtractedText textOf(String sentence) {

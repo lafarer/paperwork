@@ -16,8 +16,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import be.lafargue.paperwork.archiving.ArchivingService;
+import be.lafargue.paperwork.core.detection.GenreSelection;
 import be.lafargue.paperwork.core.detection.Proposition;
 import be.lafargue.paperwork.core.detection.RuleCandidate;
+import be.lafargue.paperwork.core.detection.TagCandidate;
 import be.lafargue.paperwork.core.detection.TypeCandidate;
 import be.lafargue.paperwork.core.document.DocumentFormat;
 import be.lafargue.paperwork.core.text.ExtractedText;
@@ -383,6 +385,88 @@ class InboxControllerTest {
   }
 
   @Test
+  void chooseTagSavesTheChoiceAndRendersTheUpdatedFragment() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
+    given(reviewService.chooseTag("abc123", "habitation", "Rue de la Paix"))
+        .willReturn(
+            new Proposition(
+                List.of(),
+                null,
+                List.of(),
+                null,
+                List.of(),
+                null,
+                List.of(
+                    new GenreSelection(
+                        "habitation",
+                        "habitation",
+                        List.of(new TagCandidate("rue-de-la-paix", "Rue de la Paix")),
+                        "rue-de-la-paix")),
+                List.of()));
+
+    mockMvc
+        .perform(
+            post("/inbox/choose-tag")
+                .param("relativePath", "facture.pdf")
+                .param("genreId", "habitation")
+                .param("value", "Rue de la Paix"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("Rue de la Paix")));
+
+    verify(reviewService).chooseTag("abc123", "habitation", "Rue de la Paix");
+  }
+
+  @Test
+  void chooseTagOfAnUnknownPathReturnsNotFound() throws Exception {
+    given(inboxScanner.entries()).willReturn(List.of());
+
+    mockMvc
+        .perform(post("/inbox/choose-tag").param("relativePath", "facture.pdf").param("genreId", "habitation"))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void createTagSavesItAndRendersTheReview() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
+
+    mockMvc
+        .perform(
+            post("/inbox/tags")
+                .param("relativePath", "facture.pdf")
+                .param("genreId", "habitation")
+                .param("name", "Rue de la Paix")
+                .param("searchValues", "rue de la paix, bruxelles"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("facture.pdf")));
+
+    verify(reviewService).createTag("abc123", "habitation", "Rue de la Paix", "rue de la paix, bruxelles");
+  }
+
+  @Test
+  void createTagShowsAnErrorWhenItFails() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
+    willThrow(new IllegalStateException("Unknown genre inconnu"))
+        .given(reviewService)
+        .createTag("abc123", "inconnu", "Rue de la Paix", "rue de la paix");
+
+    mockMvc
+        .perform(
+            post("/inbox/tags")
+                .param("relativePath", "facture.pdf")
+                .param("genreId", "inconnu")
+                .param("name", "Rue de la Paix")
+                .param("searchValues", "rue de la paix"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("Unknown genre inconnu")));
+  }
+
+  @Test
   void testRuleRendersTheTestResultFragment() throws Exception {
     given(inboxScanner.entries())
         .willReturn(
@@ -400,7 +484,7 @@ class InboxControllerTest {
     given(inboxScanner.entries())
         .willReturn(
             List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
-    given(reviewService.createRule("abc123", "Eau SWDE", "swde", "divers/eau", null, null))
+    given(reviewService.createRule("abc123", "Eau SWDE", "swde", "divers/eau", null, null, null, null))
         .willReturn(
             new Proposition(
                 List.of(), "Facture", List.of(new RuleCandidate("eau-swde", "Eau SWDE", "divers/eau", null)), "eau-swde"));
@@ -423,7 +507,7 @@ class InboxControllerTest {
             List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
     willThrow(new IllegalStateException("No type selected yet"))
         .given(reviewService)
-        .createRule("abc123", "Eau SWDE", "swde", "divers/eau", null, null);
+        .createRule("abc123", "Eau SWDE", "swde", "divers/eau", null, null, null, null);
 
     mockMvc
         .perform(

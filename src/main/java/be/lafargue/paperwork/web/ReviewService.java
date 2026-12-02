@@ -2,9 +2,12 @@ package be.lafargue.paperwork.web;
 
 import be.lafargue.paperwork.core.definitions.ContainsExpression;
 import be.lafargue.paperwork.core.definitions.Definitions;
+import be.lafargue.paperwork.core.definitions.Genre;
 import be.lafargue.paperwork.core.definitions.Rule;
+import be.lafargue.paperwork.core.definitions.Tag;
 import be.lafargue.paperwork.core.definitions.Type;
 import be.lafargue.paperwork.core.detection.Detector;
+import be.lafargue.paperwork.core.detection.GenreSelection;
 import be.lafargue.paperwork.core.detection.Proposition;
 import be.lafargue.paperwork.core.detection.UserChoices;
 import be.lafargue.paperwork.core.naming.Slugifier;
@@ -17,14 +20,16 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
 
 /**
  * Computes the review's proposition and records the user's choices (analyse-fonctionnelle.md 5.3,
- * 5.4, 6.2; backlog.md tranches 4, 5, 6). A choice is saved as soon as it is made, independently of
+ * 5.4, 6.2; backlog.md tranches 4 à 7). A choice is saved as soon as it is made, independently of
  * validating, so it is never lost to a later recalculation.
  */
 @Component
@@ -47,9 +52,20 @@ public class ReviewService {
     }
     UserChoices userChoices = Optional.ofNullable(analysis.get().userChoices()).orElse(UserChoices.NONE);
     if (analysis.get().status() != Analysis.Status.EXTRACTED) {
-      return new Proposition(List.of(), userChoices.type(), List.of(), userChoices.ruleId(), List.of(), userChoices.date());
+      List<GenreSelection> tagSelections = tagSelectionsWithoutText(userChoices.tagChoices());
+      return new Proposition(
+          List.of(), userChoices.type(), List.of(), userChoices.ruleId(), List.of(), userChoices.date(), tagSelections, List.of());
     }
     return Detector.detect(analysis.get().extractedText(), definitionsStore.current(), userChoices, LocalDate.now(clock));
+  }
+
+  /** Before extraction there is no text to search, but a genre already chosen keeps showing its saved value. */
+  private List<GenreSelection> tagSelectionsWithoutText(Map<String, String> tagChoices) {
+    List<GenreSelection> selections = new ArrayList<>();
+    for (Genre genre : definitionsStore.current().activeGenres()) {
+      selections.add(new GenreSelection(genre.id(), genre.name(), List.of(), tagChoices.get(genre.id())));
+    }
+    return selections;
   }
 
   public List<String> activeTypeNames() {
@@ -68,7 +84,8 @@ public class ReviewService {
 
     Analysis analysis = analysisOf(sha256);
     UserChoices current = Optional.ofNullable(analysis.userChoices()).orElse(UserChoices.NONE);
-    analysisStore.save(analysis.withUserChoices(new UserChoices(resolvedType, current.ruleId(), current.date())));
+    analysisStore.save(
+        analysis.withUserChoices(new UserChoices(resolvedType, current.ruleId(), current.date(), current.tagChoices())));
 
     return propositionFor(sha256);
   }
@@ -79,7 +96,8 @@ public class ReviewService {
     Analysis analysis = analysisOf(sha256);
     UserChoices current = Optional.ofNullable(analysis.userChoices()).orElse(UserChoices.NONE);
     analysisStore.save(
-        analysis.withUserChoices(new UserChoices(current.type(), trimmed.isEmpty() ? null : trimmed, current.date())));
+        analysis.withUserChoices(
+            new UserChoices(current.type(), trimmed.isEmpty() ? null : trimmed, current.date(), current.tagChoices())));
 
     return propositionFor(sha256);
   }
@@ -90,9 +108,56 @@ public class ReviewService {
     LocalDate date = trimmed.isEmpty() ? null : LocalDate.parse(trimmed);
     Analysis analysis = analysisOf(sha256);
     UserChoices current = Optional.ofNullable(analysis.userChoices()).orElse(UserChoices.NONE);
-    analysisStore.save(analysis.withUserChoices(new UserChoices(current.type(), current.ruleId(), date)));
+    analysisStore.save(
+        analysis.withUserChoices(new UserChoices(current.type(), current.ruleId(), date, current.tagChoices())));
 
     return propositionFor(sha256);
+  }
+
+  /**
+   * Saves the tag chosen or typed for a genre: resolved by name against the genre's active tags,
+   * else kept as free text, or cleared when {@code valueInput} is blank.
+   */
+  public Proposition chooseTag(String sha256, String genreId, String valueInput) {
+    String trimmed = valueInput == null ? "" : valueInput.trim();
+    String resolvedValue = trimmed.isEmpty() ? null : resolveTagByName(genreId, trimmed);
+
+    Analysis analysis = analysisOf(sha256);
+    UserChoices current = Optional.ofNullable(analysis.userChoices()).orElse(UserChoices.NONE);
+    Map<String, String> updatedChoices = new HashMap<>(current.tagChoices());
+    if (resolvedValue == null) {
+      updatedChoices.remove(genreId);
+    } else {
+      updatedChoices.put(genreId, resolvedValue);
+    }
+    analysisStore.save(
+        analysis.withUserChoices(new UserChoices(current.type(), current.ruleId(), current.date(), updatedChoices)));
+
+    return propositionFor(sha256);
+  }
+
+  private String resolveTagByName(String genreId, String typedName) {
+    return definitionsStore.current().activeTags().stream()
+        .filter(tag -> tag.genreId().equals(genreId))
+        .filter(tag -> tag.name().equalsIgnoreCase(typedName))
+        .findFirst()
+        .map(Tag::id)
+        .orElse(typedName);
+  }
+
+  /** Creates a tag for the given genre from the value typed in the review, and selects it. */
+  public Proposition createTag(String sha256, String genreId, String tagName, String searchValuesInput) throws IOException {
+    Definitions definitions = definitionsStore.current();
+    if (definitions.genreById(genreId).isEmpty()) {
+      throw new IllegalStateException("Unknown genre " + genreId);
+    }
+    Tag newTag = new Tag(Slugifier.slugify(tagName), tagName, genreId, parseContains(searchValuesInput), true);
+    List<Tag> updatedTags = new ArrayList<>(definitions.tags());
+    updatedTags.add(newTag);
+    definitionsStore.save(
+        new Definitions(Definitions.CURRENT_VERSION, definitions.types(), definitions.rules(), definitions.genres(), updatedTags));
+
+    return chooseTag(sha256, genreId, newTag.id());
   }
 
   /** Whether a draft rule's "contient" condition matches this document and how many others in the inbox. */
@@ -128,7 +193,9 @@ public class ReviewService {
       String containsInput,
       String path,
       String fileNameInput,
-      String preferredDateLabelInput)
+      String preferredDateLabelInput,
+      List<String> preciseTagIds,
+      String requestedGenresInput)
       throws IOException {
     String typeName = propositionFor(sha256).selectedType();
     if (typeName == null) {
@@ -151,14 +218,18 @@ public class ReviewService {
             path,
             blankToNull(fileNameInput),
             blankToNull(preferredDateLabelInput),
+            preciseTagIds == null ? List.of() : preciseTagIds,
+            parseIdList(requestedGenresInput),
             true);
     List<Rule> updatedRules = new ArrayList<>(definitions.rules());
     updatedRules.add(newRule);
-    definitionsStore.save(new Definitions(Definitions.CURRENT_VERSION, definitions.types(), updatedRules));
+    definitionsStore.save(
+        new Definitions(Definitions.CURRENT_VERSION, definitions.types(), updatedRules, definitions.genres(), definitions.tags()));
 
     Analysis analysis = analysisOf(sha256);
     UserChoices current = Optional.ofNullable(analysis.userChoices()).orElse(UserChoices.NONE);
-    analysisStore.save(analysis.withUserChoices(new UserChoices(typeName, newRule.id(), current.date())));
+    analysisStore.save(
+        analysis.withUserChoices(new UserChoices(typeName, newRule.id(), current.date(), current.tagChoices())));
 
     return propositionFor(sha256);
   }
@@ -180,6 +251,13 @@ public class ReviewService {
     return new ContainsExpression(List.of(texts));
   }
 
+  private static List<String> parseIdList(String input) {
+    if (input == null || input.isBlank()) {
+      return List.of();
+    }
+    return Arrays.stream(input.split(",")).map(String::trim).filter(text -> !text.isEmpty()).toList();
+  }
+
   private static String blankToNull(String value) {
     return value == null || value.isBlank() ? null : value.trim();
   }
@@ -194,7 +272,8 @@ public class ReviewService {
     Type newType = new Type(Slugifier.slugify(typedName), typedName, List.of(), true);
     List<Type> updatedTypes = new ArrayList<>(definitions.types());
     updatedTypes.add(newType);
-    definitionsStore.save(new Definitions(Definitions.CURRENT_VERSION, updatedTypes, definitions.rules()));
+    definitionsStore.save(
+        new Definitions(Definitions.CURRENT_VERSION, updatedTypes, definitions.rules(), definitions.genres(), definitions.tags()));
     return newType.name();
   }
 }

@@ -6,7 +6,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import be.lafargue.paperwork.config.PaperworkProperties;
 import be.lafargue.paperwork.core.definitions.ContainsExpression;
 import be.lafargue.paperwork.core.definitions.Definitions;
+import be.lafargue.paperwork.core.definitions.Genre;
 import be.lafargue.paperwork.core.definitions.Rule;
+import be.lafargue.paperwork.core.definitions.Tag;
 import be.lafargue.paperwork.core.definitions.Type;
 import be.lafargue.paperwork.core.detection.UserChoices;
 import be.lafargue.paperwork.core.text.ExtractedText;
@@ -193,6 +195,69 @@ class ArchivingServiceTest {
     String archivedPath = archivingService.validate("facture.pdf", "sha-1");
 
     assertThat(archivedPath).isEqualTo("divers/a-classer/2026-10-15_facture.pdf");
+  }
+
+  @Test
+  void refusesToValidateWhenARequestedGenreHasNoValue() throws IOException {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(new Type("facture", "Facture", List.of("facture"), true)),
+            List.of(
+                new Rule(
+                    "eau-swde",
+                    "Eau SWDE",
+                    "facture",
+                    new ContainsExpression(List.of(List.of("swde"))),
+                    "habitations/{habitation}",
+                    null,
+                    null,
+                    List.of(),
+                    List.of("habitation"),
+                    true)),
+            List.of(new Genre("habitation", "habitation", "#22c55e", true)),
+            List.of()));
+    writeInboxFile("facture.pdf");
+    saveChosenDate("sha-1", "facture.pdf", textOf("Facture SWDE du mois"), LocalDate.of(2026, 10, 15));
+
+    assertThatThrownByValidating("facture.pdf", "sha-1");
+  }
+
+  @Test
+  void archivesUnderTheRetainedTagsResolvedGenreValue() throws IOException {
+    Genre habitation = new Genre("habitation", "habitation", "#22c55e", true);
+    Tag tag =
+        new Tag(
+            "rue-de-la-paix",
+            "Rue de la Paix",
+            "habitation",
+            new ContainsExpression(List.of(List.of("rue de la paix"))),
+            true);
+    Rule rule =
+        new Rule(
+            "eau-swde",
+            "Eau SWDE",
+            "facture",
+            new ContainsExpression(List.of(List.of("swde"))),
+            "habitations/{habitation}",
+            null,
+            null,
+            List.of(),
+            List.of("habitation"),
+            true);
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(new Type("facture", "Facture", List.of("facture"), true)),
+            List.of(rule),
+            List.of(habitation),
+            List.of(tag)));
+    writeInboxFile("facture.pdf");
+    saveChosenDate("sha-1", "facture.pdf", textOf("Facture SWDE rue de la paix"), LocalDate.of(2026, 10, 15));
+
+    String archivedPath = archivingService.validate("facture.pdf", "sha-1");
+
+    assertThat(archivedPath).isEqualTo("habitations/rue-de-la-paix/2026-10-15_facture.pdf");
   }
 
   @Test

@@ -117,6 +117,40 @@ public class InboxController {
     return "web/inbox/preview :: dateChoice";
   }
 
+  @PostMapping("/inbox/choose-tag")
+  public String chooseTag(
+      @RequestParam String relativePath, @RequestParam String genreId, @RequestParam(required = false) String value, Model model) {
+    InboxEntry entry = entryOf(relativePath);
+    if (entry.format() == null) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+    }
+    Proposition proposition = reviewService.chooseTag(entry.sha256(), genreId, value);
+    model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
+    model.addAttribute("proposition", proposition);
+    return "web/inbox/preview :: tagChoice";
+  }
+
+  @PostMapping("/inbox/tags")
+  public String createTag(
+      @RequestParam String relativePath,
+      @RequestParam String genreId,
+      @RequestParam String name,
+      @RequestParam String searchValues,
+      Model model) {
+    InboxEntry entry = entryOf(relativePath);
+    try {
+      reviewService.createTag(entry.sha256(), genreId, name, searchValues);
+    } catch (IllegalArgumentException | IllegalStateException e) {
+      model.addAttribute("tagError", e.getMessage());
+    } catch (IOException e) {
+      log.warn("Could not save the new tag for {}", relativePath, e);
+      model.addAttribute("tagError", "Could not save the tag, please try again.");
+    }
+    model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
+    addProposition(model, entry);
+    return "web/inbox/preview";
+  }
+
   @PostMapping("/inbox/rules/test")
   public String testRule(@RequestParam String relativePath, @RequestParam String contains, Model model) {
     InboxEntry entry = entryOf(relativePath);
@@ -132,10 +166,12 @@ public class InboxController {
       @RequestParam String path,
       @RequestParam(required = false) String fileName,
       @RequestParam(required = false) String dateLabel,
+      @RequestParam(required = false) List<String> preciseTagIds,
+      @RequestParam(required = false) String requestedGenres,
       Model model) {
     InboxEntry entry = entryOf(relativePath);
     try {
-      reviewService.createRule(entry.sha256(), name, contains, path, fileName, dateLabel);
+      reviewService.createRule(entry.sha256(), name, contains, path, fileName, dateLabel, preciseTagIds, requestedGenres);
     } catch (IllegalArgumentException | IllegalStateException e) {
       model.addAttribute("ruleError", e.getMessage());
     } catch (IOException e) {
@@ -153,8 +189,10 @@ public class InboxController {
     if (entry.format() == null) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
-    if (reviewService.propositionFor(entry.sha256()).selectedDate() == null) {
-      model.addAttribute("dateMissing", true);
+    Proposition proposition = reviewService.propositionFor(entry.sha256());
+    if (proposition.selectedDate() == null || !proposition.missingRequestedGenreNames().isEmpty()) {
+      model.addAttribute("dateMissing", proposition.selectedDate() == null);
+      model.addAttribute("missingGenreNames", proposition.missingRequestedGenreNames());
       model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
       addProposition(model, entry);
       return "web/inbox/preview";

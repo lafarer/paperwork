@@ -1,8 +1,10 @@
 package be.lafargue.paperwork.archiving;
 
 import be.lafargue.paperwork.config.PaperworkProperties;
+import be.lafargue.paperwork.core.definitions.Definitions;
 import be.lafargue.paperwork.core.definitions.Rule;
 import be.lafargue.paperwork.core.detection.Detector;
+import be.lafargue.paperwork.core.detection.GenreSelection;
 import be.lafargue.paperwork.core.detection.Proposition;
 import be.lafargue.paperwork.core.detection.UserChoices;
 import be.lafargue.paperwork.core.document.DocumentFormat;
@@ -64,7 +66,7 @@ public class ArchivingService {
     this.clock = clock;
   }
 
-  /** Returns the relative path the document was archived under. The review must have a date selected beforehand. */
+  /** Returns the relative path the document was archived under. The review must have a date and every requested value set. */
   public String validate(String relativePath, String sha256) throws IOException {
     String extension = DocumentFormat.extensionOf(relativePath);
     Proposition proposition = propositionFor(sha256);
@@ -72,8 +74,12 @@ public class ArchivingService {
     if (date == null) {
       throw new IllegalStateException("No date selected yet");
     }
+    if (!proposition.missingRequestedGenreNames().isEmpty()) {
+      throw new IllegalStateException("Missing requested values: " + proposition.missingRequestedGenreNames());
+    }
     String typeName = proposition.selectedType();
-    Map<String, String> values = templateValues(date, typeName);
+    Map<String, String> values =
+        templateValues(date, typeName, proposition.tagSelections(), definitionsStore.current());
 
     Optional<Rule> selectedRule =
         proposition.selectedRuleId() != null
@@ -106,13 +112,11 @@ public class ArchivingService {
         Arrays.asList(Slugifier.slugify(date.toString()), typeName != null ? Slugifier.slugify(typeName) : null));
   }
 
-  private static Map<String, String> templateValues(LocalDate date, String typeName) {
-    Map<String, String> values = new HashMap<>();
+  private static Map<String, String> templateValues(
+      LocalDate date, String typeName, List<GenreSelection> tagSelections, Definitions definitions) {
+    Map<String, String> values = new HashMap<>(Detector.templateValues(typeName, tagSelections, definitions));
     values.put("date", date.toString());
     values.put("année", String.valueOf(date.getYear()));
-    if (typeName != null) {
-      values.put("type", Slugifier.slugify(typeName));
-    }
     return values;
   }
 

@@ -4,8 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import be.lafargue.paperwork.core.definitions.ContainsExpression;
 import be.lafargue.paperwork.core.definitions.Definitions;
+import be.lafargue.paperwork.core.definitions.Genre;
 import be.lafargue.paperwork.core.definitions.Rule;
+import be.lafargue.paperwork.core.definitions.Tag;
 import be.lafargue.paperwork.core.definitions.Type;
+import java.util.Map;
 import be.lafargue.paperwork.core.text.ExtractedText;
 import be.lafargue.paperwork.core.text.Page;
 import be.lafargue.paperwork.core.text.Rectangle;
@@ -290,6 +293,206 @@ class DetectorTest {
         Detector.detect(text, definitions, new UserChoices(null, null, LocalDate.of(2020, 1, 1)), TODAY);
 
     assertThat(proposition.selectedDate()).isEqualTo(LocalDate.of(2020, 1, 1));
+  }
+
+  @Test
+  void aSingleMatchingTagIsRetainedAutomaticallyForItsGenre() {
+    ExtractedText text = textOf("facture de rue de la paix bruxelles");
+    Definitions definitions =
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(),
+            List.of(),
+            List.of(genre("habitation", "habitation")),
+            List.of(tag("rue-de-la-paix", "Rue de la Paix", "habitation", "rue de la paix", "bruxelles")));
+
+    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE, TODAY);
+
+    assertThat(proposition.tagSelections()).hasSize(1);
+    GenreSelection selection = proposition.tagSelections().get(0);
+    assertThat(selection.candidates()).containsExactly(new TagCandidate("rue-de-la-paix", "Rue de la Paix"));
+    assertThat(selection.selectedValue()).isEqualTo("rue-de-la-paix");
+  }
+
+  @Test
+  void severalMatchingTagsForTheSameGenreLeavesNoneRetained() {
+    ExtractedText text = textOf("rue de la paix bruxelles avenue louise bruxelles");
+    Definitions definitions =
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(),
+            List.of(),
+            List.of(genre("habitation", "habitation")),
+            List.of(
+                tag("rue-de-la-paix", "Rue de la Paix", "habitation", "rue de la paix", "bruxelles"),
+                tag("avenue-louise", "Avenue Louise", "habitation", "avenue louise")));
+
+    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE, TODAY);
+
+    GenreSelection selection = proposition.tagSelections().get(0);
+    assertThat(selection.candidates()).hasSize(2);
+    assertThat(selection.selectedValue()).isNull();
+  }
+
+  @Test
+  void theUsersChosenTagWinsOverAutoDetection() {
+    ExtractedText text = textOf("rue de la paix bruxelles avenue louise bruxelles");
+    Definitions definitions =
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(),
+            List.of(),
+            List.of(genre("habitation", "habitation")),
+            List.of(
+                tag("rue-de-la-paix", "Rue de la Paix", "habitation", "rue de la paix", "bruxelles"),
+                tag("avenue-louise", "Avenue Louise", "habitation", "avenue louise")));
+    UserChoices choice = new UserChoices(null, null, null, Map.of("habitation", "avenue-louise"));
+
+    Proposition proposition = Detector.detect(text, definitions, choice, TODAY);
+
+    assertThat(proposition.tagSelections().get(0).selectedValue()).isEqualTo("avenue-louise");
+  }
+
+  @Test
+  void freeTextIsAcceptedAsAGenreValueWithoutBecomingATag() {
+    ExtractedText text = textOf("facture sans rapport");
+    Definitions definitions =
+        new Definitions(Definitions.CURRENT_VERSION, List.of(), List.of(), List.of(genre("habitation", "habitation")), List.of());
+    UserChoices choice = new UserChoices(null, null, null, Map.of("habitation", "une maison"));
+
+    Proposition proposition = Detector.detect(text, definitions, choice, TODAY);
+
+    assertThat(proposition.tagSelections().get(0).selectedValue()).isEqualTo("une maison");
+  }
+
+  @Test
+  void aRuleRequiringAPreciseTagIsNotACandidateUnlessThatTagIsRetained() {
+    ExtractedText text = textOf("facture rue de la paix bruxelles");
+    Definitions definitions =
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(type("facture", "Facture", "facture")),
+            List.of(ruleWithPreciseTags("r1", "Rue de la Paix", "facture", "habitations/rue-de-la-paix", List.of("rue-de-la-paix"))),
+            List.of(genre("habitation", "habitation")),
+            List.of(tag("rue-de-la-paix", "Rue de la Paix", "habitation", "rue de la paix", "bruxelles")));
+
+    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE, TODAY);
+
+    assertThat(proposition.ruleCandidates()).hasSize(1);
+    assertThat(proposition.selectedRuleId()).isEqualTo("r1");
+  }
+
+  @Test
+  void aRuleRequiringAPreciseTagIsDroppedWhenAnotherTagOfTheGenreIsChosenInstead() {
+    ExtractedText text = textOf("facture rue de la paix bruxelles avenue louise");
+    Definitions definitions =
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(type("facture", "Facture", "facture")),
+            List.of(ruleWithPreciseTags("r1", "Rue de la Paix", "facture", "habitations/rue-de-la-paix", List.of("rue-de-la-paix"))),
+            List.of(genre("habitation", "habitation")),
+            List.of(
+                tag("rue-de-la-paix", "Rue de la Paix", "habitation", "rue de la paix", "bruxelles"),
+                tag("avenue-louise", "Avenue Louise", "habitation", "avenue louise")));
+    UserChoices choice = new UserChoices(null, null, null, Map.of("habitation", "avenue-louise"));
+
+    Proposition proposition = Detector.detect(text, definitions, choice, TODAY);
+
+    assertThat(proposition.ruleCandidates()).isEmpty();
+  }
+
+  @Test
+  void aRequestedGenreWithNoValueIsReportedAsMissing() {
+    ExtractedText text = textOf("facture sans tag");
+    Definitions definitions =
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(type("facture", "Facture", "facture")),
+            List.of(ruleWithRequestedGenres("r1", "Facture generique", "facture", "personnes/{personne}", List.of("personne"))),
+            List.of(genre("personne", "personne")),
+            List.of());
+
+    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE, TODAY);
+
+    assertThat(proposition.missingRequestedGenreNames()).containsExactly("personne");
+  }
+
+  @Test
+  void aRequestedGenreIsNotMissingOnceATagOrFreeValueIsRetained() {
+    ExtractedText text = textOf("facture jean dupont");
+    Definitions definitions =
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(type("facture", "Facture", "facture")),
+            List.of(ruleWithRequestedGenres("r1", "Facture generique", "facture", "personnes/{personne}", List.of("personne"))),
+            List.of(genre("personne", "personne")),
+            List.of(tag("jean-dupont", "Jean Dupont", "personne", "jean dupont")));
+
+    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE, TODAY);
+
+    assertThat(proposition.missingRequestedGenreNames()).isEmpty();
+  }
+
+  @Test
+  void resolvesAGenreTokenInTheRulesPathAndFileNamePreviewFromTheRetainedTag() {
+    ExtractedText text = textOf("facture rue de la paix bruxelles");
+    Rule rule =
+        new Rule(
+            "r1",
+            "Rue de la Paix",
+            "facture",
+            new ContainsExpression(List.of(List.of("facture"))),
+            "habitations/{habitation}",
+            "{date}_facture_{habitation}",
+            null,
+            List.of(),
+            List.of(),
+            true);
+    Definitions definitions =
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(type("facture", "Facture", "facture")),
+            List.of(rule),
+            List.of(genre("habitation", "habitation")),
+            List.of(tag("rue-de-la-paix", "Rue de la Paix", "habitation", "rue de la paix", "bruxelles")));
+
+    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE, TODAY);
+
+    assertThat(proposition.ruleCandidates())
+        .containsExactly(new RuleCandidate("r1", "Rue de la Paix", "habitations/rue-de-la-paix", "{date}_facture_rue-de-la-paix"));
+  }
+
+  @Test
+  void anInactiveGenreHidesItsTagsEvenIfTheTagItselfIsActive() {
+    ExtractedText text = textOf("rue de la paix bruxelles");
+    Definitions definitions =
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(),
+            List.of(),
+            List.of(new Genre("habitation", "habitation", "#000000", false)),
+            List.of(tag("rue-de-la-paix", "Rue de la Paix", "habitation", "rue de la paix", "bruxelles")));
+
+    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE, TODAY);
+
+    assertThat(proposition.tagSelections()).isEmpty();
+  }
+
+  private static Genre genre(String id, String name) {
+    return new Genre(id, name, "#000000", true);
+  }
+
+  private static Tag tag(String id, String name, String genreId, String... searchTexts) {
+    return new Tag(id, name, genreId, new ContainsExpression(List.of(List.of(searchTexts))), true);
+  }
+
+  private static Rule ruleWithPreciseTags(String id, String name, String typeId, String path, List<String> preciseTags) {
+    return new Rule(
+        id, name, typeId, new ContainsExpression(List.of(List.of(name.toLowerCase()))), path, null, null, preciseTags, List.of(), true);
+  }
+
+  private static Rule ruleWithRequestedGenres(String id, String name, String typeId, String path, List<String> requestedGenres) {
+    return new Rule(id, name, typeId, new ContainsExpression(List.of(List.of("facture"))), path, null, null, List.of(), requestedGenres, true);
   }
 
   private static Type type(String id, String name, String... keywords) {

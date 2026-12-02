@@ -95,7 +95,7 @@ Remarque sur l'ordre : la tranche 3 (Validation) arrive avant les types, les dat
 
 ## Tranche 7 — Genres et tags
 
-**Statut :** à faire.
+**Statut :** faite.
 
 **Objectif :** reconnaître des tags concrets (personnes, habitations, véhicules, comptes, émetteurs) et les utiliser dans les règles.
 
