@@ -17,6 +17,7 @@ import be.lafargue.paperwork.storage.AnalysisStore;
 import be.lafargue.paperwork.storage.DefinitionsStore;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -28,10 +29,10 @@ import org.springframework.stereotype.Component;
 
 /**
  * Validation (architecture.md 6.4): moves a document from the inbox into the archive, using the
- * path and name of the rule chosen in the review (tranche 5), with a systematic fallback to {@code
- * PAPERWORK_FALLBACK_PATH} and the default {@code {date}_{type}} name when no rule applies
- * (backlog.md tranche 3, 4). {@code lock} serializes validations so two documents never race for
- * the same free name.
+ * path and name of the rule chosen in the review (tranche 5) and the date chosen in the review
+ * (tranche 6), with a systematic fallback to {@code PAPERWORK_FALLBACK_PATH} and the default
+ * {@code {date}_{type}} name when no rule applies (backlog.md tranche 3, 4). {@code lock}
+ * serializes validations so two documents never race for the same free name.
  */
 @Slf4j
 @Component
@@ -43,6 +44,7 @@ public class ArchivingService {
   private final AnalysisStore analysisStore;
   private final DefinitionsStore definitionsStore;
   private final PaperworkProperties properties;
+  private final Clock clock;
   private final Object lock = new Object();
 
   public ArchivingService(
@@ -51,19 +53,25 @@ public class ArchivingService {
       ArchiveFiles archiveFiles,
       AnalysisStore analysisStore,
       DefinitionsStore definitionsStore,
-      PaperworkProperties properties) {
+      PaperworkProperties properties,
+      Clock clock) {
     this.inboxFiles = inboxFiles;
     this.inboxScanner = inboxScanner;
     this.archiveFiles = archiveFiles;
     this.analysisStore = analysisStore;
     this.definitionsStore = definitionsStore;
     this.properties = properties;
+    this.clock = clock;
   }
 
-  /** Returns the relative path the document was archived under. */
-  public String validate(String relativePath, String sha256, LocalDate date) throws IOException {
+  /** Returns the relative path the document was archived under. The review must have a date selected beforehand. */
+  public String validate(String relativePath, String sha256) throws IOException {
     String extension = DocumentFormat.extensionOf(relativePath);
     Proposition proposition = propositionFor(sha256);
+    LocalDate date = proposition.selectedDate();
+    if (date == null) {
+      throw new IllegalStateException("No date selected yet");
+    }
     String typeName = proposition.selectedType();
     Map<String, String> values = templateValues(date, typeName);
 
@@ -116,9 +124,9 @@ public class ArchivingService {
     }
     UserChoices userChoices = Optional.ofNullable(analysis.get().userChoices()).orElse(UserChoices.NONE);
     if (analysis.get().status() != Analysis.Status.EXTRACTED) {
-      return new Proposition(List.of(), userChoices.type(), List.of(), userChoices.ruleId());
+      return new Proposition(List.of(), userChoices.type(), List.of(), userChoices.ruleId(), List.of(), userChoices.date());
     }
-    return Detector.detect(analysis.get().extractedText(), definitionsStore.current(), userChoices);
+    return Detector.detect(analysis.get().extractedText(), definitionsStore.current(), userChoices, LocalDate.now(clock));
   }
 
   private void cleanUpAfterMove(String relativePath, String sha256) {

@@ -80,6 +80,37 @@
         </p>
     </div>
 
+    <div id="date-section" th:fragment="dateChoice">
+        <sl:field-set th:if="${row.supported() and !proposition.dateCandidates().isEmpty()}">
+            <sl:field-legend th:text="#{inbox_date_label}">Date</sl:field-legend>
+            <div th:each="candidate : ${proposition.dateCandidates()}">
+                <form>
+                    <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
+                    <label>
+                        <input type="radio" name="date" th:value="${candidate.date()}"
+                               th:checked="${candidate.date() == proposition.selectedDate()}"
+                               th:attr="hx-post=@{/inbox/choose-date}"
+                               hx-trigger="change" hx-include="closest form"
+                               hx-target="closest #date-section" hx-swap="outerHTML"/>
+                        <span th:text="${candidate.date()} + ' (' + (${#strings.isEmpty(candidate.label())} ? '?' : ${candidate.label()}) + ')'">
+                            2026-10-15 (Date)
+                        </span>
+                    </label>
+                </form>
+            </div>
+        </sl:field-set>
+        <form th:if="${row.supported()}">
+            <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
+            <sl:field>
+                <sl:field-label th:text="#{inbox_date_manual_label}">Autre date</sl:field-label>
+                <input class="input" type="date" name="manualDate" th:value="${proposition.selectedDate()}"
+                       th:attr="hx-post=@{/inbox/choose-date}"
+                       hx-trigger="change" hx-include="closest form"
+                       hx-target="closest #date-section" hx-swap="outerHTML"/>
+            </sl:field>
+        </form>
+    </div>
+
     <sl:collapsible th:if="${row.supported()}">
         <sl:collapsible-trigger variant="outline" size="sm" th:text="#{inbox_rule_create}">
             Créer une règle
@@ -110,6 +141,10 @@
                     <sl:field-label th:text="#{inbox_rule_filename_label}">Nom de fichier (facultatif)</sl:field-label>
                     <input class="input" type="text" name="fileName"/>
                 </sl:field>
+                <sl:field>
+                    <sl:field-label th:text="#{inbox_rule_preferred_date_label}">Libellé de date préféré (facultatif)</sl:field-label>
+                    <input class="input" type="text" name="dateLabel"/>
+                </sl:field>
                 <sl:button type="submit" th:text="#{inbox_rule_save}">
                     Enregistrer
                 </sl:button>
@@ -130,14 +165,14 @@
         </sl:alert>
     </th:block>
 
-    <form method="post" th:if="${row.supported()}" th:action="@{/inbox/validate}" th:object="${validateForm}" novalidate>
+    <form method="post" th:if="${row.supported()}" th:action="@{/inbox/validate}">
         <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
-        <sl:form-errors/>
-        <sl:field th:field="*{date}">
-            <sl:field-label th:text="#{inbox_validate_date_label}">Date</sl:field-label>
-            <sl:input type="date"/>
-            <sl:field-error/>
-        </sl:field>
+        <sl:alert th:if="${dateMissing}" variant="destructive">
+            <sl:alert-description th:text="#{inbox_validate_date_missing}">La date est obligatoire.</sl:alert-description>
+        </sl:alert>
+        <sl:alert th:if="${validateError}" variant="destructive">
+            <sl:alert-description th:text="#{validate_error}">message</sl:alert-description>
+        </sl:alert>
         <sl:button type="submit" th:text="#{inbox_action_validate}">
             Valider
         </sl:button>

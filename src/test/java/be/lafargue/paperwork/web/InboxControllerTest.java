@@ -2,7 +2,6 @@ package be.lafargue.paperwork.web;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
@@ -225,13 +224,15 @@ class InboxControllerTest {
     given(inboxScanner.entries())
         .willReturn(
             List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
+    given(reviewService.propositionFor("abc123"))
+        .willReturn(new Proposition(List.of(), null, List.of(), null, List.of(), LocalDate.of(2026, 10, 15)));
 
     mockMvc
-        .perform(post("/inbox/validate").param("relativePath", "facture.pdf").param("date", "2026-10-15"))
+        .perform(post("/inbox/validate").param("relativePath", "facture.pdf"))
         .andExpect(status().is3xxRedirection())
         .andExpect(header().string("Location", "/inbox"));
 
-    verify(archivingService).validate("facture.pdf", "abc123", LocalDate.of(2026, 10, 15));
+    verify(archivingService).validate("facture.pdf", "abc123");
   }
 
   @Test
@@ -245,7 +246,7 @@ class InboxControllerTest {
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("facture.pdf")));
 
-    verify(archivingService, never()).validate(anyString(), anyString(), any());
+    verify(archivingService, never()).validate(anyString(), anyString());
   }
 
   @Test
@@ -253,18 +254,14 @@ class InboxControllerTest {
     given(inboxScanner.entries())
         .willReturn(List.of(new InboxEntry("photo.heic", 2048, Instant.now(), "def456", null, "heic", false)));
 
-    mockMvc
-        .perform(post("/inbox/validate").param("relativePath", "photo.heic").param("date", "2026-10-15"))
-        .andExpect(status().isNotFound());
+    mockMvc.perform(post("/inbox/validate").param("relativePath", "photo.heic")).andExpect(status().isNotFound());
   }
 
   @Test
   void validateOfAnUnknownPathReturnsNotFound() throws Exception {
     given(inboxScanner.entries()).willReturn(List.of());
 
-    mockMvc
-        .perform(post("/inbox/validate").param("relativePath", "facture.pdf").param("date", "2026-10-15"))
-        .andExpect(status().isNotFound());
+    mockMvc.perform(post("/inbox/validate").param("relativePath", "facture.pdf")).andExpect(status().isNotFound());
   }
 
   @Test
@@ -272,12 +269,12 @@ class InboxControllerTest {
     given(inboxScanner.entries())
         .willReturn(
             List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
-    willThrow(new IOException("disk full"))
-        .given(archivingService)
-        .validate("facture.pdf", "abc123", LocalDate.of(2026, 10, 15));
+    given(reviewService.propositionFor("abc123"))
+        .willReturn(new Proposition(List.of(), null, List.of(), null, List.of(), LocalDate.of(2026, 10, 15)));
+    willThrow(new IOException("disk full")).given(archivingService).validate("facture.pdf", "abc123");
 
     mockMvc
-        .perform(post("/inbox/validate").param("relativePath", "facture.pdf").param("date", "2026-10-15"))
+        .perform(post("/inbox/validate").param("relativePath", "facture.pdf"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("facture.pdf")));
   }
@@ -346,6 +343,46 @@ class InboxControllerTest {
   }
 
   @Test
+  void chooseDateSavesTheCandidateChoiceAndRendersTheUpdatedFragment() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
+    given(reviewService.chooseDate("abc123", "2026-10-15"))
+        .willReturn(new Proposition(List.of(), null, List.of(), null, List.of(), LocalDate.of(2026, 10, 15)));
+
+    mockMvc
+        .perform(post("/inbox/choose-date").param("relativePath", "facture.pdf").param("date", "2026-10-15"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("2026-10-15")));
+
+    verify(reviewService).chooseDate("abc123", "2026-10-15");
+  }
+
+  @Test
+  void chooseDateFallsBackToTheManualDateWhenNoCandidateIsPicked() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
+    given(reviewService.chooseDate("abc123", "2026-11-01"))
+        .willReturn(new Proposition(List.of(), null, List.of(), null, List.of(), LocalDate.of(2026, 11, 1)));
+
+    mockMvc
+        .perform(post("/inbox/choose-date").param("relativePath", "facture.pdf").param("manualDate", "2026-11-01"))
+        .andExpect(status().isOk());
+
+    verify(reviewService).chooseDate("abc123", "2026-11-01");
+  }
+
+  @Test
+  void chooseDateOfAnUnknownPathReturnsNotFound() throws Exception {
+    given(inboxScanner.entries()).willReturn(List.of());
+
+    mockMvc
+        .perform(post("/inbox/choose-date").param("relativePath", "facture.pdf").param("date", "2026-10-15"))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
   void testRuleRendersTheTestResultFragment() throws Exception {
     given(inboxScanner.entries())
         .willReturn(
@@ -363,7 +400,7 @@ class InboxControllerTest {
     given(inboxScanner.entries())
         .willReturn(
             List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
-    given(reviewService.createRule("abc123", "Eau SWDE", "swde", "divers/eau", null))
+    given(reviewService.createRule("abc123", "Eau SWDE", "swde", "divers/eau", null, null))
         .willReturn(
             new Proposition(
                 List.of(), "Facture", List.of(new RuleCandidate("eau-swde", "Eau SWDE", "divers/eau", null)), "eau-swde"));
@@ -386,7 +423,7 @@ class InboxControllerTest {
             List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
     willThrow(new IllegalStateException("No type selected yet"))
         .given(reviewService)
-        .createRule("abc123", "Eau SWDE", "swde", "divers/eau", null);
+        .createRule("abc123", "Eau SWDE", "swde", "divers/eau", null, null);
 
     mockMvc
         .perform(

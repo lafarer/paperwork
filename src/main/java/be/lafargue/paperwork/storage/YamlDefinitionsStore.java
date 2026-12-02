@@ -150,7 +150,16 @@ public class YamlDefinitionsStore implements DefinitionsStore {
     ContainsExpression contains = toContains(map.get("contient"));
     String path = requireString(map, "chemin");
     Object fileName = map.get("nom-fichier");
-    return new Rule(id, name, typeId, contains, path, fileName instanceof String s ? s : null, active);
+    Object preferredDateLabel = map.get("libelle-date-preferee");
+    return new Rule(
+        id,
+        name,
+        typeId,
+        contains,
+        path,
+        fileName instanceof String s ? s : null,
+        preferredDateLabel instanceof String s ? s : null,
+        active);
   }
 
   private static ContainsExpression toContains(Object raw) {
@@ -219,6 +228,9 @@ public class YamlDefinitionsStore implements DefinitionsStore {
           .append("  chemin: ").append(quote(rule.path())).append('\n');
       if (rule.fileName() != null) {
         content.append("  nom-fichier: ").append(quote(rule.fileName())).append('\n');
+      }
+      if (rule.preferredDateLabel() != null) {
+        content.append("  libelle-date-preferee: ").append(quote(rule.preferredDateLabel())).append('\n');
       }
     }
     return content.toString();

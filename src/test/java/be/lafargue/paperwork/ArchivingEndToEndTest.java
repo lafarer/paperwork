@@ -34,10 +34,12 @@ import org.springframework.test.web.servlet.MockMvc;
  * {@code types.yaml}, is auto-detected and included in the archived name (tranche 4); a rule
  * created from the review (the Eau SWDE example) files the current document under its own path,
  * and a later matching document is filed there automatically, without re-creating anything
- * (tranche 5). Fixtures are generated in memory, never committed to the repository.
+ * (tranche 5); a date found in the document's own text is presented and preselected, with no
+ * action needed in the review, and used as-is in the archived name (tranche 6). Fixtures are
+ * generated in memory, never committed to the repository.
  *
- * <p>The three tests share one Spring context and {@code tempDir} (so definitions created by one
- * are still there for the next, same as a real user's inbox over time) and therefore run in the
+ * <p>The tests share one Spring context and {@code tempDir} (so definitions created by one are
+ * still there for the next, same as a real user's inbox over time) and therefore run in the
  * tranche order below, not whatever order the JVM would otherwise pick.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
@@ -78,11 +80,11 @@ class ArchivingEndToEndTest {
     awaitUntil(
         () -> bodyOf("/inbox").contains("facture.pdf") && bodyOf("/inbox").contains("autre-facture.pdf"));
 
+    chooseDate("facture.pdf", "2026-10-15");
+    chooseDate("autre-facture.pdf", "2026-10-15");
+    mockMvc.perform(post("/inbox/validate").param("relativePath", "facture.pdf")).andExpect(status().is3xxRedirection());
     mockMvc
-        .perform(post("/inbox/validate").param("relativePath", "facture.pdf").param("date", "2026-10-15"))
-        .andExpect(status().is3xxRedirection());
-    mockMvc
-        .perform(post("/inbox/validate").param("relativePath", "autre-facture.pdf").param("date", "2026-10-15"))
+        .perform(post("/inbox/validate").param("relativePath", "autre-facture.pdf"))
         .andExpect(status().is3xxRedirection());
 
     assertThat(Files.exists(archive.resolve("divers/a-classer/2026-10-15.pdf"))).isTrue();
@@ -113,9 +115,8 @@ class ArchivingEndToEndTest {
     awaitUntil(() -> bodyOf("/inbox").contains("deuxieme.pdf"));
     awaitUntil(() -> bodyOf("/inbox/preview/deuxieme.pdf").contains("value=\"Facture\""));
 
-    mockMvc
-        .perform(post("/inbox/validate").param("relativePath", "deuxieme.pdf").param("date", "2026-10-15"))
-        .andExpect(status().is3xxRedirection());
+    chooseDate("deuxieme.pdf", "2026-10-15");
+    mockMvc.perform(post("/inbox/validate").param("relativePath", "deuxieme.pdf")).andExpect(status().is3xxRedirection());
 
     assertThat(Files.exists(archive.resolve("divers/a-classer/2026-10-15_facture.pdf"))).isTrue();
   }
@@ -149,8 +150,9 @@ class ArchivingEndToEndTest {
     Path rulesFile = tempDir.resolve("data/definitions/regles.yaml");
     assertThat(Files.readString(rulesFile)).contains("\"eau-swde\"", "\"Eau SWDE\"", "\"swde\"", "\"divers/eau\"");
 
+    chooseDate("facture-swde-1.pdf", "2026-10-20");
     mockMvc
-        .perform(post("/inbox/validate").param("relativePath", "facture-swde-1.pdf").param("date", "2026-10-20"))
+        .perform(post("/inbox/validate").param("relativePath", "facture-swde-1.pdf"))
         .andExpect(status().is3xxRedirection());
 
     assertThat(Files.exists(archive.resolve("divers/eau/2026-10-20_facture.pdf"))).isTrue();
@@ -159,11 +161,32 @@ class ArchivingEndToEndTest {
     awaitUntil(() -> bodyOf("/inbox").contains("facture-swde-2.pdf"));
     awaitUntil(() -> bodyOf("/inbox/preview/facture-swde-2.pdf").contains("Eau SWDE"));
 
+    chooseDate("facture-swde-2.pdf", "2026-11-01");
     mockMvc
-        .perform(post("/inbox/validate").param("relativePath", "facture-swde-2.pdf").param("date", "2026-11-01"))
+        .perform(post("/inbox/validate").param("relativePath", "facture-swde-2.pdf"))
         .andExpect(status().is3xxRedirection());
 
     assertThat(Files.exists(archive.resolve("divers/eau/2026-11-01_facture.pdf"))).isTrue();
+  }
+
+  @Test
+  @Order(4)
+  void aDateFoundInTheDocumentIsPreselectedAndUsedInTheArchivedNameWithoutAnyChoice() throws Exception {
+    writeFictitiousPdf(inbox.resolve("facture-avec-date.pdf"), "Facture Acme le 15 octobre 2026");
+    awaitUntil(() -> bodyOf("/inbox").contains("facture-avec-date.pdf"));
+    awaitUntil(() -> bodyOf("/inbox/preview/facture-avec-date.pdf").contains("2026-10-15"));
+
+    mockMvc
+        .perform(post("/inbox/validate").param("relativePath", "facture-avec-date.pdf"))
+        .andExpect(status().is3xxRedirection());
+
+    assertThat(Files.exists(archive.resolve("divers/a-classer/2026-10-15_facture.pdf"))).isTrue();
+  }
+
+  private void chooseDate(String relativePath, String date) throws Exception {
+    mockMvc
+        .perform(post("/inbox/choose-date").param("relativePath", relativePath).param("date", date))
+        .andExpect(status().isOk());
   }
 
   private String bodyOf(String url) throws Exception {

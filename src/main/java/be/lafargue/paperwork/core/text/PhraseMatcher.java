@@ -17,11 +17,12 @@ public final class PhraseMatcher {
   }
 
   public static boolean matches(String paddedNormalizedText, String phrase) {
-    String normalizedPhrase = normalize(phrase);
+    String normalizedPhrase = normalizePhrase(phrase);
     return !normalizedPhrase.isEmpty() && paddedNormalizedText.contains(pad(normalizedPhrase));
   }
 
-  private static String normalize(String value) {
+  /** Normalizes a whole phrase word by word (unlike {@link TextNormalizer#normalizeWord}, keeps the spaces between words). */
+  public static String normalizePhrase(String value) {
     return Arrays.stream(value.trim().split("\\s+"))
         .map(TextNormalizer::normalizeWord)
         .filter(word -> !word.isEmpty())

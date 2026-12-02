@@ -81,7 +81,7 @@ Remarque sur l'ordre : la tranche 3 (Validation) arrive avant les types, les dat
 
 ## Tranche 6 — Dates
 
-**Statut :** à faire.
+**Statut :** faite.
 
 **Objectif :** détecter les dates d'un document et choisir celle à utiliser.
 

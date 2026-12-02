@@ -1,6 +1,7 @@
 package be.lafargue.paperwork.archiving;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import be.lafargue.paperwork.config.PaperworkProperties;
 import be.lafargue.paperwork.core.definitions.ContainsExpression;
@@ -76,15 +77,15 @@ class ArchivingServiceTest {
         new ExtractionQueue(new FixedTextExtractor(ExtractedText.from(List.of())), analysisStore, properties, clock);
     inboxScanner = new InboxScanner(inboxFiles, properties, clock, extractionQueue);
     archivingService =
-        new ArchivingService(inboxFiles, inboxScanner, archiveFiles, analysisStore, definitionsStore, properties);
+        new ArchivingService(inboxFiles, inboxScanner, archiveFiles, analysisStore, definitionsStore, properties, clock);
   }
 
   @Test
   void movesTheDocumentToTheFallbackPathWithTheChosenDateAsName() throws IOException {
     writeInboxFile("facture.pdf");
-    analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", ExtractedText.from(List.of()), Instant.now()));
+    saveChosenDate("sha-1", "facture.pdf", ExtractedText.from(List.of()), LocalDate.of(2026, 10, 15));
 
-    String archivedPath = archivingService.validate("facture.pdf", "sha-1", LocalDate.of(2026, 10, 15));
+    String archivedPath = archivingService.validate("facture.pdf", "sha-1");
 
     assertThat(archivedPath).isEqualTo("divers/a-classer/2026-10-15.pdf");
     assertThat(Files.exists(archiveRoot.resolve("divers/a-classer/2026-10-15.pdf"))).isTrue();
@@ -93,13 +94,21 @@ class ArchivingServiceTest {
   }
 
   @Test
+  void refusesToValidateWithoutADateSelected() throws IOException {
+    writeInboxFile("facture.pdf");
+    analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", ExtractedText.from(List.of()), Instant.now()));
+
+    assertThatThrownByValidating("facture.pdf", "sha-1");
+  }
+
+  @Test
   void includesTheChosenTypeInTheArchivedName() throws IOException {
     writeInboxFile("facture.pdf");
     analysisStore.save(
         Analysis.extracted("sha-1", "facture.pdf", ExtractedText.from(List.of()), Instant.now())
-            .withUserChoices(new UserChoices("Facture")));
+            .withUserChoices(new UserChoices("Facture", null, LocalDate.of(2026, 10, 15))));
 
-    String archivedPath = archivingService.validate("facture.pdf", "sha-1", LocalDate.of(2026, 10, 15));
+    String archivedPath = archivingService.validate("facture.pdf", "sha-1");
 
     assertThat(archivedPath).isEqualTo("divers/a-classer/2026-10-15_facture.pdf");
   }
@@ -109,9 +118,9 @@ class ArchivingServiceTest {
     definitionsStore.save(
         new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture"), true))));
     writeInboxFile("facture.pdf");
-    analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("Voici votre facture"), Instant.now()));
+    saveChosenDate("sha-1", "facture.pdf", textOf("Voici votre facture"), LocalDate.of(2026, 10, 15));
 
-    String archivedPath = archivingService.validate("facture.pdf", "sha-1", LocalDate.of(2026, 10, 15));
+    String archivedPath = archivingService.validate("facture.pdf", "sha-1");
 
     assertThat(archivedPath).isEqualTo("divers/a-classer/2026-10-15_facture.pdf");
   }
@@ -132,9 +141,9 @@ class ArchivingServiceTest {
                     null,
                     true))));
     writeInboxFile("facture.pdf");
-    analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("Facture SWDE du mois"), Instant.now()));
+    saveChosenDate("sha-1", "facture.pdf", textOf("Facture SWDE du mois"), LocalDate.of(2026, 10, 15));
 
-    String archivedPath = archivingService.validate("facture.pdf", "sha-1", LocalDate.of(2026, 10, 15));
+    String archivedPath = archivingService.validate("facture.pdf", "sha-1");
 
     assertThat(archivedPath).isEqualTo("divers/eau/2026-10-15_facture.pdf");
   }
@@ -155,9 +164,9 @@ class ArchivingServiceTest {
                     "{date}_fiche-de-paie_acme",
                     true))));
     writeInboxFile("fiche.pdf");
-    analysisStore.save(Analysis.extracted("sha-1", "fiche.pdf", textOf("Fiche de paie Acme SA du mois"), Instant.now()));
+    saveChosenDate("sha-1", "fiche.pdf", textOf("Fiche de paie Acme SA du mois"), LocalDate.of(2026, 3, 1));
 
-    String archivedPath = archivingService.validate("fiche.pdf", "sha-1", LocalDate.of(2026, 3, 1));
+    String archivedPath = archivingService.validate("fiche.pdf", "sha-1");
 
     assertThat(archivedPath)
         .isEqualTo("personnes/jean/travail/acme/fiches-de-paie/2026/2026-03-01_fiche-de-paie_acme.pdf");
@@ -179,9 +188,9 @@ class ArchivingServiceTest {
                     null,
                     true))));
     writeInboxFile("facture.pdf");
-    analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("Facture Engie du mois"), Instant.now()));
+    saveChosenDate("sha-1", "facture.pdf", textOf("Facture Engie du mois"), LocalDate.of(2026, 10, 15));
 
-    String archivedPath = archivingService.validate("facture.pdf", "sha-1", LocalDate.of(2026, 10, 15));
+    String archivedPath = archivingService.validate("facture.pdf", "sha-1");
 
     assertThat(archivedPath).isEqualTo("divers/a-classer/2026-10-15_facture.pdf");
   }
@@ -190,9 +199,11 @@ class ArchivingServiceTest {
   void addsASuffixWhenTheNameAlreadyExistsInTheArchive() throws IOException {
     writeInboxFile("premiere.pdf");
     writeInboxFile("deuxieme.pdf");
+    saveChosenDate("sha-1", "premiere.pdf", ExtractedText.from(List.of()), LocalDate.of(2026, 10, 15));
+    saveChosenDate("sha-2", "deuxieme.pdf", ExtractedText.from(List.of()), LocalDate.of(2026, 10, 15));
 
-    String first = archivingService.validate("premiere.pdf", "sha-1", LocalDate.of(2026, 10, 15));
-    String second = archivingService.validate("deuxieme.pdf", "sha-2", LocalDate.of(2026, 10, 15));
+    String first = archivingService.validate("premiere.pdf", "sha-1");
+    String second = archivingService.validate("deuxieme.pdf", "sha-2");
 
     assertThat(first).isEqualTo("divers/a-classer/2026-10-15.pdf");
     assertThat(second).isEqualTo("divers/a-classer/2026-10-15_2.pdf");
@@ -201,8 +212,9 @@ class ArchivingServiceTest {
   @Test
   void deletesTheInboxSubfolderWhenItBecomesEmpty() throws IOException {
     writeInboxFile("sousdossier/facture.pdf");
+    saveChosenDate("sha-1", "sousdossier/facture.pdf", ExtractedText.from(List.of()), LocalDate.of(2026, 10, 15));
 
-    archivingService.validate("sousdossier/facture.pdf", "sha-1", LocalDate.of(2026, 10, 15));
+    archivingService.validate("sousdossier/facture.pdf", "sha-1");
 
     assertThat(Files.exists(inboxRoot.resolve("sousdossier"))).isFalse();
     assertThat(Files.exists(inboxRoot)).isTrue();
@@ -212,8 +224,9 @@ class ArchivingServiceTest {
   void keepsTheInboxSubfolderWhenItStillHasOtherDocuments() throws IOException {
     writeInboxFile("sousdossier/facture.pdf");
     writeInboxFile("sousdossier/autre.pdf");
+    saveChosenDate("sha-1", "sousdossier/facture.pdf", ExtractedText.from(List.of()), LocalDate.of(2026, 10, 15));
 
-    archivingService.validate("sousdossier/facture.pdf", "sha-1", LocalDate.of(2026, 10, 15));
+    archivingService.validate("sousdossier/facture.pdf", "sha-1");
 
     assertThat(Files.exists(inboxRoot.resolve("sousdossier/autre.pdf"))).isTrue();
   }
@@ -222,6 +235,8 @@ class ArchivingServiceTest {
   void twoConcurrentValidationsForTheSameDateNeverCollideOnTheSameName() throws Exception {
     writeInboxFile("premiere.pdf");
     writeInboxFile("deuxieme.pdf");
+    saveChosenDate("sha-1", "premiere.pdf", ExtractedText.from(List.of()), LocalDate.of(2026, 10, 15));
+    saveChosenDate("sha-2", "deuxieme.pdf", ExtractedText.from(List.of()), LocalDate.of(2026, 10, 15));
 
     CountDownLatch ready = new CountDownLatch(2);
     CountDownLatch go = new CountDownLatch(1);
@@ -232,14 +247,14 @@ class ArchivingServiceTest {
               () -> {
                 ready.countDown();
                 go.await();
-                return archivingService.validate("premiere.pdf", "sha-1", LocalDate.of(2026, 10, 15));
+                return archivingService.validate("premiere.pdf", "sha-1");
               });
       var second =
           executor.submit(
               () -> {
                 ready.countDown();
                 go.await();
-                return archivingService.validate("deuxieme.pdf", "sha-2", LocalDate.of(2026, 10, 15));
+                return archivingService.validate("deuxieme.pdf", "sha-2");
               });
       ready.await();
       go.countDown();
@@ -249,6 +264,16 @@ class ArchivingServiceTest {
     } finally {
       executor.shutdownNow();
     }
+  }
+
+  private void assertThatThrownByValidating(String relativePath, String sha256) {
+    assertThatThrownBy(() -> archivingService.validate(relativePath, sha256)).isInstanceOf(IllegalStateException.class);
+  }
+
+  private void saveChosenDate(String sha256, String relativePath, ExtractedText text, LocalDate date) {
+    analysisStore.save(
+        Analysis.extracted(sha256, relativePath, text, Instant.now())
+            .withUserChoices(new UserChoices(null, null, date)));
   }
 
   private void writeInboxFile(String relativePath) throws IOException {

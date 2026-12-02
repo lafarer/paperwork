@@ -13,6 +13,8 @@ import be.lafargue.paperwork.storage.Analysis;
 import be.lafargue.paperwork.storage.AnalysisStore;
 import be.lafargue.paperwork.storage.DefinitionsStore;
 import java.io.IOException;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -22,7 +24,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Computes the review's proposition and records the user's choices (analyse-fonctionnelle.md 5.3,
- * 5.4, 6.2; backlog.md tranches 4, 5). A choice is saved as soon as it is made, independently of
+ * 5.4, 6.2; backlog.md tranches 4, 5, 6). A choice is saved as soon as it is made, independently of
  * validating, so it is never lost to a later recalculation.
  */
 @Component
@@ -30,10 +32,12 @@ public class ReviewService {
 
   private final AnalysisStore analysisStore;
   private final DefinitionsStore definitionsStore;
+  private final Clock clock;
 
-  public ReviewService(AnalysisStore analysisStore, DefinitionsStore definitionsStore) {
+  public ReviewService(AnalysisStore analysisStore, DefinitionsStore definitionsStore, Clock clock) {
     this.analysisStore = analysisStore;
     this.definitionsStore = definitionsStore;
+    this.clock = clock;
   }
 
   public Proposition propositionFor(String sha256) {
@@ -43,9 +47,9 @@ public class ReviewService {
     }
     UserChoices userChoices = Optional.ofNullable(analysis.get().userChoices()).orElse(UserChoices.NONE);
     if (analysis.get().status() != Analysis.Status.EXTRACTED) {
-      return new Proposition(List.of(), userChoices.type(), List.of(), userChoices.ruleId());
+      return new Proposition(List.of(), userChoices.type(), List.of(), userChoices.ruleId(), List.of(), userChoices.date());
     }
-    return Detector.detect(analysis.get().extractedText(), definitionsStore.current(), userChoices);
+    return Detector.detect(analysis.get().extractedText(), definitionsStore.current(), userChoices, LocalDate.now(clock));
   }
 
   public List<String> activeTypeNames() {
@@ -64,7 +68,7 @@ public class ReviewService {
 
     Analysis analysis = analysisOf(sha256);
     UserChoices current = Optional.ofNullable(analysis.userChoices()).orElse(UserChoices.NONE);
-    analysisStore.save(analysis.withUserChoices(new UserChoices(resolvedType, current.ruleId())));
+    analysisStore.save(analysis.withUserChoices(new UserChoices(resolvedType, current.ruleId(), current.date())));
 
     return propositionFor(sha256);
   }
@@ -74,7 +78,19 @@ public class ReviewService {
     String trimmed = ruleId == null ? "" : ruleId.trim();
     Analysis analysis = analysisOf(sha256);
     UserChoices current = Optional.ofNullable(analysis.userChoices()).orElse(UserChoices.NONE);
-    analysisStore.save(analysis.withUserChoices(new UserChoices(current.type(), trimmed.isEmpty() ? null : trimmed)));
+    analysisStore.save(
+        analysis.withUserChoices(new UserChoices(current.type(), trimmed.isEmpty() ? null : trimmed, current.date())));
+
+    return propositionFor(sha256);
+  }
+
+  /** Saves the date chosen among the candidates or typed by hand, or clears the choice when {@code dateInput} is blank. */
+  public Proposition chooseDate(String sha256, String dateInput) {
+    String trimmed = dateInput == null ? "" : dateInput.trim();
+    LocalDate date = trimmed.isEmpty() ? null : LocalDate.parse(trimmed);
+    Analysis analysis = analysisOf(sha256);
+    UserChoices current = Optional.ofNullable(analysis.userChoices()).orElse(UserChoices.NONE);
+    analysisStore.save(analysis.withUserChoices(new UserChoices(current.type(), current.ruleId(), date)));
 
     return propositionFor(sha256);
   }
@@ -106,7 +122,13 @@ public class ReviewService {
   }
 
   /** Creates a rule prefilled with the document's own type, and selects it for this document. */
-  public Proposition createRule(String sha256, String ruleName, String containsInput, String path, String fileNameInput)
+  public Proposition createRule(
+      String sha256,
+      String ruleName,
+      String containsInput,
+      String path,
+      String fileNameInput,
+      String preferredDateLabelInput)
       throws IOException {
     String typeName = propositionFor(sha256).selectedType();
     if (typeName == null) {
@@ -121,13 +143,22 @@ public class ReviewService {
             .orElseThrow(() -> new IllegalStateException("Unknown type " + typeName));
 
     Rule newRule =
-        new Rule(Slugifier.slugify(ruleName), ruleName, typeId, parseContains(containsInput), path, blankToNull(fileNameInput), true);
+        new Rule(
+            Slugifier.slugify(ruleName),
+            ruleName,
+            typeId,
+            parseContains(containsInput),
+            path,
+            blankToNull(fileNameInput),
+            blankToNull(preferredDateLabelInput),
+            true);
     List<Rule> updatedRules = new ArrayList<>(definitions.rules());
     updatedRules.add(newRule);
     definitionsStore.save(new Definitions(Definitions.CURRENT_VERSION, definitions.types(), updatedRules));
 
     Analysis analysis = analysisOf(sha256);
-    analysisStore.save(analysis.withUserChoices(new UserChoices(typeName, newRule.id())));
+    UserChoices current = Optional.ofNullable(analysis.userChoices()).orElse(UserChoices.NONE);
+    analysisStore.save(analysis.withUserChoices(new UserChoices(typeName, newRule.id(), current.date())));
 
     return propositionFor(sha256);
   }
@@ -136,9 +167,9 @@ public class ReviewService {
     return analysisStore.find(sha256).orElseThrow(() -> new NoSuchElementException("No analysis for " + sha256));
   }
 
-  private static String typeNameOf(Analysis analysis, Definitions definitions) {
+  private String typeNameOf(Analysis analysis, Definitions definitions) {
     UserChoices choices = Optional.ofNullable(analysis.userChoices()).orElse(UserChoices.NONE);
-    return Detector.detect(analysis.extractedText(), definitions, choices).selectedType();
+    return Detector.detect(analysis.extractedText(), definitions, choices, LocalDate.now(clock)).selectedType();
   }
 
   private static ContainsExpression parseContains(String input) {

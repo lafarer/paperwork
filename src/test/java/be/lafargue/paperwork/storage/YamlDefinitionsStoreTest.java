@@ -114,7 +114,26 @@ class YamlDefinitionsStoreTest {
     assertThat(store.current().rules()).containsExactly(rule);
     assertThat(Files.readString(rulesFile))
         .contains("\"eau-swde\"", "\"Eau SWDE\"", "\"facture\"", "[[\"swde\"]]", "\"divers/eau\"")
-        .doesNotContain("nom-fichier");
+        .doesNotContain("nom-fichier", "libelle-date-preferee");
+  }
+
+  @Test
+  void savesAndReadsBackARuleWithAPreferredDateLabel() throws IOException {
+    Rule rule =
+        new Rule(
+            "eau-swde",
+            "Eau SWDE",
+            "facture",
+            new ContainsExpression(List.of(List.of("swde"))),
+            "divers/eau",
+            null,
+            "Periode du",
+            true);
+
+    store.save(new Definitions(Definitions.CURRENT_VERSION, List.of(), List.of(rule)));
+
+    assertThat(store.current().rules()).containsExactly(rule);
+    assertThat(Files.readString(rulesFile)).contains("libelle-date-preferee: \"Periode du\"");
   }
 
   @Test

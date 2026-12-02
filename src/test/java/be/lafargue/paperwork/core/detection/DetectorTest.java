@@ -10,19 +10,22 @@ import be.lafargue.paperwork.core.text.ExtractedText;
 import be.lafargue.paperwork.core.text.Page;
 import be.lafargue.paperwork.core.text.Rectangle;
 import be.lafargue.paperwork.core.text.Word;
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class DetectorTest {
 
   private static final UserChoices NO_CHOICE = UserChoices.NONE;
+  private static final LocalDate TODAY = LocalDate.of(2026, 12, 2);
 
   @Test
   void noCandidateWhenNoKeywordIsFound() {
     ExtractedText text = textOf("Courrier sans rapport");
     Definitions definitions = definitionsOf(type("facture", "Facture", "facture", "invoice"));
 
-    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE);
+    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE, TODAY);
 
     assertThat(proposition.typeCandidates()).isEmpty();
     assertThat(proposition.selectedType()).isNull();
@@ -34,7 +37,7 @@ class DetectorTest {
     Definitions definitions =
         definitionsOf(type("facture", "Facture", "facture", "invoice"), type("paie", "Fiche de paie", "fiche de paie"));
 
-    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE);
+    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE, TODAY);
 
     assertThat(proposition.typeCandidates()).containsExactly(new TypeCandidate("Facture", 1));
     assertThat(proposition.selectedType()).isEqualTo("Facture");
@@ -45,7 +48,7 @@ class DetectorTest {
     ExtractedText text = textOf("Facture facture facture, voir aussi invoice");
     Definitions definitions = definitionsOf(type("facture", "Facture", "facture", "invoice"));
 
-    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE);
+    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE, TODAY);
 
     assertThat(proposition.typeCandidates()).containsExactly(new TypeCandidate("Facture", 2));
   }
@@ -55,7 +58,7 @@ class DetectorTest {
     ExtractedText text = textOf("Ceci est une fiche de paie du mois");
     Definitions definitions = definitionsOf(type("paie", "Fiche de paie", "fiche de paie"));
 
-    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE);
+    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE, TODAY);
 
     assertThat(proposition.selectedType()).isEqualTo("Fiche de paie");
   }
@@ -65,7 +68,7 @@ class DetectorTest {
     ExtractedText text = textOf("Facturation mensuelle du service");
     Definitions definitions = definitionsOf(type("facture", "Facture", "facture"));
 
-    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE);
+    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE, TODAY);
 
     assertThat(proposition.typeCandidates()).isEmpty();
   }
@@ -75,7 +78,7 @@ class DetectorTest {
     ExtractedText text = textOf("ÉLECTRICITÉ - avis de paiement");
     Definitions definitions = definitionsOf(type("electricite", "Électricité", "électricité"));
 
-    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE);
+    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE, TODAY);
 
     assertThat(proposition.selectedType()).isEqualTo("Électricité");
   }
@@ -86,7 +89,7 @@ class DetectorTest {
     Definitions definitions =
         definitionsOf(type("facture", "Facture", "facture"), type("echeance", "Avis d'echeance", "avis echeance"));
 
-    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE);
+    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE, TODAY);
 
     assertThat(proposition.typeCandidates()).hasSize(2);
     assertThat(proposition.selectedType()).isNull();
@@ -97,7 +100,7 @@ class DetectorTest {
     ExtractedText text = textOf("Voici votre facture du mois");
     Definitions definitions = definitionsOf(new Type("facture", "Facture", List.of("facture"), false));
 
-    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE);
+    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE, TODAY);
 
     assertThat(proposition.typeCandidates()).isEmpty();
   }
@@ -107,7 +110,7 @@ class DetectorTest {
     ExtractedText text = textOf("Voici votre facture du mois");
     Definitions definitions = definitionsOf(type("facture", "Facture", "facture"));
 
-    Proposition proposition = Detector.detect(text, definitions, new UserChoices("Autre chose"));
+    Proposition proposition = Detector.detect(text, definitions, new UserChoices("Autre chose"), TODAY);
 
     assertThat(proposition.selectedType()).isEqualTo("Autre chose");
   }
@@ -121,7 +124,7 @@ class DetectorTest {
             List.of(),
             List.of(rule("eau-swde", "Eau SWDE", "facture", "divers/eau", null, "swde")));
 
-    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE);
+    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE, TODAY);
 
     assertThat(proposition.ruleCandidates()).isEmpty();
   }
@@ -135,7 +138,7 @@ class DetectorTest {
             List.of(type("facture", "Facture", "facture")),
             List.of(rule("eau-swde", "Eau SWDE", "facture", "divers/eau", "{date}_{type}_swde", "swde")));
 
-    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE);
+    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE, TODAY);
 
     assertThat(proposition.selectedType()).isEqualTo("Facture");
     assertThat(proposition.ruleCandidates())
@@ -152,7 +155,7 @@ class DetectorTest {
             List.of(type("facture", "Facture", "facture")),
             List.of(rule("eau-swde", "Eau SWDE", "facture", "divers/eau", null, "swde")));
 
-    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE);
+    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE, TODAY);
 
     assertThat(proposition.ruleCandidates()).isEmpty();
     assertThat(proposition.selectedRuleId()).isNull();
@@ -167,7 +170,7 @@ class DetectorTest {
             List.of(type("paie", "Fiche de paie", "fiche de paie")),
             List.of(rule("eau-swde", "Eau SWDE", "facture", "divers/eau", null, "swde")));
 
-    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE);
+    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE, TODAY);
 
     assertThat(proposition.ruleCandidates()).isEmpty();
   }
@@ -183,7 +186,7 @@ class DetectorTest {
                 rule("engie", "Electricite Engie", "facture", "habitations/energie/engie", null, "engie"),
                 rule("recharge", "Recharge borne", "facture", "vehicules/entretien", null, "borne de recharge")));
 
-    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE);
+    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE, TODAY);
 
     assertThat(proposition.ruleCandidates()).hasSize(2);
     assertThat(proposition.selectedRuleId()).isNull();
@@ -200,7 +203,7 @@ class DetectorTest {
                 new Rule(
                     "eau-swde", "Eau SWDE", "facture", new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, false)));
 
-    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE);
+    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE, TODAY);
 
     assertThat(proposition.ruleCandidates()).isEmpty();
   }
@@ -216,12 +219,77 @@ class DetectorTest {
                 rule("engie", "Electricite Engie", "facture", "habitations/energie/engie", null, "engie"),
                 rule("recharge", "Recharge borne", "facture", "vehicules/entretien", null, "borne de recharge")));
 
-    Proposition keepsChoice = Detector.detect(text, definitions, new UserChoices("Facture", "recharge"));
+    Proposition keepsChoice = Detector.detect(text, definitions, new UserChoices("Facture", "recharge"), TODAY);
     assertThat(keepsChoice.selectedRuleId()).isEqualTo("recharge");
 
-    Proposition dropsStaleChoice = Detector.detect(text, definitions, new UserChoices("Fiche de paie", "recharge"));
+    Proposition dropsStaleChoice = Detector.detect(text, definitions, new UserChoices("Fiche de paie", "recharge"), TODAY);
     assertThat(dropsStaleChoice.ruleCandidates()).isEmpty();
     assertThat(dropsStaleChoice.selectedRuleId()).isNull();
+  }
+
+  @Test
+  void preselectsTheOnlyDateFound() {
+    ExtractedText text = textOfLines(new LineSpec("Facture du 15 octobre 2026", 0));
+    Definitions definitions = Definitions.empty();
+
+    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE, TODAY);
+
+    assertThat(proposition.dateCandidates()).extracting(d -> d.date()).containsExactly(LocalDate.of(2026, 10, 15));
+    assertThat(proposition.selectedDate()).isEqualTo(LocalDate.of(2026, 10, 15));
+  }
+
+  @Test
+  void preselectsAnIssuanceLikeLabelOverTheFirstDateWhenNoRuleApplies() {
+    ExtractedText text =
+        textOfLines(
+            new LineSpec("Compte 15 octobre 2026", 0),
+            new LineSpec("Fait a Liege, le 20 novembre 2026", 0));
+    Definitions definitions = Definitions.empty();
+
+    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE, TODAY);
+
+    assertThat(proposition.selectedDate()).isEqualTo(LocalDate.of(2026, 11, 20));
+  }
+
+  @Test
+  void fallsBackToTheFirstDateWhenNothingElseMatches() {
+    ExtractedText text =
+        textOfLines(new LineSpec("Compte 15 octobre 2026", 0), new LineSpec("Reference 20 novembre 2026", 0));
+    Definitions definitions = Definitions.empty();
+
+    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE, TODAY);
+
+    assertThat(proposition.selectedDate()).isEqualTo(LocalDate.of(2026, 10, 15));
+  }
+
+  @Test
+  void theRulesPreferredDateLabelWinsOverAnIssuanceLikeOne() {
+    ExtractedText text =
+        textOfLines(
+            new LineSpec("Facture SWDE", 0),
+            new LineSpec("Date 15 octobre 2026", 0),
+            new LineSpec("Periode du 20 novembre 2026", 0));
+    Definitions definitions =
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(type("facture", "Facture", "facture")),
+            List.of(ruleWithPreferredDateLabel("eau-swde", "Eau SWDE", "facture", "divers/eau", "Periode du", "swde")));
+
+    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE, TODAY);
+
+    assertThat(proposition.selectedRuleId()).isEqualTo("eau-swde");
+    assertThat(proposition.selectedDate()).isEqualTo(LocalDate.of(2026, 11, 20));
+  }
+
+  @Test
+  void theUsersChosenDateWinsOverTheDetectedOne() {
+    ExtractedText text = textOfLines(new LineSpec("Facture du 15 octobre 2026", 0));
+    Definitions definitions = Definitions.empty();
+
+    Proposition proposition =
+        Detector.detect(text, definitions, new UserChoices(null, null, LocalDate.of(2020, 1, 1)), TODAY);
+
+    assertThat(proposition.selectedDate()).isEqualTo(LocalDate.of(2020, 1, 1));
   }
 
   private static Type type(String id, String name, String... keywords) {
@@ -230,6 +298,12 @@ class DetectorTest {
 
   private static Rule rule(String id, String name, String typeId, String path, String fileName, String... containsTexts) {
     return new Rule(id, name, typeId, new ContainsExpression(List.of(List.of(containsTexts))), path, fileName, true);
+  }
+
+  private static Rule ruleWithPreferredDateLabel(
+      String id, String name, String typeId, String path, String preferredDateLabel, String... containsTexts) {
+    return new Rule(
+        id, name, typeId, new ContainsExpression(List.of(List.of(containsTexts))), path, null, preferredDateLabel, true);
   }
 
   private static Definitions definitionsOf(Type... types) {
@@ -241,6 +315,24 @@ class DetectorTest {
         List.of(sentence.split(" ")).stream()
             .map(word -> new Word(word, new Rectangle(0, 0, 1, 1)))
             .toList();
+    return ExtractedText.from(List.of(new Page(1, words)));
+  }
+
+  private record LineSpec(String text, double startX) {}
+
+  /** Each line gets its own vertical band, words laid out left to right from {@code startX}, so dates land on distinct lines. */
+  private static ExtractedText textOfLines(LineSpec... lines) {
+    List<Word> words = new ArrayList<>();
+    for (int lineIndex = 0; lineIndex < lines.length; lineIndex++) {
+      double y0 = lineIndex * 0.1;
+      double y1 = y0 + 0.05;
+      double x = lines[lineIndex].startX();
+      for (String token : lines[lineIndex].text().split(" ")) {
+        double width = Math.min(0.03 * Math.max(token.length(), 1), 1 - x);
+        words.add(new Word(token, new Rectangle(x, y0, x + width, y1)));
+        x = Math.min(x + width + 0.01, 1.0);
+      }
+    }
     return ExtractedText.from(List.of(new Page(1, words)));
   }
 }

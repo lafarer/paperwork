@@ -9,7 +9,6 @@ import be.lafargue.paperwork.inbox.InboxFiles;
 import be.lafargue.paperwork.inbox.InboxScanner;
 import be.lafargue.paperwork.storage.Analysis;
 import be.lafargue.paperwork.storage.AnalysisStore;
-import jakarta.validation.Valid;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.NoSuchFileException;
@@ -21,10 +20,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -73,7 +70,6 @@ public class InboxController {
   public String preview(@PathVariable String path, Model model) {
     InboxEntry entry = entryOf(stripLeadingSlash(path));
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
-    model.addAttribute("validateForm", new ValidateForm());
     addProposition(model, entry);
     return "web/inbox/preview";
   }
@@ -104,6 +100,23 @@ public class InboxController {
     return "web/inbox/preview :: ruleChoice";
   }
 
+  @PostMapping("/inbox/choose-date")
+  public String chooseDate(
+      @RequestParam String relativePath,
+      @RequestParam(required = false) String date,
+      @RequestParam(required = false) String manualDate,
+      Model model) {
+    InboxEntry entry = entryOf(relativePath);
+    if (entry.format() == null) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+    }
+    String resolved = date != null && !date.isBlank() ? date : manualDate;
+    Proposition proposition = reviewService.chooseDate(entry.sha256(), resolved);
+    model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
+    model.addAttribute("proposition", proposition);
+    return "web/inbox/preview :: dateChoice";
+  }
+
   @PostMapping("/inbox/rules/test")
   public String testRule(@RequestParam String relativePath, @RequestParam String contains, Model model) {
     InboxEntry entry = entryOf(relativePath);
@@ -118,10 +131,11 @@ public class InboxController {
       @RequestParam String contains,
       @RequestParam String path,
       @RequestParam(required = false) String fileName,
+      @RequestParam(required = false) String dateLabel,
       Model model) {
     InboxEntry entry = entryOf(relativePath);
     try {
-      reviewService.createRule(entry.sha256(), name, contains, path, fileName);
+      reviewService.createRule(entry.sha256(), name, contains, path, fileName, dateLabel);
     } catch (IllegalArgumentException | IllegalStateException e) {
       model.addAttribute("ruleError", e.getMessage());
     } catch (IOException e) {
@@ -129,31 +143,27 @@ public class InboxController {
       model.addAttribute("ruleError", "Could not save the rule, please try again.");
     }
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
-    model.addAttribute("validateForm", new ValidateForm());
     addProposition(model, entry);
     return "web/inbox/preview";
   }
 
   @PostMapping("/inbox/validate")
-  public String validate(
-      @RequestParam String relativePath,
-      @Valid @ModelAttribute("validateForm") ValidateForm form,
-      BindingResult bindingResult,
-      Model model) {
+  public String validate(@RequestParam String relativePath, Model model) {
     InboxEntry entry = entryOf(relativePath);
     if (entry.format() == null) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
-    if (bindingResult.hasErrors()) {
+    if (reviewService.propositionFor(entry.sha256()).selectedDate() == null) {
+      model.addAttribute("dateMissing", true);
       model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
       addProposition(model, entry);
       return "web/inbox/preview";
     }
     try {
-      archivingService.validate(entry.relativePath(), entry.sha256(), form.getDate());
+      archivingService.validate(entry.relativePath(), entry.sha256());
     } catch (IOException e) {
       log.warn("Could not archive {}", relativePath, e);
-      bindingResult.reject("validate_error", "Could not move the document, please try again.");
+      model.addAttribute("validateError", true);
       model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
       addProposition(model, entry);
       return "web/inbox/preview";

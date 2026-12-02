@@ -17,7 +17,10 @@ import be.lafargue.paperwork.storage.Analysis;
 import be.lafargue.paperwork.storage.InMemoryAnalysisStore;
 import be.lafargue.paperwork.storage.InMemoryDefinitionsStore;
 import java.io.IOException;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,7 +35,8 @@ class ReviewServiceTest {
   void setUp() {
     analysisStore = new InMemoryAnalysisStore();
     definitionsStore = new InMemoryDefinitionsStore();
-    reviewService = new ReviewService(analysisStore, definitionsStore);
+    Clock clock = Clock.fixed(Instant.parse("2026-12-02T10:00:00Z"), ZoneOffset.UTC);
+    reviewService = new ReviewService(analysisStore, definitionsStore, clock);
   }
 
   @Test
@@ -134,6 +138,30 @@ class ReviewServiceTest {
   }
 
   @Test
+  void choosingADateSavesItAndKeepsTheTypeAndRuleChoices() {
+    analysisStore.save(
+        Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now())
+            .withUserChoices(new UserChoices("Facture", "eau-swde")));
+
+    Proposition proposition = reviewService.chooseDate("sha-1", "2026-10-15");
+
+    assertThat(proposition.selectedDate()).isEqualTo(LocalDate.of(2026, 10, 15));
+    assertThat(analysisStore.find("sha-1").orElseThrow().userChoices())
+        .isEqualTo(new UserChoices("Facture", "eau-swde", LocalDate.of(2026, 10, 15)));
+  }
+
+  @Test
+  void clearingTheDateSavesANullChoice() {
+    analysisStore.save(
+        Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now())
+            .withUserChoices(new UserChoices("Facture", "eau-swde", LocalDate.of(2026, 10, 15))));
+
+    reviewService.chooseDate("sha-1", " ");
+
+    assertThat(analysisStore.find("sha-1").orElseThrow().userChoices().date()).isNull();
+  }
+
+  @Test
   void testRuleReportsAMatchOnTheCurrentDocumentAndCountsOtherMatchingDocumentsOfTheSameType() {
     definitionsStore.save(
         new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture"), true))));
@@ -163,13 +191,14 @@ class ReviewServiceTest {
         new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture"), true))));
     analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now()));
 
-    Proposition proposition = reviewService.createRule("sha-1", "Eau SWDE", "swde", "divers/eau", null);
+    Proposition proposition = reviewService.createRule("sha-1", "Eau SWDE", "swde", "divers/eau", null, null);
 
     Rule created = definitionsStore.current().rules().get(0);
     assertThat(created.id()).isEqualTo("eau-swde");
     assertThat(created.typeId()).isEqualTo("facture");
     assertThat(created.path()).isEqualTo("divers/eau");
     assertThat(created.fileName()).isNull();
+    assertThat(created.preferredDateLabel()).isNull();
     assertThat(proposition.selectedRuleId()).isEqualTo("eau-swde");
     assertThat(analysisStore.find("sha-1").orElseThrow().userChoices().ruleId()).isEqualTo("eau-swde");
   }
@@ -181,10 +210,22 @@ class ReviewServiceTest {
     analysisStore.save(
         Analysis.extracted("sha-1", "facture.pdf", textOf("facture engie borne de recharge"), Instant.now()));
 
-    reviewService.createRule("sha-1", "Recharge Kia Engie", "engie, borne de recharge", "vehicules/entretien", null);
+    reviewService.createRule("sha-1", "Recharge Kia Engie", "engie, borne de recharge", "vehicules/entretien", null, null);
 
     Rule created = definitionsStore.current().rules().get(0);
     assertThat(created.contains().alternatives()).containsExactly(List.of("engie", "borne de recharge"));
+  }
+
+  @Test
+  void createRuleSavesThePreferredDateLabelWhenGiven() throws IOException {
+    definitionsStore.save(
+        new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture"), true))));
+    analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now()));
+
+    reviewService.createRule("sha-1", "Eau SWDE", "swde", "divers/eau", null, "Periode du");
+
+    Rule created = definitionsStore.current().rules().get(0);
+    assertThat(created.preferredDateLabel()).isEqualTo("Periode du");
   }
 
   private static ExtractedText textOf(String sentence) {

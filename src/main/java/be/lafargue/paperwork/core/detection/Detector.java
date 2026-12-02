@@ -1,5 +1,7 @@
 package be.lafargue.paperwork.core.detection;
 
+import be.lafargue.paperwork.core.dates.DateRecognizer;
+import be.lafargue.paperwork.core.dates.DetectedDate;
 import be.lafargue.paperwork.core.definitions.Definitions;
 import be.lafargue.paperwork.core.definitions.Rule;
 import be.lafargue.paperwork.core.definitions.Type;
@@ -7,6 +9,7 @@ import be.lafargue.paperwork.core.naming.PathTemplate;
 import be.lafargue.paperwork.core.naming.Slugifier;
 import be.lafargue.paperwork.core.text.ExtractedText;
 import be.lafargue.paperwork.core.text.PhraseMatcher;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -14,20 +17,26 @@ import java.util.Optional;
 
 /**
  * Detection (analyse-fonctionnelle.md 5.3): a pure, deterministic function of the extracted text,
- * the current definitions and the user's own choices, which always win over a fresh count.
+ * the current definitions, the user's own choices (which always win over a fresh count) and
+ * today's date (architecture.md 4.2).
  */
 public final class Detector {
 
   private Detector() {}
 
-  public static Proposition detect(ExtractedText text, Definitions definitions, UserChoices userChoices) {
+  public static Proposition detect(ExtractedText text, Definitions definitions, UserChoices userChoices, LocalDate today) {
     List<TypeCandidate> typeCandidates = matchTypes(text, definitions.activeTypes());
     String selectedType = userChoices.type() != null ? userChoices.type() : preselectType(typeCandidates);
 
     List<RuleCandidate> ruleCandidates = matchRules(text, definitions, selectedType);
     String selectedRuleId = resolveSelectedRule(ruleCandidates, userChoices.ruleId());
 
-    return new Proposition(typeCandidates, selectedType, ruleCandidates, selectedRuleId);
+    List<DetectedDate> dateCandidates = DateRecognizer.findAll(text.pages(), today);
+    Optional<Rule> selectedRule = selectedRuleId != null ? definitions.ruleById(selectedRuleId) : Optional.empty();
+    LocalDate selectedDate =
+        userChoices.date() != null ? userChoices.date() : preselectDate(dateCandidates, selectedRule.orElse(null));
+
+    return new Proposition(typeCandidates, selectedType, ruleCandidates, selectedRuleId, dateCandidates, selectedDate);
   }
 
   private static List<TypeCandidate> matchTypes(ExtractedText text, List<Type> activeTypes) {
@@ -82,5 +91,36 @@ public final class Detector {
       return savedChoice;
     }
     return candidates.size() == 1 ? candidates.get(0).id() : null;
+  }
+
+  /**
+   * The date whose label matches the selected rule's preferred label; failing that, one whose
+   * label looks like an issuance date; failing that, the first date of the document
+   * (analyse-fonctionnelle.md 7).
+   */
+  private static LocalDate preselectDate(List<DetectedDate> candidates, Rule selectedRule) {
+    if (candidates.isEmpty()) {
+      return null;
+    }
+    if (selectedRule != null && selectedRule.preferredDateLabel() != null) {
+      String preferred = PhraseMatcher.normalizePhrase(selectedRule.preferredDateLabel());
+      Optional<DetectedDate> byPreferredLabel =
+          candidates.stream()
+              .filter(candidate -> PhraseMatcher.normalizePhrase(candidate.label()).equals(preferred))
+              .findFirst();
+      if (byPreferredLabel.isPresent()) {
+        return byPreferredLabel.get().date();
+      }
+    }
+    Optional<DetectedDate> issuanceLike = candidates.stream().filter(Detector::looksLikeAnIssuanceDate).findFirst();
+    if (issuanceLike.isPresent()) {
+      return issuanceLike.get().date();
+    }
+    return candidates.get(0).date();
+  }
+
+  private static boolean looksLikeAnIssuanceDate(DetectedDate candidate) {
+    String label = PhraseMatcher.normalizePhrase(candidate.label());
+    return label.equals("date") || label.endsWith(" le") || label.contains("emission") || label.contains("emis");
   }
 }
