@@ -123,7 +123,7 @@ Remarque sur l'ordre : la tranche 3 (Validation) arrive avant les types, les dat
 
 ## Tranche 9 — Filtres de l'inbox et validation groupée
 
-**Statut :** à faire.
+**Statut :** faite.
 
 **Objectif :** traiter plusieurs documents de l'inbox à la suite.
 

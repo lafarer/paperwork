@@ -1,5 +1,6 @@
 package be.lafargue.paperwork.web;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -55,6 +56,7 @@ class InboxControllerTest {
   @MockitoBean private ExtractionQueue extractionQueue;
   @MockitoBean private ArchivingService archivingService;
   @MockitoBean private ReviewService reviewService;
+  @MockitoBean private SelectionService selectionService;
 
   @BeforeEach
   void defaultProposition() {
@@ -79,6 +81,97 @@ class InboxControllerTest {
         .andExpect(content().string(containsString("facture.pdf")))
         .andExpect(content().string(containsString("photo.heic")))
         .andExpect(content().string(containsString("copie.pdf")));
+  }
+
+  @Test
+  void filterReadyKeepsOnlyReadyDocuments() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(
+                new InboxEntry("ready.pdf", 1024, Instant.now(), "sha-ready", DocumentFormat.PDF, null, false),
+                new InboxEntry("notready.pdf", 1024, Instant.now(), "sha-notready", DocumentFormat.PDF, null, false)));
+    given(reviewService.propositionFor("sha-ready"))
+        .willReturn(
+            new Proposition(
+                List.of(),
+                "Facture",
+                List.of(new RuleCandidate("eau-swde", "Eau SWDE", "divers/eau", null)),
+                "eau-swde",
+                List.of(),
+                LocalDate.of(2026, 10, 15)));
+
+    mockMvc
+        .perform(get("/inbox").param("filter", "ready"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("ready.pdf")))
+        .andExpect(content().string(not(containsString("notready.pdf"))));
+  }
+
+  @Test
+  void filterByRuleKeepsOnlyThatRulesDocuments() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(
+                new InboxEntry("swde.pdf", 1024, Instant.now(), "sha-swde", DocumentFormat.PDF, null, false),
+                new InboxEntry("engie.pdf", 1024, Instant.now(), "sha-engie", DocumentFormat.PDF, null, false)));
+    given(reviewService.propositionFor("sha-swde"))
+        .willReturn(
+            new Proposition(
+                List.of(),
+                "Facture",
+                List.of(new RuleCandidate("eau-swde", "Eau SWDE", "divers/eau", null)),
+                "eau-swde",
+                List.of(),
+                LocalDate.of(2026, 10, 15)));
+    given(reviewService.propositionFor("sha-engie"))
+        .willReturn(
+            new Proposition(
+                List.of(),
+                "Facture",
+                List.of(new RuleCandidate("engie", "Electricite Engie", "habitations/energie/engie", null)),
+                "engie",
+                List.of(),
+                LocalDate.of(2026, 10, 15)));
+    given(reviewService.ruleName("eau-swde")).willReturn("Eau SWDE");
+    given(reviewService.ruleName("engie")).willReturn("Electricite Engie");
+
+    mockMvc
+        .perform(get("/inbox").param("filter", "rule:eau-swde"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("swde.pdf")))
+        .andExpect(content().string(not(containsString("engie.pdf"))));
+  }
+
+  @Test
+  void filterByTypeKeepsOnlyThatTypesDocuments() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(
+                new InboxEntry("facture.pdf", 1024, Instant.now(), "sha-facture", DocumentFormat.PDF, null, false),
+                new InboxEntry("fiche.pdf", 1024, Instant.now(), "sha-fiche", DocumentFormat.PDF, null, false)));
+    given(reviewService.propositionFor("sha-facture")).willReturn(new Proposition(List.of(), "Facture"));
+    given(reviewService.propositionFor("sha-fiche")).willReturn(new Proposition(List.of(), "Fiche de paie"));
+
+    mockMvc
+        .perform(get("/inbox").param("filter", "type:Facture"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("facture.pdf")))
+        .andExpect(content().string(not(containsString("fiche.pdf"))));
+  }
+
+  @Test
+  void filterUnsupportedKeepsOnlyUnsupportedDocuments() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(
+                new InboxEntry("facture.pdf", 1024, Instant.now(), "sha-facture", DocumentFormat.PDF, null, false),
+                new InboxEntry("photo.heic", 2048, Instant.now(), "sha-heic", null, "heic", false)));
+
+    mockMvc
+        .perform(get("/inbox").param("filter", "unsupported"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("photo.heic")))
+        .andExpect(content().string(not(containsString("facture.pdf"))));
   }
 
   @Test
@@ -520,5 +613,142 @@ class InboxControllerTest {
                 .param("path", "divers/eau"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("No type selected yet")));
+  }
+
+  @Test
+  void toggleSelectionSavesTheCheckedStateAndRendersTheSelectionBar() throws Exception {
+    given(selectionService.size()).willReturn(1);
+
+    mockMvc
+        .perform(post("/inbox/selection/toggle").param("relativePath", "facture.pdf").param("checked", "true"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("1")));
+
+    verify(selectionService).toggle("facture.pdf", true);
+  }
+
+  @Test
+  void selectAllSelectsEveryVisibleSupportedDocument() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(
+                new InboxEntry("facture.pdf", 1024, Instant.now(), "sha-facture", DocumentFormat.PDF, null, false),
+                new InboxEntry("photo.heic", 2048, Instant.now(), "sha-heic", null, "heic", false)));
+
+    mockMvc
+        .perform(post("/inbox/selection/select-all").param("filter", "all").param("checked", "true"))
+        .andExpect(status().isOk());
+
+    verify(selectionService).selectAll(List.of("facture.pdf"));
+  }
+
+  @Test
+  void selectAllOffDeselectsEveryVisibleSupportedDocument() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "sha-facture", DocumentFormat.PDF, null, false)));
+
+    mockMvc
+        .perform(post("/inbox/selection/select-all").param("filter", "all").param("checked", "false"))
+        .andExpect(status().isOk());
+
+    verify(selectionService).deselectAll(List.of("facture.pdf"));
+  }
+
+  @Test
+  void selectionPreviewShowsTheArchivePathForACompleteDocument() throws Exception {
+    given(selectionService.selected()).willReturn(List.of("facture.pdf"));
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "sha-facture", DocumentFormat.PDF, null, false)));
+    given(archivingService.preview("facture.pdf", "sha-facture")).willReturn(Optional.of("divers/a-classer/2026-10-15.pdf"));
+
+    mockMvc
+        .perform(get("/inbox/selection"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("divers/a-classer/2026-10-15.pdf")));
+  }
+
+  @Test
+  void selectionPreviewExcludesADocumentMissingItsDate() throws Exception {
+    given(selectionService.selected()).willReturn(List.of("facture.pdf"));
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "sha-facture", DocumentFormat.PDF, null, false)));
+    given(archivingService.preview("facture.pdf", "sha-facture")).willReturn(Optional.empty());
+    given(reviewService.propositionFor("sha-facture")).willReturn(Proposition.NONE);
+
+    mockMvc
+        .perform(get("/inbox/selection"))
+        .andExpect(status().isOk())
+        .andExpect(model().attribute("completeCount", 0L));
+  }
+
+  @Test
+  void confirmSelectionValidatesEachDocumentAndClearsTheSelection() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(
+                new InboxEntry("a.pdf", 1024, Instant.now(), "sha-a", DocumentFormat.PDF, null, false),
+                new InboxEntry("b.pdf", 1024, Instant.now(), "sha-b", DocumentFormat.PDF, null, false)));
+
+    mockMvc
+        .perform(post("/inbox/selection/confirm").param("relativePath", "a.pdf", "b.pdf"))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(header().string("Location", "/inbox?bulkSucceeded=2&bulkFailed=0"));
+
+    verify(archivingService).validate("a.pdf", "sha-a");
+    verify(archivingService).validate("b.pdf", "sha-b");
+    verify(selectionService).clear();
+  }
+
+  @Test
+  void confirmSelectionCountsAFailureWithoutStoppingTheOthers() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(
+                new InboxEntry("a.pdf", 1024, Instant.now(), "sha-a", DocumentFormat.PDF, null, false),
+                new InboxEntry("b.pdf", 1024, Instant.now(), "sha-b", DocumentFormat.PDF, null, false)));
+    willThrow(new IOException("disk full")).given(archivingService).validate("a.pdf", "sha-a");
+
+    mockMvc
+        .perform(post("/inbox/selection/confirm").param("relativePath", "a.pdf", "b.pdf"))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(header().string("Location", "/inbox?bulkSucceeded=1&bulkFailed=1"));
+
+    verify(archivingService).validate("b.pdf", "sha-b");
+  }
+
+  @Test
+  void matchesFilterDefaultsToAllWhenBlankOrUnknown() {
+    assertThat(InboxController.matchesFilter(row(false, null, null), null)).isTrue();
+    assertThat(InboxController.matchesFilter(row(false, null, null), "all")).isTrue();
+  }
+
+  @Test
+  void matchesFilterReadyOnlyKeepsReadyRows() {
+    assertThat(InboxController.matchesFilter(row(true, null, null), "ready")).isTrue();
+    assertThat(InboxController.matchesFilter(row(false, null, null), "ready")).isFalse();
+  }
+
+  @Test
+  void matchesFilterRuleComparesTheSelectedRuleId() {
+    assertThat(InboxController.matchesFilter(row(false, null, "eau-swde"), "rule:eau-swde"))
+        .isTrue();
+    assertThat(InboxController.matchesFilter(row(false, null, "engie"), "rule:eau-swde"))
+        .isFalse();
+  }
+
+  @Test
+  void matchesFilterTypeComparesTheSelectedType() {
+    assertThat(InboxController.matchesFilter(row(false, "Facture", null), "type:Facture"))
+        .isTrue();
+    assertThat(InboxController.matchesFilter(row(false, "Fiche de paie", null), "type:Facture"))
+        .isFalse();
+  }
+
+  private static InboxRow row(boolean ready, String selectedType, String selectedRuleId) {
+    return new InboxRow(
+        "facture.pdf", "facture.pdf", 1024, DocumentFormat.PDF, null, false, null, null, selectedType, selectedRuleId, ready);
   }
 }

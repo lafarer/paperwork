@@ -68,15 +68,52 @@ public class ArchivingService {
 
   /** Returns the relative path the document was archived under. The review must have a date and every requested value set. */
   public String validate(String relativePath, String sha256) throws IOException {
-    String extension = DocumentFormat.extensionOf(relativePath);
     Proposition proposition = propositionFor(sha256);
-    LocalDate date = proposition.selectedDate();
-    if (date == null) {
+    if (proposition.selectedDate() == null) {
       throw new IllegalStateException("No date selected yet");
     }
     if (!proposition.missingRequestedGenreNames().isEmpty()) {
       throw new IllegalStateException("Missing requested values: " + proposition.missingRequestedGenreNames());
     }
+    Target target = targetOf(relativePath, proposition);
+
+    synchronized (lock) {
+      String relativeArchivePath = relativeFile(target.folder(), freeName(target), target.extension());
+
+      archiveFiles.createFolders(target.folder());
+      Path source = inboxFiles.resolve(relativePath);
+      Path archiveTarget = archiveFiles.resolve(relativeArchivePath);
+      DocumentMover.move(source, archiveTarget);
+
+      cleanUpAfterMove(relativePath, sha256);
+      return relativeArchivePath;
+    }
+  }
+
+  /**
+   * The relative archive path this document would be given right now, without moving anything
+   * (backlog.md tranche 9 : aperçu avant la validation groupée). Empty when the review is not
+   * complete yet (no date, or a requested value still missing) — the same precondition as {@link
+   * #validate}. Not under the archiving lock: a concurrent validation of another document may
+   * still change which suffix is actually free by the time of the real validation.
+   */
+  public Optional<String> preview(String relativePath, String sha256) {
+    Proposition proposition = propositionFor(sha256);
+    if (proposition.selectedDate() == null || !proposition.missingRequestedGenreNames().isEmpty()) {
+      return Optional.empty();
+    }
+    Target target = targetOf(relativePath, proposition);
+    return Optional.of(relativeFile(target.folder(), freeName(target), target.extension()));
+  }
+
+  private String freeName(Target target) {
+    return FreeName.find(
+        target.baseName(), candidate -> archiveFiles.exists(relativeFile(target.folder(), candidate, target.extension())));
+  }
+
+  private Target targetOf(String relativePath, Proposition proposition) {
+    String extension = DocumentFormat.extensionOf(relativePath);
+    LocalDate date = proposition.selectedDate();
     String typeName = proposition.selectedType();
     Map<String, String> values =
         templateValues(date, typeName, proposition.tagSelections(), definitionsStore.current());
@@ -92,20 +129,10 @@ public class ArchivingService {
             .map(Rule::fileName)
             .map(fileName -> PathTemplate.resolve(fileName, values))
             .orElseGet(() -> defaultBaseName(date, typeName));
-
-    synchronized (lock) {
-      String name = FreeName.find(baseName, candidate -> archiveFiles.exists(relativeFile(folder, candidate, extension)));
-      String relativeArchivePath = relativeFile(folder, name, extension);
-
-      archiveFiles.createFolders(folder);
-      Path source = inboxFiles.resolve(relativePath);
-      Path target = archiveFiles.resolve(relativeArchivePath);
-      DocumentMover.move(source, target);
-
-      cleanUpAfterMove(relativePath, sha256);
-      return relativeArchivePath;
-    }
+    return new Target(folder, baseName, extension);
   }
+
+  private record Target(String folder, String baseName, String extension) {}
 
   private static String defaultBaseName(LocalDate date, String typeName) {
     return NameTemplate.join(

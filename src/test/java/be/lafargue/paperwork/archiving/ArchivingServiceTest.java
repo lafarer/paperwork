@@ -331,6 +331,68 @@ class ArchivingServiceTest {
     }
   }
 
+  @Test
+  void previewsTheSameArchivePathThatValidateWouldUse() throws IOException {
+    writeInboxFile("facture.pdf");
+    saveChosenDate("sha-1", "facture.pdf", ExtractedText.from(List.of()), LocalDate.of(2026, 10, 15));
+
+    assertThat(archivingService.preview("facture.pdf", "sha-1")).contains("divers/a-classer/2026-10-15.pdf");
+  }
+
+  @Test
+  void previewAccountsForANameAlreadyTakenInTheArchiveWithoutMovingAnything() throws IOException {
+    writeInboxFile("premiere.pdf");
+    writeInboxFile("deuxieme.pdf");
+    saveChosenDate("sha-1", "premiere.pdf", ExtractedText.from(List.of()), LocalDate.of(2026, 10, 15));
+    saveChosenDate("sha-2", "deuxieme.pdf", ExtractedText.from(List.of()), LocalDate.of(2026, 10, 15));
+    archivingService.validate("premiere.pdf", "sha-1");
+
+    assertThat(archivingService.preview("deuxieme.pdf", "sha-2")).contains("divers/a-classer/2026-10-15_2.pdf");
+    assertThat(Files.exists(inboxRoot.resolve("deuxieme.pdf"))).isTrue();
+  }
+
+  @Test
+  void previewIsEmptyWithoutADateSelected() throws IOException {
+    writeInboxFile("facture.pdf");
+    analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", ExtractedText.from(List.of()), Instant.now()));
+
+    assertThat(archivingService.preview("facture.pdf", "sha-1")).isEmpty();
+  }
+
+  @Test
+  void previewIsEmptyWhenARequestedGenreHasNoValue() throws IOException {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(new Type("facture", "Facture", List.of("facture"), true)),
+            List.of(
+                new Rule(
+                    "eau-swde",
+                    "Eau SWDE",
+                    "facture",
+                    new ContainsExpression(List.of(List.of("swde"))),
+                    "habitations/{habitation}",
+                    null,
+                    null,
+                    List.of(),
+                    List.of("habitation"),
+                    true)),
+            List.of(new Genre("habitation", "habitation", "#22c55e", true)),
+            List.of()));
+    writeInboxFile("facture.pdf");
+    saveChosenDate("sha-1", "facture.pdf", textOf("Facture SWDE du mois"), LocalDate.of(2026, 10, 15));
+
+    assertThat(archivingService.preview("facture.pdf", "sha-1")).isEmpty();
+  }
+
+  @Test
+  void previewIsReadyEvenWhenNoRuleAppliesSinceValidateWouldFallBackAnyway() throws IOException {
+    writeInboxFile("facture.pdf");
+    saveChosenDate("sha-1", "facture.pdf", textOf("Facture Engie du mois"), LocalDate.of(2026, 10, 15));
+
+    assertThat(archivingService.preview("facture.pdf", "sha-1")).contains("divers/a-classer/2026-10-15.pdf");
+  }
+
   private void assertThatThrownByValidating(String relativePath, String sha256) {
     assertThatThrownBy(() -> archivingService.validate(relativePath, sha256)).isInstanceOf(IllegalStateException.class);
   }

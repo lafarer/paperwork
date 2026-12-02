@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sl="https://shadleaf.dev/sl"
+      th:replace="~{web/layout/main :: layout(title=~{::title}, pageTitle=#{inbox_selection_title}, breadcrumb=~{::breadcrumb}, content=~{::main})}">
+<head>
+    <title th:text="#{app_title}">Paperwork</title>
+</head>
+<body>
+<th:block th:ref="breadcrumb">
+    <sl:breadcrumb-item>
+        <sl:breadcrumb-link th:href="@{/inbox}" th:text="#{nav_inbox}">Inbox</sl:breadcrumb-link>
+    </sl:breadcrumb-item>
+    <sl:breadcrumb-item>
+        <sl:breadcrumb-page th:text="#{inbox_selection_title}">Validation groupée</sl:breadcrumb-page>
+    </sl:breadcrumb-item>
+</th:block>
+<main>
+    <sl:empty th:if="${previewRows.isEmpty()}">
+        <sl:empty-header>
+            <sl:empty-title level="2" th:text="#{inbox_selection_empty}">Aucun document sélectionné.</sl:empty-title>
+        </sl:empty-header>
+        <sl:button as="a" th:href="@{/inbox}" th:text="#{inbox_selection_back}">Retour à l'inbox</sl:button>
+    </sl:empty>
+
+    <form th:unless="${previewRows.isEmpty()}" th:action="@{/inbox/selection/confirm}" method="post">
+        <sl:table>
+            <thead>
+            <tr>
+                <th></th>
+                <sl:table-head th:text="#{inbox_column_path}">Chemin</sl:table-head>
+                <sl:table-head th:text="#{inbox_selection_column_target}">Archivage proposé</sl:table-head>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="row : ${previewRows}">
+                <td>
+                    <sl:checkbox th:if="${row.complete()}" name="relativePath" th:value="${row.relativePath()}" checked="checked"/>
+                </td>
+                <td th:text="${row.relativePath()}">document.pdf</td>
+                <td th:if="${row.complete()}" th:text="${row.archivePath()}">divers/eau/2026-10-15_facture.pdf</td>
+                <td th:unless="${row.complete()}">
+                    <sl:badge variant="secondary"
+                              th:if="${row.dateMissing()}"
+                              th:text="#{inbox_selection_reason_date}">
+                        Date manquante
+                    </sl:badge>
+                    <sl:badge variant="secondary"
+                              th:if="${!row.missingGenreNames().isEmpty()}"
+                              th:text="#{inbox_selection_reason_values(${#strings.listJoin(row.missingGenreNames(), ', ')})}">
+                        Valeurs manquantes
+                    </sl:badge>
+                    <sl:badge variant="secondary"
+                              th:if="${!row.dateMissing() and row.missingGenreNames().isEmpty()}"
+                              th:text="#{inbox_selection_reason_vanished}">
+                        Document introuvable
+                    </sl:badge>
+                </td>
+            </tr>
+            </tbody>
+        </sl:table>
+        <sl:button as="a" variant="outline" th:href="@{/inbox}" th:text="#{inbox_selection_cancel}">Annuler</sl:button>
+        <sl:button type="submit" th:disabled="${completeCount == 0}" th:text="#{inbox_selection_confirm}">
+            Confirmer
+        </sl:button>
+    </form>
+</main>
+</body>
+</html>

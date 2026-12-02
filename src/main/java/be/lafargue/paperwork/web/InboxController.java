@@ -12,7 +12,12 @@ import be.lafargue.paperwork.storage.AnalysisStore;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.NoSuchFileException;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.HttpStatus;
@@ -37,6 +42,7 @@ public class InboxController {
   private final ExtractionQueue extractionQueue;
   private final ArchivingService archivingService;
   private final ReviewService reviewService;
+  private final SelectionService selectionService;
 
   public InboxController(
       InboxScanner inboxScanner,
@@ -44,25 +50,35 @@ public class InboxController {
       AnalysisStore analysisStore,
       ExtractionQueue extractionQueue,
       ArchivingService archivingService,
-      ReviewService reviewService) {
+      ReviewService reviewService,
+      SelectionService selectionService) {
     this.inboxScanner = inboxScanner;
     this.inboxFiles = inboxFiles;
     this.analysisStore = analysisStore;
     this.extractionQueue = extractionQueue;
     this.archivingService = archivingService;
     this.reviewService = reviewService;
+    this.selectionService = selectionService;
   }
 
+  private static final String DEFAULT_FILTER = "all";
+
   @GetMapping("/inbox")
-  public String inbox(Model model) {
-    addRowsAndProgress(model);
+  public String inbox(
+      @RequestParam(required = false, defaultValue = DEFAULT_FILTER) String filter,
+      @RequestParam(required = false) Integer bulkSucceeded,
+      @RequestParam(required = false) Integer bulkFailed,
+      Model model) {
+    addRowsAndProgress(model, filter);
     model.addAttribute("definitionsError", reviewService.lastDefinitionsError());
+    model.addAttribute("bulkSucceeded", bulkSucceeded);
+    model.addAttribute("bulkFailed", bulkFailed);
     return "web/inbox/list";
   }
 
   @GetMapping("/inbox/list")
-  public String list(Model model) {
-    addRowsAndProgress(model);
+  public String list(@RequestParam(required = false, defaultValue = DEFAULT_FILTER) String filter, Model model) {
+    addRowsAndProgress(model, filter);
     return "web/inbox/list :: list";
   }
 
@@ -214,6 +230,77 @@ public class InboxController {
     return "redirect:/inbox";
   }
 
+  @PostMapping("/inbox/selection/toggle")
+  public String toggleSelection(@RequestParam String relativePath, @RequestParam boolean checked, Model model) {
+    selectionService.toggle(relativePath, checked);
+    return selectionBar(model);
+  }
+
+  @PostMapping("/inbox/selection/select-all")
+  public String selectAll(
+      @RequestParam(required = false, defaultValue = DEFAULT_FILTER) String filter,
+      @RequestParam boolean checked,
+      Model model) {
+    List<String> visible =
+        rows().stream().filter(row -> matchesFilter(row, filter)).filter(InboxRow::supported).map(InboxRow::relativePath).toList();
+    if (checked) {
+      selectionService.selectAll(visible);
+    } else {
+      selectionService.deselectAll(visible);
+    }
+    return selectionBar(model);
+  }
+
+  private String selectionBar(Model model) {
+    model.addAttribute("selectionCount", selectionService.size());
+    return "web/inbox/list :: selectionBar";
+  }
+
+  @GetMapping("/inbox/selection")
+  public String selectionPreview(Model model) {
+    List<SelectionPreviewRow> previewRows = selectionService.selected().stream().map(this::previewRowFor).toList();
+    model.addAttribute("previewRows", previewRows);
+    model.addAttribute("completeCount", previewRows.stream().filter(SelectionPreviewRow::complete).count());
+    return "web/inbox/selection";
+  }
+
+  @PostMapping("/inbox/selection/confirm")
+  public String confirmSelection(@RequestParam(required = false) List<String> relativePath) {
+    List<String> toValidate = relativePath == null ? List.of() : relativePath;
+    int succeeded = 0;
+    int failed = 0;
+    for (String path : toValidate) {
+      Optional<InboxEntry> entry = findEntry(path);
+      if (entry.isEmpty()) {
+        failed++;
+        continue;
+      }
+      try {
+        archivingService.validate(path, entry.get().sha256());
+        succeeded++;
+      } catch (IOException | IllegalStateException e) {
+        log.warn("Could not archive {} during the group validation", path, e);
+        failed++;
+      }
+    }
+    selectionService.clear();
+    return "redirect:/inbox?bulkSucceeded=" + succeeded + "&bulkFailed=" + failed;
+  }
+
+  private SelectionPreviewRow previewRowFor(String relativePath) {
+    Optional<InboxEntry> entry = findEntry(relativePath);
+    if (entry.isEmpty()) {
+      return new SelectionPreviewRow(relativePath, null, false, List.of());
+    }
+    String sha256 = entry.get().sha256();
+    Optional<String> archivePath = archivingService.preview(relativePath, sha256);
+    if (archivePath.isPresent()) {
+      return new SelectionPreviewRow(relativePath, archivePath.get(), false, List.of());
+    }
+    Proposition proposition = reviewService.propositionFor(sha256);
+    return new SelectionPreviewRow(relativePath, null, proposition.selectedDate() == null, proposition.missingRequestedGenreNames());
+  }
+
   private void addProposition(Model model, InboxEntry entry) {
     model.addAttribute("proposition", reviewService.propositionFor(entry.sha256()));
     model.addAttribute("activeTypeNames", reviewService.activeTypeNames());
@@ -279,9 +366,16 @@ public class InboxController {
     }
   }
 
-  private void addRowsAndProgress(Model model) {
+  private void addRowsAndProgress(Model model, String filter) {
     List<InboxRow> rows = rows();
-    model.addAttribute("rows", rows);
+    model.addAttribute("filter", filter);
+    model.addAttribute("rows", rows.stream().filter(row -> matchesFilter(row, filter)).toList());
+    model.addAttribute("readyCount", rows.stream().filter(InboxRow::ready).count());
+    model.addAttribute("unsupportedCount", rows.stream().filter(row -> !row.supported()).count());
+    model.addAttribute("typeFilterOptions", typeFilterOptions(rows));
+    model.addAttribute("ruleFilterOptions", ruleFilterOptions(rows));
+    model.addAttribute("selectionCount", selectionService.size());
+    model.addAttribute("selectedPaths", selectionService.selected());
     addProgress(model, rows);
   }
 
@@ -296,16 +390,60 @@ public class InboxController {
   }
 
   private List<InboxRow> rows() {
-    return inboxScanner.entries().stream()
-        .map(entry -> InboxRow.of(entry, analysisStore.find(entry.sha256())))
+    List<InboxEntry> entries = inboxScanner.entries();
+    selectionService.retainOnly(entries.stream().map(InboxEntry::relativePath).toList());
+    return entries.stream()
+        .map(entry -> InboxRow.of(entry, analysisStore.find(entry.sha256()), reviewService.propositionFor(entry.sha256())))
         .toList();
   }
 
+  /** backlog.md tranche 9 : filtres "prêts", "non supportés", "par règle" (<code>rule:&lt;id&gt;</code>), "par type" (<code>type:&lt;nom&gt;</code>). */
+  static boolean matchesFilter(InboxRow row, String filter) {
+    if (filter == null || filter.isBlank() || DEFAULT_FILTER.equals(filter)) {
+      return true;
+    }
+    if ("ready".equals(filter)) {
+      return row.ready();
+    }
+    if ("unsupported".equals(filter)) {
+      return !row.supported();
+    }
+    if (filter.startsWith("rule:")) {
+      return filter.substring("rule:".length()).equals(row.selectedRuleId());
+    }
+    if (filter.startsWith("type:")) {
+      return filter.substring("type:".length()).equals(row.selectedType());
+    }
+    return true;
+  }
+
+  private List<FilterOption> typeFilterOptions(List<InboxRow> rows) {
+    return countBy(rows, InboxRow::selectedType).entrySet().stream()
+        .map(entry -> new FilterOption("type:" + entry.getKey(), entry.getKey(), entry.getValue()))
+        .sorted(Comparator.comparing(FilterOption::label))
+        .toList();
+  }
+
+  private List<FilterOption> ruleFilterOptions(List<InboxRow> rows) {
+    return countBy(rows, InboxRow::selectedRuleId).entrySet().stream()
+        .map(entry -> new FilterOption("rule:" + entry.getKey(), reviewService.ruleName(entry.getKey()), entry.getValue()))
+        .sorted(Comparator.comparing(FilterOption::label))
+        .toList();
+  }
+
+  private static Map<String, Long> countBy(List<InboxRow> rows, Function<InboxRow, String> key) {
+    return rows.stream()
+        .map(key)
+        .filter(value -> value != null)
+        .collect(Collectors.groupingBy(value -> value, Collectors.counting()));
+  }
+
   private InboxEntry entryOf(String relativePath) {
-    return inboxScanner.entries().stream()
-        .filter(entry -> entry.relativePath().equals(relativePath))
-        .findFirst()
-        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    return findEntry(relativePath).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+  }
+
+  private Optional<InboxEntry> findEntry(String relativePath) {
+    return inboxScanner.entries().stream().filter(entry -> entry.relativePath().equals(relativePath)).findFirst();
   }
 
   private static String stripLeadingSlash(String path) {

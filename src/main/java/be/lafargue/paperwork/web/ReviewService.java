@@ -82,6 +82,11 @@ public class ReviewService {
     return definitionsStore.current().activeGenres();
   }
 
+  /** The name of a rule from its id, for the "par règle" filter (backlog.md tranche 9). */
+  public String ruleName(String ruleId) {
+    return definitionsStore.current().ruleById(ruleId).map(Rule::name).orElse(ruleId);
+  }
+
   /**
    * Every highlighted rectangle for the document's type keywords, tags and dates
    * (analyse-fonctionnelle.md 6.2), empty until the text has been extracted.

@@ -1,5 +1,6 @@
 package be.lafargue.paperwork.web;
 
+import be.lafargue.paperwork.core.detection.Proposition;
 import be.lafargue.paperwork.core.document.DocumentFormat;
 import be.lafargue.paperwork.inbox.InboxEntry;
 import be.lafargue.paperwork.storage.Analysis;
@@ -12,6 +13,8 @@ import java.util.stream.Collectors;
 /**
  * View model for an {@link InboxEntry}: carries a URL-safe form of the path (each segment
  * percent-encoded, slashes kept literal) so templates never have to reason about encoding.
+ * {@code selectedType}/{@code selectedRuleId}/{@code ready} are null/false unless built with a
+ * {@link Proposition} (backlog.md tranche 9 : filtres de l'inbox).
  */
 public record InboxRow(
     String relativePath,
@@ -21,7 +24,10 @@ public record InboxRow(
     String unsupportedExtension,
     boolean duplicate,
     Analysis.Status extractionStatus,
-    String extractionErrorMessage) {
+    String extractionErrorMessage,
+    String selectedType,
+    String selectedRuleId,
+    boolean ready) {
 
   public boolean supported() {
     return format != null;
@@ -32,6 +38,10 @@ public record InboxRow(
   }
 
   public static InboxRow of(InboxEntry entry, Optional<Analysis> analysis) {
+    return of(entry, analysis, Proposition.NONE);
+  }
+
+  public static InboxRow of(InboxEntry entry, Optional<Analysis> analysis, Proposition proposition) {
     return new InboxRow(
         entry.relativePath(),
         encode(entry.relativePath()),
@@ -40,7 +50,10 @@ public record InboxRow(
         entry.unsupportedExtension(),
         entry.duplicate(),
         analysis.map(Analysis::status).orElse(null),
-        analysis.map(Analysis::errorMessage).orElse(null));
+        analysis.map(Analysis::errorMessage).orElse(null),
+        proposition.selectedType(),
+        proposition.selectedRuleId(),
+        proposition.ready());
   }
 
   private static String encode(String relativePath) {

@@ -46,4 +46,14 @@ public record Proposition(
 
   public static final Proposition NONE =
       new Proposition(List.of(), null, List.of(), null, List.of(), null, List.of(), List.of());
+
+  /**
+   * Whether every choice is resolved and the document could be archived right now, without asking
+   * anything more of the user (analyse-fonctionnelle.md §6.1, backlog.md tranche 9). A rule chosen
+   * by hand among several valid ones still counts as resolved; a document falling back to
+   * {@code divers/a-classer/} (no {@code selectedRuleId}) never does.
+   */
+  public boolean ready() {
+    return selectedType != null && selectedRuleId != null && selectedDate != null && missingRequestedGenreNames.isEmpty();
+  }
 }

@@ -16,15 +16,38 @@
         <sl:alert-title th:text="#{inbox_definitions_error_title}">Définitions invalides</sl:alert-title>
         <sl:alert-description th:text="${definitionsError}">message</sl:alert-description>
     </sl:alert>
+    <sl:alert th:if="${bulkSucceeded != null}">
+        <sl:alert-title th:text="#{inbox_bulk_result(${bulkSucceeded}, ${bulkFailed})}">3 archivés, 0 échecs</sl:alert-title>
+    </sl:alert>
     <div th:replace="~{::list}"></div>
 </main>
 
 <th:block th:fragment="list">
 <div id="inbox-list"
      hx-trigger="every 12s"
-     th:attr="hx-get=@{/inbox/list}"
+     th:attr="hx-get=@{/inbox/list(filter=${filter})}"
      hx-target="this"
      hx-swap="outerHTML">
+    <label for="inbox-filter" th:text="#{inbox_filter_label}">Filtrer</label>
+    <select id="inbox-filter" name="filter"
+            hx-get="/inbox/list" hx-target="#inbox-list" hx-swap="outerHTML" hx-trigger="change">
+        <option value="all" th:selected="${filter == 'all'}" th:text="#{inbox_filter_all}">Tous</option>
+        <option value="ready" th:selected="${filter == 'ready'}"
+                th:text="#{inbox_filter_ready(${readyCount})}">Prêts</option>
+        <option value="unsupported" th:selected="${filter == 'unsupported'}"
+                th:text="#{inbox_filter_unsupported(${unsupportedCount})}">Non supportés</option>
+        <optgroup th:if="${!typeFilterOptions.isEmpty()}" th:label="#{inbox_filter_group_type}">
+            <option th:each="option : ${typeFilterOptions}" th:value="${option.value()}"
+                    th:selected="${filter == option.value()}"
+                    th:text="${option.label()} + ' (' + ${option.count()} + ')'">Facture (3)</option>
+        </optgroup>
+        <optgroup th:if="${!ruleFilterOptions.isEmpty()}" th:label="#{inbox_filter_group_rule}">
+            <option th:each="option : ${ruleFilterOptions}" th:value="${option.value()}"
+                    th:selected="${filter == option.value()}"
+                    th:text="${option.label()} + ' (' + ${option.count()} + ')'">Eau SWDE (2)</option>
+        </optgroup>
+    </select>
+    <div th:replace="~{::selectionBar}"></div>
     <sl:empty th:if="${rows.isEmpty()}">
         <sl:empty-header>
             <sl:empty-media variant="icon"><sl:icon name="inbox"/></sl:empty-media>
@@ -38,6 +61,12 @@
     <sl:table th:unless="${rows.isEmpty()}">
         <thead>
         <tr>
+            <th>
+                <sl:checkbox hx-trigger="change"
+                             th:attr="hx-post=@{/inbox/selection/select-all(filter=${filter})}"
+                             hx-vals="js:{checked: event.target.checked}"
+                             hx-target="#selection-bar" hx-swap="outerHTML"/>
+            </th>
             <sl:table-head th:text="#{inbox_column_path}">Chemin</sl:table-head>
             <sl:table-head th:text="#{inbox_column_size}">Taille</sl:table-head>
             <sl:table-head th:text="#{inbox_column_status}">Statut</sl:table-head>
@@ -45,7 +74,14 @@
         </tr>
         </thead>
         <tbody>
-        <tr th:each="row : ${rows}">
+        <tr th:each="row : ${rows}" th:attr="data-path=${row.relativePath()}">
+            <td>
+                <sl:checkbox th:if="${row.supported()}" hx-trigger="change"
+                             th:checked="${selectedPaths.contains(row.relativePath())}"
+                             th:attr="hx-post=@{/inbox/selection/toggle}"
+                             hx-vals="js:{relativePath: this.closest('tr').dataset.path, checked: event.target.checked}"
+                             hx-target="#selection-bar" hx-swap="outerHTML"/>
+            </td>
             <td th:text="${row.relativePath()}">document.pdf</td>
             <td th:text="${#numbers.formatInteger(row.size(), 1, 'DEFAULT')} + ' ' + #{inbox_unit_bytes}">1 024 o</td>
             <td>
@@ -98,6 +134,16 @@
         </tbody>
     </sl:table>
 </div>
+</th:block>
+
+<th:block th:fragment="selectionBar">
+<div id="selection-bar" th:if="${selectionCount > 0}">
+    <span th:text="#{inbox_selection_count(${selectionCount})}">3 documents sélectionnés</span>
+    <sl:button as="a" size="sm" th:href="@{/inbox/selection}" th:text="#{inbox_selection_validate}">
+        Valider la sélection
+    </sl:button>
+</div>
+<div id="selection-bar" th:unless="${selectionCount > 0}"></div>
 </th:block>
 </body>
 </html>
