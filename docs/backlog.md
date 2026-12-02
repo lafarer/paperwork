@@ -53,7 +53,7 @@ Remarque sur l'ordre : la tranche 3 (Validation) arrive avant les types, les dat
 
 ## Tranche 4 — Types
 
-**Statut :** à faire.
+**Statut :** faite.
 
 **Objectif :** reconnaître automatiquement le type d'un document et le proposer dans la review.
 

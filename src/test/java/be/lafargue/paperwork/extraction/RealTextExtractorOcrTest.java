@@ -70,7 +70,7 @@ class RealTextExtractorOcrTest {
 
   private static PaperworkProperties properties(Duration timeout) {
     return new PaperworkProperties(
-        "ignored", List.of(), Duration.ofSeconds(5), Duration.ofSeconds(5), "ignored", "ignored", "ignored", 2,
-        timeout, "tesseract", "fra+eng");
+        "ignored", List.of(), Duration.ofSeconds(5), Duration.ofSeconds(5), "ignored", "ignored", "ignored",
+        Duration.ofSeconds(5), 2, timeout, "tesseract", "fra+eng");
   }
 }

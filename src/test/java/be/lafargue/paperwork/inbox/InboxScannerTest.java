@@ -40,6 +40,7 @@ class InboxScannerTest {
             tempDir.resolve("archive").toString(),
             "divers/a-classer",
             tempDir.resolve("data").toString(),
+            Duration.ofSeconds(5),
             2,
             Duration.ofSeconds(120),
             "tesseract",

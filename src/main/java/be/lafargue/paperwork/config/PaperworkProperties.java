@@ -22,6 +22,7 @@ public record PaperworkProperties(
     String archive,
     @DefaultValue("divers/a-classer") String fallbackPath,
     String data,
+    @DefaultValue("5s") Duration definitionsScanDelay,
     @DefaultValue("2") int ocrWorkers,
     @DefaultValue("120s") Duration ocrTimeout,
     @DefaultValue("tesseract") String tesseractCommand,

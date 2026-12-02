@@ -22,6 +22,7 @@ class PaperworkPropertiesTest {
     assertThat(properties.archive()).isEqualTo(userHome + "/paperwork/archive");
     assertThat(properties.fallbackPath()).isEqualTo("divers/a-classer");
     assertThat(properties.data()).isEqualTo(userHome + "/.paperwork");
+    assertThat(properties.definitionsScanDelay()).isEqualTo(Duration.ofSeconds(5));
     assertThat(properties.ocrWorkers()).isEqualTo(2);
     assertThat(properties.ocrTimeout()).isEqualTo(Duration.ofSeconds(120));
     assertThat(properties.tesseractCommand()).isEqualTo("tesseract");

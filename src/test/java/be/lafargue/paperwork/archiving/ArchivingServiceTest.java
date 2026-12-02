@@ -3,13 +3,20 @@ package be.lafargue.paperwork.archiving;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import be.lafargue.paperwork.config.PaperworkProperties;
+import be.lafargue.paperwork.core.definitions.Definitions;
+import be.lafargue.paperwork.core.definitions.Type;
+import be.lafargue.paperwork.core.detection.UserChoices;
 import be.lafargue.paperwork.core.text.ExtractedText;
+import be.lafargue.paperwork.core.text.Page;
+import be.lafargue.paperwork.core.text.Rectangle;
+import be.lafargue.paperwork.core.text.Word;
 import be.lafargue.paperwork.extraction.ExtractionQueue;
 import be.lafargue.paperwork.extraction.FixedTextExtractor;
 import be.lafargue.paperwork.inbox.FileSystemInboxFiles;
 import be.lafargue.paperwork.inbox.InboxScanner;
 import be.lafargue.paperwork.storage.Analysis;
 import be.lafargue.paperwork.storage.InMemoryAnalysisStore;
+import be.lafargue.paperwork.storage.InMemoryDefinitionsStore;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -36,6 +43,7 @@ class ArchivingServiceTest {
   private FileSystemInboxFiles inboxFiles;
   private FileSystemArchiveFiles archiveFiles;
   private InMemoryAnalysisStore analysisStore;
+  private InMemoryDefinitionsStore definitionsStore;
   private InboxScanner inboxScanner;
   private ArchivingService archivingService;
 
@@ -52,6 +60,7 @@ class ArchivingServiceTest {
             archiveRoot.toString(),
             "divers/a-classer",
             tempDir.resolve("data").toString(),
+            Duration.ofSeconds(5),
             2,
             Duration.ofSeconds(120),
             "tesseract",
@@ -59,11 +68,13 @@ class ArchivingServiceTest {
     inboxFiles = new FileSystemInboxFiles(properties);
     archiveFiles = new FileSystemArchiveFiles(properties);
     analysisStore = new InMemoryAnalysisStore();
+    definitionsStore = new InMemoryDefinitionsStore();
     Clock clock = Clock.fixed(Instant.parse("2026-01-01T10:00:00Z"), ZoneOffset.UTC);
     ExtractionQueue extractionQueue =
         new ExtractionQueue(new FixedTextExtractor(ExtractedText.from(List.of())), analysisStore, properties, clock);
     inboxScanner = new InboxScanner(inboxFiles, properties, clock, extractionQueue);
-    archivingService = new ArchivingService(inboxFiles, inboxScanner, archiveFiles, analysisStore, properties);
+    archivingService =
+        new ArchivingService(inboxFiles, inboxScanner, archiveFiles, analysisStore, definitionsStore, properties);
   }
 
   @Test
@@ -77,6 +88,30 @@ class ArchivingServiceTest {
     assertThat(Files.exists(archiveRoot.resolve("divers/a-classer/2026-10-15.pdf"))).isTrue();
     assertThat(Files.exists(inboxRoot.resolve("facture.pdf"))).isFalse();
     assertThat(analysisStore.find("sha-1")).isEmpty();
+  }
+
+  @Test
+  void includesTheChosenTypeInTheArchivedName() throws IOException {
+    writeInboxFile("facture.pdf");
+    analysisStore.save(
+        Analysis.extracted("sha-1", "facture.pdf", ExtractedText.from(List.of()), Instant.now())
+            .withUserChoices(new UserChoices("Facture")));
+
+    String archivedPath = archivingService.validate("facture.pdf", "sha-1", LocalDate.of(2026, 10, 15));
+
+    assertThat(archivedPath).isEqualTo("divers/a-classer/2026-10-15_facture.pdf");
+  }
+
+  @Test
+  void includesTheAutoDetectedTypeEvenWithoutAnExplicitChoice() throws IOException {
+    definitionsStore.save(
+        new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture"), true))));
+    writeInboxFile("facture.pdf");
+    analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("Voici votre facture"), Instant.now()));
+
+    String archivedPath = archivingService.validate("facture.pdf", "sha-1", LocalDate.of(2026, 10, 15));
+
+    assertThat(archivedPath).isEqualTo("divers/a-classer/2026-10-15_facture.pdf");
   }
 
   @Test
@@ -148,5 +183,11 @@ class ArchivingServiceTest {
     Path path = inboxRoot.resolve(relativePath);
     Files.createDirectories(path.getParent());
     Files.writeString(path, "contenu fictif");
+  }
+
+  private static ExtractedText textOf(String sentence) {
+    List<Word> words =
+        List.of(sentence.split(" ")).stream().map(word -> new Word(word, new Rectangle(0, 0, 1, 1))).toList();
+    return ExtractedText.from(List.of(new Page(1, words)));
   }
 }

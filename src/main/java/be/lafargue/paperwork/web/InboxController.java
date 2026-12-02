@@ -1,6 +1,7 @@
 package be.lafargue.paperwork.web;
 
 import be.lafargue.paperwork.archiving.ArchivingService;
+import be.lafargue.paperwork.core.detection.Proposition;
 import be.lafargue.paperwork.core.document.DocumentFormat;
 import be.lafargue.paperwork.extraction.ExtractionQueue;
 import be.lafargue.paperwork.inbox.InboxEntry;
@@ -38,23 +39,27 @@ public class InboxController {
   private final AnalysisStore analysisStore;
   private final ExtractionQueue extractionQueue;
   private final ArchivingService archivingService;
+  private final ReviewService reviewService;
 
   public InboxController(
       InboxScanner inboxScanner,
       InboxFiles inboxFiles,
       AnalysisStore analysisStore,
       ExtractionQueue extractionQueue,
-      ArchivingService archivingService) {
+      ArchivingService archivingService,
+      ReviewService reviewService) {
     this.inboxScanner = inboxScanner;
     this.inboxFiles = inboxFiles;
     this.analysisStore = analysisStore;
     this.extractionQueue = extractionQueue;
     this.archivingService = archivingService;
+    this.reviewService = reviewService;
   }
 
   @GetMapping("/inbox")
   public String inbox(Model model) {
     addRowsAndProgress(model);
+    model.addAttribute("definitionsError", reviewService.lastDefinitionsError());
     return "web/inbox/list";
   }
 
@@ -66,10 +71,25 @@ public class InboxController {
 
   @GetMapping("/inbox/preview/{*path}")
   public String preview(@PathVariable String path, Model model) {
-    InboxRow row = rowOf(stripLeadingSlash(path));
-    model.addAttribute("row", row);
+    InboxEntry entry = entryOf(stripLeadingSlash(path));
+    model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
     model.addAttribute("validateForm", new ValidateForm());
+    addProposition(model, entry);
     return "web/inbox/preview";
+  }
+
+  @PostMapping("/inbox/choose-type")
+  public String chooseType(@RequestParam String relativePath, @RequestParam(required = false) String type, Model model)
+      throws IOException {
+    InboxEntry entry = entryOf(relativePath);
+    if (entry.format() == null) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+    }
+    Proposition proposition = reviewService.chooseType(entry.sha256(), type);
+    model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
+    model.addAttribute("proposition", proposition);
+    model.addAttribute("activeTypeNames", reviewService.activeTypeNames());
+    return "web/inbox/preview :: typeChoice";
   }
 
   @PostMapping("/inbox/validate")
@@ -84,6 +104,7 @@ public class InboxController {
     }
     if (bindingResult.hasErrors()) {
       model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
+      addProposition(model, entry);
       return "web/inbox/preview";
     }
     try {
@@ -92,9 +113,15 @@ public class InboxController {
       log.warn("Could not archive {}", relativePath, e);
       bindingResult.reject("validate_error", "Could not move the document, please try again.");
       model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
+      addProposition(model, entry);
       return "web/inbox/preview";
     }
     return "redirect:/inbox";
+  }
+
+  private void addProposition(Model model, InboxEntry entry) {
+    model.addAttribute("proposition", reviewService.propositionFor(entry.sha256()));
+    model.addAttribute("activeTypeNames", reviewService.activeTypeNames());
   }
 
   @GetMapping("/inbox/file/{*path}")

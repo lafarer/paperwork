@@ -31,6 +31,30 @@
 
     <span th:replace="~{web/inbox/status :: status}"></span>
 
+    <div id="type-section" th:fragment="typeChoice">
+        <form th:if="${row.supported()}">
+            <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
+            <sl:field>
+                <sl:field-label th:text="#{inbox_type_label}">Type</sl:field-label>
+                <input class="input" type="text" name="type" list="active-types"
+                       th:value="${proposition.selectedType()}"
+                       th:attr="hx-post=@{/inbox/choose-type}"
+                       hx-trigger="change" hx-include="closest form"
+                       hx-target="closest #type-section" hx-swap="outerHTML"/>
+                <datalist id="active-types">
+                    <option th:each="name : ${activeTypeNames}" th:value="${name}"></option>
+                </datalist>
+            </sl:field>
+            <p th:if="${!proposition.typeCandidates().isEmpty()}">
+                <span th:text="#{inbox_type_candidates}">Candidats détectés :</span>
+                <sl:badge th:each="candidate : ${proposition.typeCandidates()}"
+                          th:text="${candidate.name()} + ' (' + ${candidate.matchCount()} + ')'">
+                    Facture (1)
+                </sl:badge>
+            </p>
+        </form>
+    </div>
+
     <form method="post" th:if="${row.supported()}" th:action="@{/inbox/validate}" th:object="${validateForm}" novalidate>
         <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
         <sl:form-errors/>

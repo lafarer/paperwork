@@ -17,6 +17,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import be.lafargue.paperwork.archiving.ArchivingService;
+import be.lafargue.paperwork.core.detection.Proposition;
+import be.lafargue.paperwork.core.detection.TypeCandidate;
 import be.lafargue.paperwork.core.document.DocumentFormat;
 import be.lafargue.paperwork.core.text.ExtractedText;
 import be.lafargue.paperwork.extraction.ExtractionQueue;
@@ -33,6 +35,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -49,6 +52,13 @@ class InboxControllerTest {
   @MockitoBean private AnalysisStore analysisStore;
   @MockitoBean private ExtractionQueue extractionQueue;
   @MockitoBean private ArchivingService archivingService;
+  @MockitoBean private ReviewService reviewService;
+
+  @BeforeEach
+  void defaultProposition() {
+    given(reviewService.propositionFor(anyString())).willReturn(Proposition.NONE);
+    given(reviewService.activeTypeNames()).willReturn(List.of());
+  }
 
   @Test
   void listsSupportedUnsupportedAndDuplicateEntries() throws Exception {
@@ -269,5 +279,41 @@ class InboxControllerTest {
         .perform(post("/inbox/validate").param("relativePath", "facture.pdf").param("date", "2026-10-15"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("facture.pdf")));
+  }
+
+  @Test
+  void chooseTypeSavesTheChoiceAndRendersTheUpdatedFragment() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
+    given(reviewService.chooseType("abc123", "Facture"))
+        .willReturn(new Proposition(List.of(new TypeCandidate("Facture", 1)), "Facture"));
+    given(reviewService.activeTypeNames()).willReturn(List.of("Facture"));
+
+    mockMvc
+        .perform(post("/inbox/choose-type").param("relativePath", "facture.pdf").param("type", "Facture"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("Facture")));
+
+    verify(reviewService).chooseType("abc123", "Facture");
+  }
+
+  @Test
+  void chooseTypeOfAnUnsupportedDocumentReturnsNotFound() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(List.of(new InboxEntry("photo.heic", 2048, Instant.now(), "def456", null, "heic", false)));
+
+    mockMvc
+        .perform(post("/inbox/choose-type").param("relativePath", "photo.heic").param("type", "Facture"))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void chooseTypeOfAnUnknownPathReturnsNotFound() throws Exception {
+    given(inboxScanner.entries()).willReturn(List.of());
+
+    mockMvc
+        .perform(post("/inbox/choose-type").param("relativePath", "facture.pdf").param("type", "Facture"))
+        .andExpect(status().isNotFound());
   }
 }

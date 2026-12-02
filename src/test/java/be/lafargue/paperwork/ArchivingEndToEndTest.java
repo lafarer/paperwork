@@ -25,9 +25,11 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * Exercises backlog.md tranche 3's acceptance criteria end to end: a manually entered date moves
- * a document into the configured fallback path, slugified, with a free-name suffix on collision.
- * Fixtures are generated in memory, never committed to the repository.
+ * Exercises backlog.md tranches 3 and 4's acceptance criteria end to end: a manually entered date
+ * moves a document into the configured fallback path, slugified, with a free-name suffix on
+ * collision (tranche 3), and a type created from the review, then given a keyword by hand-editing
+ * {@code types.yaml}, is auto-detected and included in the archived name (tranche 4). Fixtures are
+ * generated in memory, never committed to the repository.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 @AutoConfigureMockMvc
@@ -48,6 +50,7 @@ class ArchivingEndToEndTest {
     registry.add("paperwork.data", () -> tempDir.resolve("data").toString());
     registry.add("paperwork.inbox-scan-delay", () -> "200ms");
     registry.add("paperwork.inbox-stable-delay", () -> "300ms");
+    registry.add("paperwork.definitions-scan-delay", () -> "200ms");
   }
 
   @BeforeEach
@@ -77,6 +80,32 @@ class ArchivingEndToEndTest {
     assertThat(Files.exists(inbox.resolve("autre-facture.pdf"))).isFalse();
 
     awaitUntil(() -> !bodyOf("/inbox").contains("facture.pdf"));
+  }
+
+  @Test
+  void aTypeCreatedInTheReviewCanBeGivenAKeywordByHandAndIsThenAutoDetected() throws Exception {
+    writeFictitiousPdf(inbox.resolve("premiere.pdf"));
+    awaitUntil(() -> bodyOf("/inbox").contains("premiere.pdf"));
+
+    mockMvc
+        .perform(post("/inbox/choose-type").param("relativePath", "premiere.pdf").param("type", "Facture"))
+        .andExpect(status().isOk());
+
+    Path typesFile = tempDir.resolve("data/definitions/types.yaml");
+    assertThat(Files.readString(typesFile)).contains("\"facture\"", "\"Facture\"", "actif: true");
+
+    Files.writeString(
+        typesFile, "- id: \"facture\"\n  nom: \"Facture\"\n  mots-cles: [\"facture\"]\n  actif: true\n");
+
+    writeFictitiousPdf(inbox.resolve("deuxieme.pdf"));
+    awaitUntil(() -> bodyOf("/inbox").contains("deuxieme.pdf"));
+    awaitUntil(() -> bodyOf("/inbox/preview/deuxieme.pdf").contains("value=\"Facture\""));
+
+    mockMvc
+        .perform(post("/inbox/validate").param("relativePath", "deuxieme.pdf").param("date", "2026-10-15"))
+        .andExpect(status().is3xxRedirection());
+
+    assertThat(Files.exists(archive.resolve("divers/a-classer/2026-10-15_facture.pdf"))).isTrue();
   }
 
   private String bodyOf(String url) throws Exception {

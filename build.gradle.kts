@@ -32,6 +32,7 @@ dependencies {
 	implementation(libs.shadleaf.spring.boot.starter)
 	implementation(libs.webjars.locator.lite)
 	implementation(libs.webjars.htmx)
+	implementation(libs.snakeyaml)
 	annotationProcessor(platform(libs.spring.boot.bom))
 	annotationProcessor(libs.lombok)
 

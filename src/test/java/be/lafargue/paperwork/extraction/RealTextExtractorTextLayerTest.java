@@ -37,6 +37,7 @@ class RealTextExtractorTextLayerTest {
                   "ignored",
                   "ignored",
                   "ignored",
+                  Duration.ofSeconds(5),
                   2,
                   Duration.ofSeconds(5),
                   "/no/such/tesseract-binary",

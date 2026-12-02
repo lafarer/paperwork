@@ -12,6 +12,10 @@
     </sl:breadcrumb-item>
 </th:block>
 <main>
+    <sl:alert th:if="${definitionsError != null}" variant="destructive">
+        <sl:alert-title th:text="#{inbox_definitions_error_title}">Définitions invalides</sl:alert-title>
+        <sl:alert-description th:text="${definitionsError}">message</sl:alert-description>
+    </sl:alert>
     <div th:replace="~{::list}"></div>
 </main>
 
