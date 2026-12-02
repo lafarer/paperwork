@@ -42,6 +42,30 @@
                         <span th:text="#{nav_inbox}">Inbox</span>
                     </sl:sidebar-menu-button>
                 </sl:sidebar-menu-item>
+                <sl:sidebar-menu-item>
+                    <sl:sidebar-menu-button th:href="@{/types}">
+                        <sl:slot name="icon-start"><sl:icon name="tag"/></sl:slot>
+                        <span th:text="#{nav_types}">Types</span>
+                    </sl:sidebar-menu-button>
+                </sl:sidebar-menu-item>
+                <sl:sidebar-menu-item>
+                    <sl:sidebar-menu-button th:href="@{/genres}">
+                        <sl:slot name="icon-start"><sl:icon name="palette"/></sl:slot>
+                        <span th:text="#{nav_genres}">Genres</span>
+                    </sl:sidebar-menu-button>
+                </sl:sidebar-menu-item>
+                <sl:sidebar-menu-item>
+                    <sl:sidebar-menu-button th:href="@{/tags}">
+                        <sl:slot name="icon-start"><sl:icon name="hash"/></sl:slot>
+                        <span th:text="#{nav_tags}">Tags</span>
+                    </sl:sidebar-menu-button>
+                </sl:sidebar-menu-item>
+                <sl:sidebar-menu-item>
+                    <sl:sidebar-menu-button th:href="@{/rules}">
+                        <sl:slot name="icon-start"><sl:icon name="list-checks"/></sl:slot>
+                        <span th:text="#{nav_rules}">Règles</span>
+                    </sl:sidebar-menu-button>
+                </sl:sidebar-menu-item>
             </sl:sidebar-menu>
         </sl:sidebar-content>
         <sl:sidebar-footer>

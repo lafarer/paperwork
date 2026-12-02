@@ -22,6 +22,7 @@ import be.lafargue.paperwork.inbox.InboxScanner;
 import be.lafargue.paperwork.storage.Analysis;
 import be.lafargue.paperwork.storage.InMemoryAnalysisStore;
 import be.lafargue.paperwork.storage.InMemoryDefinitionsStore;
+import be.lafargue.paperwork.storage.InMemoryUsageStore;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -49,6 +50,7 @@ class ArchivingServiceTest {
   private FileSystemArchiveFiles archiveFiles;
   private InMemoryAnalysisStore analysisStore;
   private InMemoryDefinitionsStore definitionsStore;
+  private InMemoryUsageStore usageStore;
   private InboxScanner inboxScanner;
   private ArchivingService archivingService;
 
@@ -74,12 +76,14 @@ class ArchivingServiceTest {
     archiveFiles = new FileSystemArchiveFiles(properties);
     analysisStore = new InMemoryAnalysisStore();
     definitionsStore = new InMemoryDefinitionsStore();
+    usageStore = new InMemoryUsageStore();
     Clock clock = Clock.fixed(Instant.parse("2026-01-01T10:00:00Z"), ZoneOffset.UTC);
     ExtractionQueue extractionQueue =
         new ExtractionQueue(new FixedTextExtractor(ExtractedText.from(List.of())), analysisStore, properties, clock);
     inboxScanner = new InboxScanner(inboxFiles, properties, clock, extractionQueue);
     archivingService =
-        new ArchivingService(inboxFiles, inboxScanner, archiveFiles, analysisStore, definitionsStore, properties, clock);
+        new ArchivingService(
+            inboxFiles, inboxScanner, archiveFiles, analysisStore, definitionsStore, usageStore, properties, clock);
   }
 
   @Test
@@ -329,6 +333,81 @@ class ArchivingServiceTest {
     } finally {
       executor.shutdownNow();
     }
+  }
+
+  @Test
+  void validateRecordsUsageOfTheTypeAndRule() throws IOException {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(new Type("facture", "Facture", List.of("facture"), true)),
+            List.of(
+                new Rule(
+                    "eau-swde",
+                    "Eau SWDE",
+                    "facture",
+                    new ContainsExpression(List.of(List.of("swde"))),
+                    "divers/eau",
+                    null,
+                    true))));
+    writeInboxFile("facture.pdf");
+    saveChosenDate("sha-1", "facture.pdf", textOf("Facture SWDE du mois"), LocalDate.of(2026, 10, 15));
+
+    archivingService.validate("facture.pdf", "sha-1");
+
+    assertThat(usageStore.find("facture").orElseThrow().useCount()).isEqualTo(1);
+    assertThat(usageStore.find("eau-swde").orElseThrow().useCount()).isEqualTo(1);
+    assertThat(usageStore.find("eau-swde").orElseThrow().lastUsedAt()).isEqualTo(Instant.parse("2026-01-01T10:00:00Z"));
+  }
+
+  @Test
+  void validateRecordsUsageOfARetainedTagAndItsGenreButNotAnUnrelatedOne() throws IOException {
+    Genre habitation = new Genre("habitation", "habitation", "#22c55e", true);
+    Tag tag =
+        new Tag(
+            "rue-de-la-paix",
+            "Rue de la Paix",
+            "habitation",
+            new ContainsExpression(List.of(List.of("rue de la paix"))),
+            true);
+    Tag otherTag = new Tag("avenue-louise", "Avenue Louise", "habitation", new ContainsExpression(List.of(List.of("avenue louise"))), true);
+    Rule rule =
+        new Rule(
+            "eau-swde",
+            "Eau SWDE",
+            "facture",
+            new ContainsExpression(List.of(List.of("swde"))),
+            "habitations/{habitation}",
+            null,
+            null,
+            List.of(),
+            List.of("habitation"),
+            true);
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(new Type("facture", "Facture", List.of("facture"), true)),
+            List.of(rule),
+            List.of(habitation),
+            List.of(tag, otherTag)));
+    writeInboxFile("facture.pdf");
+    saveChosenDate("sha-1", "facture.pdf", textOf("Facture SWDE rue de la paix"), LocalDate.of(2026, 10, 15));
+
+    archivingService.validate("facture.pdf", "sha-1");
+
+    assertThat(usageStore.find("rue-de-la-paix").orElseThrow().useCount()).isEqualTo(1);
+    assertThat(usageStore.find("habitation").orElseThrow().useCount()).isEqualTo(1);
+    assertThat(usageStore.find("avenue-louise")).isEmpty();
+  }
+
+  @Test
+  void validateOfAFallbackDocumentRecordsNoRuleUsage() throws IOException {
+    writeInboxFile("facture.pdf");
+    saveChosenDate("sha-1", "facture.pdf", ExtractedText.from(List.of()), LocalDate.of(2026, 10, 15));
+
+    archivingService.validate("facture.pdf", "sha-1");
+
+    assertThat(usageStore.findAll()).isEmpty();
   }
 
   @Test

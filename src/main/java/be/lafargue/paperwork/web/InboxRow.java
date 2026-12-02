@@ -7,14 +7,17 @@ import be.lafargue.paperwork.storage.Analysis;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
  * View model for an {@link InboxEntry}: carries a URL-safe form of the path (each segment
  * percent-encoded, slashes kept literal) so templates never have to reason about encoding.
- * {@code selectedType}/{@code selectedRuleId}/{@code ready} are null/false unless built with a
- * {@link Proposition} (backlog.md tranche 9 : filtres de l'inbox).
+ * {@code selectedType}/{@code selectedRuleId}/{@code selectedTagIds}/{@code ready} are
+ * null/empty/false unless built with a {@link Proposition} (backlog.md tranche 9, 10 : filtres de
+ * l'inbox).
  */
 public record InboxRow(
     String relativePath,
@@ -27,7 +30,12 @@ public record InboxRow(
     String extractionErrorMessage,
     String selectedType,
     String selectedRuleId,
+    List<String> selectedTagIds,
     boolean ready) {
+
+  public InboxRow {
+    selectedTagIds = List.copyOf(selectedTagIds);
+  }
 
   public boolean supported() {
     return format != null;
@@ -38,10 +46,10 @@ public record InboxRow(
   }
 
   public static InboxRow of(InboxEntry entry, Optional<Analysis> analysis) {
-    return of(entry, analysis, Proposition.NONE);
+    return of(entry, analysis, Proposition.NONE, Set.of());
   }
 
-  public static InboxRow of(InboxEntry entry, Optional<Analysis> analysis, Proposition proposition) {
+  public static InboxRow of(InboxEntry entry, Optional<Analysis> analysis, Proposition proposition, Set<String> retainedTagIds) {
     return new InboxRow(
         entry.relativePath(),
         encode(entry.relativePath()),
@@ -53,6 +61,7 @@ public record InboxRow(
         analysis.map(Analysis::errorMessage).orElse(null),
         proposition.selectedType(),
         proposition.selectedRuleId(),
+        List.copyOf(retainedTagIds),
         proposition.ready());
   }
 

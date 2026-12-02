@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sl="https://shadleaf.dev/sl"
+      th:replace="~{web/layout/main :: layout(title=~{::title}, pageTitle=#{tags_title}, breadcrumb=~{::breadcrumb}, content=~{::main})}">
+<head>
+    <title th:text="#{app_title}">Paperwork</title>
+</head>
+<body>
+<th:block th:ref="breadcrumb">
+    <sl:breadcrumb-item>
+        <sl:breadcrumb-page th:text="#{tags_title}">Tags</sl:breadcrumb-page>
+    </sl:breadcrumb-item>
+</th:block>
+<main>
+    <sl:alert th:if="${createError != null}" variant="destructive">
+        <sl:alert-description th:text="${createError}">message</sl:alert-description>
+    </sl:alert>
+    <sl:alert th:if="${updateError != null}" variant="destructive">
+        <sl:alert-description th:text="${updateError}">message</sl:alert-description>
+    </sl:alert>
+
+    <sl:empty th:if="${rows.isEmpty()}">
+        <sl:empty-header>
+            <sl:empty-title level="2" th:text="#{tags_empty}">Aucun tag pour l'instant.</sl:empty-title>
+        </sl:empty-header>
+    </sl:empty>
+
+    <sl:table th:unless="${rows.isEmpty()}">
+        <thead>
+        <tr>
+            <sl:table-head th:text="#{definitions_column_name}">Nom</sl:table-head>
+            <sl:table-head th:text="#{tags_column_genre}">Genre</sl:table-head>
+            <sl:table-head th:text="#{tags_column_search_values}">Valeurs de recherche</sl:table-head>
+            <sl:table-head th:text="#{definitions_column_created}">Créé le</sl:table-head>
+            <sl:table-head th:text="#{definitions_column_last_used}">Dernière utilisation</sl:table-head>
+            <sl:table-head th:text="#{definitions_column_use_count}">Utilisations</sl:table-head>
+            <th></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="item, rowStat : ${rows}">
+            <td>
+                <span th:text="${item.row().definition().name()}">Rue de la Paix</span>
+                <sl:badge th:unless="${item.row().definition().active()}" variant="secondary" th:text="#{definitions_inactive}">Inactif</sl:badge>
+                <sl:badge th:if="${item.row().neverUsed()}" variant="outline" th:text="#{definitions_never_used}">Jamais utilisé</sl:badge>
+            </td>
+            <td th:text="${genreNameById.get(item.row().definition().genreId())}">habitation</td>
+            <td th:text="${#strings.listJoin(item.row().definition().searchValues().alternatives().get(0), ', ')}">rue de la paix, bruxelles</td>
+            <td th:text="${item.row().createdAt() != null ? item.row().createdAt() : '—'}">—</td>
+            <td th:text="${item.row().lastUsedAt() != null ? item.row().lastUsedAt() : '—'}">—</td>
+            <td th:text="${item.row().useCount()}">0</td>
+            <td>
+                <sl:button as="a" size="sm" variant="outline"
+                           th:href="@{/inbox(filter='tag:' + ${item.row().definition().id()})}"
+                           th:text="#{definitions_action_view_in_inbox}">
+                    Voir dans l'inbox
+                </sl:button>
+
+                <sl:collapsible>
+                    <sl:collapsible-trigger variant="outline" size="sm" th:text="#{definitions_action_edit}">Modifier</sl:collapsible-trigger>
+                    <sl:collapsible-content>
+                        <form method="post" th:action="@{'/tags/' + ${item.row().definition().id()} + '/update'}">
+                            <sl:field>
+                                <sl:field-label th:text="#{definitions_column_name}">Nom</sl:field-label>
+                                <input class="input" type="text" name="name" required th:value="${item.row().definition().name()}"/>
+                            </sl:field>
+                            <sl:field>
+                                <sl:field-label th:text="#{tags_column_genre}">Genre</sl:field-label>
+                                <select class="input" name="genreId" required>
+                                    <option th:each="genre : ${genres}" th:value="${genre.id()}"
+                                            th:selected="${genre.id() == item.row().definition().genreId()}"
+                                            th:text="${genre.name()}">habitation</option>
+                                </select>
+                            </sl:field>
+                            <sl:field>
+                                <sl:field-label th:text="#{tags_column_search_values}">Valeurs de recherche (virgule = et)</sl:field-label>
+                                <input class="input" type="text" name="searchValues" required
+                                       th:value="${#strings.listJoin(item.row().definition().searchValues().alternatives().get(0), ', ')}"/>
+                            </sl:field>
+                            <sl:button type="submit" th:text="#{definitions_action_save}">Enregistrer</sl:button>
+                        </form>
+                    </sl:collapsible-content>
+                </sl:collapsible>
+
+                <form method="post" th:action="@{'/tags/' + ${item.row().definition().id()} + '/active'}">
+                    <input type="hidden" name="active" th:value="${!item.row().definition().active()}"/>
+                    <sl:button size="sm" variant="outline" type="submit"
+                               th:text="${item.row().definition().active()} ? #{definitions_action_deactivate} : #{definitions_action_reactivate}">
+                        Désactiver
+                    </sl:button>
+                </form>
+
+                <sl:button size="sm" variant="destructive"
+                           th:attr="command='show-modal', commandfor=|delete-tag-${rowStat.index}|"
+                           th:text="#{definitions_action_delete}">
+                    Supprimer
+                </sl:button>
+                <sl:alert-dialog th:id="|delete-tag-${rowStat.index}|" size="sm">
+                    <sl:alert-dialog-header>
+                        <sl:alert-dialog-title th:text="${item.row().definition().name()}">Rue de la Paix</sl:alert-dialog-title>
+                        <sl:alert-dialog-description th:unless="${item.cited()}" th:text="#{definitions_delete_confirm}">
+                            Supprimer cette définition ?
+                        </sl:alert-dialog-description>
+                        <sl:alert-dialog-description th:if="${item.cited()}"
+                                                      th:text="#{tags_delete_cited(${#strings.listJoin(item.citingRuleNames(), ', ')})}">
+                            Citée par des règles.
+                        </sl:alert-dialog-description>
+                    </sl:alert-dialog-header>
+                    <sl:alert-dialog-footer>
+                        <sl:alert-dialog-cancel/>
+                        <form th:unless="${item.cited()}" method="post"
+                              th:action="@{'/tags/' + ${item.row().definition().id()} + '/delete'}">
+                            <sl:button variant="destructive" type="submit" th:text="#{definitions_action_delete}">Supprimer</sl:button>
+                        </form>
+                        <form th:if="${item.cited()}" method="post"
+                              th:action="@{'/tags/' + ${item.row().definition().id()} + '/active'}">
+                            <input type="hidden" name="active" value="false"/>
+                            <sl:button type="submit" th:text="#{definitions_action_deactivate_instead}">Désactiver à la place</sl:button>
+                        </form>
+                    </sl:alert-dialog-footer>
+                </sl:alert-dialog>
+            </td>
+        </tr>
+        </tbody>
+    </sl:table>
+
+    <sl:collapsible>
+        <sl:collapsible-trigger th:text="#{tags_create}">Créer un tag</sl:collapsible-trigger>
+        <sl:collapsible-content>
+            <form method="post" th:action="@{/tags}">
+                <sl:field>
+                    <sl:field-label th:text="#{definitions_column_name}">Nom</sl:field-label>
+                    <input class="input" type="text" name="name" required/>
+                </sl:field>
+                <sl:field>
+                    <sl:field-label th:text="#{tags_column_genre}">Genre</sl:field-label>
+                    <select class="input" name="genreId" required>
+                        <option th:each="genre : ${genres}" th:value="${genre.id()}" th:text="${genre.name()}">habitation</option>
+                    </select>
+                </sl:field>
+                <sl:field>
+                    <sl:field-label th:text="#{tags_column_search_values}">Valeurs de recherche (virgule = et)</sl:field-label>
+                    <input class="input" type="text" name="searchValues" required/>
+                </sl:field>
+                <sl:button type="submit" th:text="#{definitions_action_save}">Enregistrer</sl:button>
+            </form>
+        </sl:collapsible-content>
+    </sl:collapsible>
+</main>
+</body>
+</html>

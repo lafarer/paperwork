@@ -54,6 +54,10 @@ public record Definitions(int version, List<Type> types, List<Rule> rules, List<
     return types.stream().filter(type -> type.id().equals(id)).findFirst();
   }
 
+  public Optional<Type> typeByName(String name) {
+    return types.stream().filter(type -> type.name().equals(name)).findFirst();
+  }
+
   public Optional<Rule> ruleById(String id) {
     return rules.stream().filter(rule -> rule.id().equals(id)).findFirst();
   }

@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sl="https://shadleaf.dev/sl"
+      th:replace="~{web/layout/main :: layout(title=~{::title}, pageTitle=#{rules_title}, breadcrumb=~{::breadcrumb}, content=~{::main})}">
+<head>
+    <title th:text="#{app_title}">Paperwork</title>
+</head>
+<body>
+<th:block th:ref="breadcrumb">
+    <sl:breadcrumb-item>
+        <sl:breadcrumb-page th:text="#{rules_title}">Règles</sl:breadcrumb-page>
+    </sl:breadcrumb-item>
+</th:block>
+<main>
+    <sl:alert th:if="${createError != null}" variant="destructive">
+        <sl:alert-description th:text="${createError}">message</sl:alert-description>
+    </sl:alert>
+    <sl:alert th:if="${updateError != null}" variant="destructive">
+        <sl:alert-description th:text="${updateError}">message</sl:alert-description>
+    </sl:alert>
+
+    <sl:empty th:if="${rows.isEmpty()}">
+        <sl:empty-header>
+            <sl:empty-title level="2" th:text="#{rules_empty}">Aucune règle pour l'instant.</sl:empty-title>
+        </sl:empty-header>
+    </sl:empty>
+
+    <sl:table th:unless="${rows.isEmpty()}">
+        <thead>
+        <tr>
+            <sl:table-head th:text="#{definitions_column_name}">Nom</sl:table-head>
+            <sl:table-head th:text="#{rules_column_type}">Type</sl:table-head>
+            <sl:table-head th:text="#{rules_column_path}">Chemin</sl:table-head>
+            <sl:table-head th:text="#{definitions_column_created}">Créé le</sl:table-head>
+            <sl:table-head th:text="#{definitions_column_last_used}">Dernière utilisation</sl:table-head>
+            <sl:table-head th:text="#{definitions_column_use_count}">Utilisations</sl:table-head>
+            <th></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="item, rowStat : ${rows}">
+            <td>
+                <span th:text="${item.definition().name()}">Eau SWDE</span>
+                <sl:badge th:unless="${item.definition().active()}" variant="secondary" th:text="#{definitions_inactive}">Inactif</sl:badge>
+                <sl:badge th:if="${item.neverUsed()}" variant="outline" th:text="#{definitions_never_used}">Jamais utilisé</sl:badge>
+            </td>
+            <td th:text="${typeNameById.get(item.definition().typeId())}">Facture</td>
+            <td th:text="${item.definition().path()}">divers/eau</td>
+            <td th:text="${item.createdAt() != null ? item.createdAt() : '—'}">—</td>
+            <td th:text="${item.lastUsedAt() != null ? item.lastUsedAt() : '—'}">—</td>
+            <td th:text="${item.useCount()}">0</td>
+            <td>
+                <sl:button as="a" size="sm" variant="outline"
+                           th:href="@{/inbox(filter='rule:' + ${item.definition().id()})}"
+                           th:text="#{definitions_action_view_in_inbox}">
+                    Voir dans l'inbox
+                </sl:button>
+
+                <sl:collapsible>
+                    <sl:collapsible-trigger variant="outline" size="sm" th:text="#{definitions_action_edit}">Modifier</sl:collapsible-trigger>
+                    <sl:collapsible-content>
+                        <form method="post" th:action="@{'/rules/' + ${item.definition().id()} + '/update'}">
+                            <sl:field>
+                                <sl:field-label th:text="#{definitions_column_name}">Nom</sl:field-label>
+                                <input class="input" type="text" name="name" required th:value="${item.definition().name()}"/>
+                            </sl:field>
+                            <sl:field>
+                                <sl:field-label th:text="#{rules_column_type}">Type</sl:field-label>
+                                <select class="input" name="typeId" required>
+                                    <option th:each="type : ${types}" th:value="${type.id()}"
+                                            th:selected="${type.id() == item.definition().typeId()}"
+                                            th:text="${type.name()}">Facture</option>
+                                </select>
+                            </sl:field>
+                            <sl:field>
+                                <sl:field-label th:text="#{rules_column_contains}">Contient (virgule = et)</sl:field-label>
+                                <input class="input" type="text" name="contains" required
+                                       th:value="${#strings.listJoin(item.definition().contains().alternatives().get(0), ', ')}"/>
+                            </sl:field>
+                            <sl:field>
+                                <sl:field-label th:text="#{rules_column_path}">Chemin</sl:field-label>
+                                <input class="input" type="text" name="path" required th:value="${item.definition().path()}"/>
+                            </sl:field>
+                            <sl:field>
+                                <sl:field-label th:text="#{rules_filename_label}">Nom de fichier (facultatif)</sl:field-label>
+                                <input class="input" type="text" name="fileName" th:value="${item.definition().fileName()}"/>
+                            </sl:field>
+                            <sl:field>
+                                <sl:field-label th:text="#{rules_preferred_date_label}">Libellé de date préféré (facultatif)</sl:field-label>
+                                <input class="input" type="text" name="preferredDateLabel" th:value="${item.definition().preferredDateLabel()}"/>
+                            </sl:field>
+                            <sl:field-set>
+                                <sl:field-legend th:text="#{rules_precise_tags_label}">Tags précis</sl:field-legend>
+                                <label th:each="tag : ${tags}">
+                                    <input type="checkbox" name="preciseTagIds" th:value="${tag.id()}"
+                                           th:checked="${item.definition().preciseTags().contains(tag.id())}"/>
+                                    <span th:text="${tag.name()}">Rue de la Paix</span>
+                                </label>
+                            </sl:field-set>
+                            <sl:field-set>
+                                <sl:field-legend th:text="#{rules_requested_genres_label}">Genres demandés</sl:field-legend>
+                                <label th:each="genre : ${genres}">
+                                    <input type="checkbox" name="requestedGenreIds" th:value="${genre.id()}"
+                                           th:checked="${item.definition().requestedGenres().contains(genre.id())}"/>
+                                    <span th:text="${genre.name()}">habitation</span>
+                                </label>
+                            </sl:field-set>
+                            <sl:button type="submit" th:text="#{definitions_action_save}">Enregistrer</sl:button>
+                        </form>
+                    </sl:collapsible-content>
+                </sl:collapsible>
+
+                <form method="post" th:action="@{'/rules/' + ${item.definition().id()} + '/active'}">
+                    <input type="hidden" name="active" th:value="${!item.definition().active()}"/>
+                    <sl:button size="sm" variant="outline" type="submit"
+                               th:text="${item.definition().active()} ? #{definitions_action_deactivate} : #{definitions_action_reactivate}">
+                        Désactiver
+                    </sl:button>
+                </form>
+
+                <sl:button size="sm" variant="destructive"
+                           th:attr="command='show-modal', commandfor=|delete-rule-${rowStat.index}|"
+                           th:text="#{definitions_action_delete}">
+                    Supprimer
+                </sl:button>
+                <sl:alert-dialog th:id="|delete-rule-${rowStat.index}|" size="sm">
+                    <sl:alert-dialog-header>
+                        <sl:alert-dialog-title th:text="${item.definition().name()}">Eau SWDE</sl:alert-dialog-title>
+                        <sl:alert-dialog-description th:text="#{definitions_delete_confirm}">
+                            Supprimer cette définition ?
+                        </sl:alert-dialog-description>
+                    </sl:alert-dialog-header>
+                    <sl:alert-dialog-footer>
+                        <sl:alert-dialog-cancel/>
+                        <form method="post" th:action="@{'/rules/' + ${item.definition().id()} + '/delete'}">
+                            <sl:button variant="destructive" type="submit" th:text="#{definitions_action_delete}">Supprimer</sl:button>
+                        </form>
+                    </sl:alert-dialog-footer>
+                </sl:alert-dialog>
+            </td>
+        </tr>
+        </tbody>
+    </sl:table>
+
+    <sl:collapsible>
+        <sl:collapsible-trigger th:text="#{rules_create}">Créer une règle</sl:collapsible-trigger>
+        <sl:collapsible-content>
+            <form method="post" th:action="@{/rules}">
+                <sl:field>
+                    <sl:field-label th:text="#{definitions_column_name}">Nom</sl:field-label>
+                    <input class="input" type="text" name="name" required/>
+                </sl:field>
+                <sl:field>
+                    <sl:field-label th:text="#{rules_column_type}">Type</sl:field-label>
+                    <select class="input" name="typeId" required>
+                        <option th:each="type : ${types}" th:value="${type.id()}" th:text="${type.name()}">Facture</option>
+                    </select>
+                </sl:field>
+                <sl:field>
+                    <sl:field-label th:text="#{rules_column_contains}">Contient (virgule = et)</sl:field-label>
+                    <input class="input" type="text" name="contains" required/>
+                </sl:field>
+                <sl:field>
+                    <sl:field-label th:text="#{rules_column_path}">Chemin</sl:field-label>
+                    <input class="input" type="text" name="path" required/>
+                </sl:field>
+                <sl:field>
+                    <sl:field-label th:text="#{rules_filename_label}">Nom de fichier (facultatif)</sl:field-label>
+                    <input class="input" type="text" name="fileName"/>
+                </sl:field>
+                <sl:field>
+                    <sl:field-label th:text="#{rules_preferred_date_label}">Libellé de date préféré (facultatif)</sl:field-label>
+                    <input class="input" type="text" name="preferredDateLabel"/>
+                </sl:field>
+                <sl:field-set>
+                    <sl:field-legend th:text="#{rules_precise_tags_label}">Tags précis</sl:field-legend>
+                    <label th:each="tag : ${tags}">
+                        <input type="checkbox" name="preciseTagIds" th:value="${tag.id()}"/>
+                        <span th:text="${tag.name()}">Rue de la Paix</span>
+                    </label>
+                </sl:field-set>
+                <sl:field-set>
+                    <sl:field-legend th:text="#{rules_requested_genres_label}">Genres demandés</sl:field-legend>
+                    <label th:each="genre : ${genres}">
+                        <input type="checkbox" name="requestedGenreIds" th:value="${genre.id()}"/>
+                        <span th:text="${genre.name()}">habitation</span>
+                    </label>
+                </sl:field-set>
+                <sl:button type="submit" th:text="#{definitions_action_save}">Enregistrer</sl:button>
+            </form>
+        </sl:collapsible-content>
+    </sl:collapsible>
+</main>
+</body>
+</html>

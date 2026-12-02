@@ -107,7 +107,7 @@ public final class Detector {
   }
 
   /** Only a selection whose value is an actual tag of its own genre counts as a "retained tag" (free text does not). */
-  private static Set<String> retainedTagIds(List<GenreSelection> tagSelections, Definitions definitions) {
+  public static Set<String> retainedTagIds(List<GenreSelection> tagSelections, Definitions definitions) {
     Set<String> ids = new HashSet<>();
     for (GenreSelection selection : tagSelections) {
       String value = selection.selectedValue();

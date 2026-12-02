@@ -3,6 +3,7 @@ package be.lafargue.paperwork.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
@@ -64,6 +65,7 @@ class InboxControllerTest {
     given(reviewService.activeTypeNames()).willReturn(List.of());
     given(reviewService.highlightsFor(anyString())).willReturn(List.of());
     given(reviewService.activeGenres()).willReturn(List.of());
+    given(reviewService.retainedTagIds(any())).willReturn(java.util.Set.of());
   }
 
   @Test
@@ -747,8 +749,63 @@ class InboxControllerTest {
         .isFalse();
   }
 
+  @Test
+  void matchesFilterTagChecksTheRetainedTagIds() {
+    assertThat(InboxController.matchesFilter(rowWithTags(List.of("rue-de-la-paix")), "tag:rue-de-la-paix")).isTrue();
+    assertThat(InboxController.matchesFilter(rowWithTags(List.of("avenue-louise")), "tag:rue-de-la-paix")).isFalse();
+  }
+
+  @Test
+  void filterByTagKeepsOnlyDocumentsWhereThatTagIsRetained() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(
+                new InboxEntry("rue.pdf", 1024, Instant.now(), "sha-rue", DocumentFormat.PDF, null, false),
+                new InboxEntry("avenue.pdf", 1024, Instant.now(), "sha-avenue", DocumentFormat.PDF, null, false)));
+    Proposition ruePropositon =
+        new Proposition(
+            List.of(),
+            null,
+            List.of(),
+            null,
+            List.of(),
+            null,
+            List.of(
+                new GenreSelection(
+                    "habitation", "habitation", List.of(new TagCandidate("rue-de-la-paix", "Rue de la Paix")), "rue-de-la-paix")),
+            List.of());
+    given(reviewService.propositionFor("sha-rue")).willReturn(ruePropositon);
+    given(reviewService.propositionFor("sha-avenue")).willReturn(Proposition.NONE);
+    given(reviewService.retainedTagIds(ruePropositon)).willReturn(java.util.Set.of("rue-de-la-paix"));
+
+    mockMvc
+        .perform(get("/inbox").param("filter", "tag:rue-de-la-paix"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("rue.pdf")))
+        .andExpect(content().string(not(containsString("avenue.pdf"))));
+  }
+
   private static InboxRow row(boolean ready, String selectedType, String selectedRuleId) {
+    return rowWithTags(List.of(), ready, selectedType, selectedRuleId);
+  }
+
+  private static InboxRow rowWithTags(List<String> selectedTagIds) {
+    return rowWithTags(selectedTagIds, false, null, null);
+  }
+
+  private static InboxRow rowWithTags(List<String> selectedTagIds, boolean ready, String selectedType, String selectedRuleId) {
     return new InboxRow(
-        "facture.pdf", "facture.pdf", 1024, DocumentFormat.PDF, null, false, null, null, selectedType, selectedRuleId, ready);
+        "facture.pdf",
+        "facture.pdf",
+        1024,
+        DocumentFormat.PDF,
+        null,
+        false,
+        null,
+        null,
+        selectedType,
+        selectedRuleId,
+        selectedTagIds,
+        ready);
   }
 }

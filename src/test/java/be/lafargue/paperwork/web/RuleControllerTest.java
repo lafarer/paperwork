@@ -1,0 +1,106 @@
+package be.lafargue.paperwork.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import be.lafargue.paperwork.core.definitions.ContainsExpression;
+import be.lafargue.paperwork.core.definitions.Definitions;
+import be.lafargue.paperwork.core.definitions.Rule;
+import be.lafargue.paperwork.core.definitions.Type;
+import be.lafargue.paperwork.storage.InMemoryDefinitionsStore;
+import be.lafargue.paperwork.storage.InMemoryUsageStore;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.web.servlet.MockMvc;
+
+@WebMvcTest(RuleController.class)
+@Import(DefinitionManagementTestConfig.class)
+class RuleControllerTest {
+
+  @Autowired private MockMvc mockMvc;
+  @Autowired private InMemoryDefinitionsStore definitionsStore;
+  @Autowired private InMemoryUsageStore usageStore;
+
+  @BeforeEach
+  void setUp() {
+    definitionsStore.save(new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture"), true))));
+  }
+
+  @Test
+  void listsExistingRulesWithTheirTypeName() throws Exception {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(new Type("facture", "Facture", List.of("facture"), true)),
+            List.of(new Rule("eau-swde", "Eau SWDE", "facture", new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, true))));
+
+    mockMvc
+        .perform(get("/rules"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("Eau SWDE")))
+        .andExpect(content().string(containsString("Facture")));
+  }
+
+  @Test
+  void createsANewRule() throws Exception {
+    mockMvc
+        .perform(
+            post("/rules")
+                .param("name", "Eau SWDE")
+                .param("typeId", "facture")
+                .param("contains", "swde")
+                .param("path", "divers/eau"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("Eau SWDE")));
+
+    Rule created = definitionsStore.current().rules().get(0);
+    assertThat(created.id()).isEqualTo("eau-swde");
+    assertThat(created.typeId()).isEqualTo("facture");
+    assertThat(usageStore.find("eau-swde")).isPresent();
+  }
+
+  @Test
+  void createRejectsAnUnknownTypeWithAnError() throws Exception {
+    mockMvc
+        .perform(post("/rules").param("name", "Eau SWDE").param("typeId", "inconnu").param("contains", "swde").param("path", "divers/eau"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("Unknown type")));
+
+    assertThat(definitionsStore.current().rules()).isEmpty();
+  }
+
+  @Test
+  void deactivatesARule() throws Exception {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(new Type("facture", "Facture", List.of("facture"), true)),
+            List.of(new Rule("eau-swde", "Eau SWDE", "facture", new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, true))));
+
+    mockMvc.perform(post("/rules/eau-swde/active").param("active", "false")).andExpect(status().isOk());
+
+    assertThat(definitionsStore.current().ruleById("eau-swde").orElseThrow().active()).isFalse();
+  }
+
+  @Test
+  void deletesARuleDirectlyWithNoCitationCheck() throws Exception {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(new Type("facture", "Facture", List.of("facture"), true)),
+            List.of(new Rule("eau-swde", "Eau SWDE", "facture", new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, true))));
+
+    mockMvc.perform(post("/rules/eau-swde/delete")).andExpect(status().isOk());
+
+    assertThat(definitionsStore.current().rules()).isEmpty();
+    assertThat(usageStore.find("eau-swde")).isEmpty();
+  }
+}

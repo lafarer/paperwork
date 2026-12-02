@@ -3,6 +3,8 @@ package be.lafargue.paperwork.archiving;
 import be.lafargue.paperwork.config.PaperworkProperties;
 import be.lafargue.paperwork.core.definitions.Definitions;
 import be.lafargue.paperwork.core.definitions.Rule;
+import be.lafargue.paperwork.core.definitions.Tag;
+import be.lafargue.paperwork.core.definitions.Type;
 import be.lafargue.paperwork.core.detection.Detector;
 import be.lafargue.paperwork.core.detection.GenreSelection;
 import be.lafargue.paperwork.core.detection.Proposition;
@@ -17,15 +19,19 @@ import be.lafargue.paperwork.inbox.InboxScanner;
 import be.lafargue.paperwork.storage.Analysis;
 import be.lafargue.paperwork.storage.AnalysisStore;
 import be.lafargue.paperwork.storage.DefinitionsStore;
+import be.lafargue.paperwork.storage.UsageStore;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
@@ -45,6 +51,7 @@ public class ArchivingService {
   private final ArchiveFiles archiveFiles;
   private final AnalysisStore analysisStore;
   private final DefinitionsStore definitionsStore;
+  private final UsageStore usageStore;
   private final PaperworkProperties properties;
   private final Clock clock;
   private final Object lock = new Object();
@@ -55,6 +62,7 @@ public class ArchivingService {
       ArchiveFiles archiveFiles,
       AnalysisStore analysisStore,
       DefinitionsStore definitionsStore,
+      UsageStore usageStore,
       PaperworkProperties properties,
       Clock clock) {
     this.inboxFiles = inboxFiles;
@@ -62,6 +70,7 @@ public class ArchivingService {
     this.archiveFiles = archiveFiles;
     this.analysisStore = analysisStore;
     this.definitionsStore = definitionsStore;
+    this.usageStore = usageStore;
     this.properties = properties;
     this.clock = clock;
   }
@@ -85,9 +94,27 @@ public class ArchivingService {
       Path archiveTarget = archiveFiles.resolve(relativeArchivePath);
       DocumentMover.move(source, archiveTarget);
 
+      recordUsage(proposition);
       cleanUpAfterMove(relativePath, sha256);
       return relativeArchivePath;
     }
+  }
+
+  /** Bumps the use count of the type, the retained tags (and their genres) and the rule, after a successful move (analyse-fonctionnelle.md 6.2, 3.7). */
+  private void recordUsage(Proposition proposition) {
+    Definitions definitions = definitionsStore.current();
+    Set<String> ids = new HashSet<>();
+    if (proposition.selectedType() != null) {
+      definitions.typeByName(proposition.selectedType()).map(Type::id).ifPresent(ids::add);
+    }
+    if (proposition.selectedRuleId() != null) {
+      ids.add(proposition.selectedRuleId());
+    }
+    for (String tagId : Detector.retainedTagIds(proposition.tagSelections(), definitions)) {
+      ids.add(tagId);
+      definitions.tagById(tagId).map(Tag::genreId).ifPresent(ids::add);
+    }
+    usageStore.recordUsage(ids, Instant.now(clock));
   }
 
   /**

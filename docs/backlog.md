@@ -137,7 +137,7 @@ Remarque sur l'ordre : la tranche 3 (Validation) arrive avant les types, les dat
 
 ## Tranche 10 — Pages de gestion des définitions
 
-**Statut :** à faire.
+**Statut :** faite.
 
 **Objectif :** gérer les types, genres, tags et règles depuis des pages dédiées, indépendamment de la review.
 

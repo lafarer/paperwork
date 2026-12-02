@@ -21,8 +21,10 @@ import be.lafargue.paperwork.core.text.TextPosition;
 import be.lafargue.paperwork.storage.Analysis;
 import be.lafargue.paperwork.storage.AnalysisStore;
 import be.lafargue.paperwork.storage.DefinitionsStore;
+import be.lafargue.paperwork.storage.UsageStore;
 import java.io.IOException;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -31,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.stereotype.Component;
 
 /**
@@ -43,11 +46,13 @@ public class ReviewService {
 
   private final AnalysisStore analysisStore;
   private final DefinitionsStore definitionsStore;
+  private final UsageStore usageStore;
   private final Clock clock;
 
-  public ReviewService(AnalysisStore analysisStore, DefinitionsStore definitionsStore, Clock clock) {
+  public ReviewService(AnalysisStore analysisStore, DefinitionsStore definitionsStore, UsageStore usageStore, Clock clock) {
     this.analysisStore = analysisStore;
     this.definitionsStore = definitionsStore;
+    this.usageStore = usageStore;
     this.clock = clock;
   }
 
@@ -85,6 +90,11 @@ public class ReviewService {
   /** The name of a rule from its id, for the "par règle" filter (backlog.md tranche 9). */
   public String ruleName(String ruleId) {
     return definitionsStore.current().ruleById(ruleId).map(Rule::name).orElse(ruleId);
+  }
+
+  /** The tag ids actually retained in this proposition, for the "par tag" filter (backlog.md tranche 10). */
+  public Set<String> retainedTagIds(Proposition proposition) {
+    return Detector.retainedTagIds(proposition.tagSelections(), definitionsStore.current());
   }
 
   /**
@@ -210,6 +220,7 @@ public class ReviewService {
     updatedTags.add(newTag);
     definitionsStore.save(
         new Definitions(Definitions.CURRENT_VERSION, definitions.types(), definitions.rules(), definitions.genres(), updatedTags));
+    usageStore.recordCreation(newTag.id(), Instant.now(clock));
 
     return chooseTag(sha256, genreId, newTag.id());
   }
@@ -279,6 +290,7 @@ public class ReviewService {
     updatedRules.add(newRule);
     definitionsStore.save(
         new Definitions(Definitions.CURRENT_VERSION, definitions.types(), updatedRules, definitions.genres(), definitions.tags()));
+    usageStore.recordCreation(newRule.id(), Instant.now(clock));
 
     Analysis analysis = analysisOf(sha256);
     UserChoices current = Optional.ofNullable(analysis.userChoices()).orElse(UserChoices.NONE);
@@ -328,6 +340,7 @@ public class ReviewService {
     updatedTypes.add(newType);
     definitionsStore.save(
         new Definitions(Definitions.CURRENT_VERSION, updatedTypes, definitions.rules(), definitions.genres(), definitions.tags()));
+    usageStore.recordCreation(newType.id(), Instant.now(clock));
     return newType.name();
   }
 }

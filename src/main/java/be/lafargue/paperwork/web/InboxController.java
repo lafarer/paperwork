@@ -393,7 +393,11 @@ public class InboxController {
     List<InboxEntry> entries = inboxScanner.entries();
     selectionService.retainOnly(entries.stream().map(InboxEntry::relativePath).toList());
     return entries.stream()
-        .map(entry -> InboxRow.of(entry, analysisStore.find(entry.sha256()), reviewService.propositionFor(entry.sha256())))
+        .map(
+            entry -> {
+              Proposition proposition = reviewService.propositionFor(entry.sha256());
+              return InboxRow.of(entry, analysisStore.find(entry.sha256()), proposition, reviewService.retainedTagIds(proposition));
+            })
         .toList();
   }
 
@@ -413,6 +417,9 @@ public class InboxController {
     }
     if (filter.startsWith("type:")) {
       return filter.substring("type:".length()).equals(row.selectedType());
+    }
+    if (filter.startsWith("tag:")) {
+      return row.selectedTagIds().contains(filter.substring("tag:".length()));
     }
     return true;
   }

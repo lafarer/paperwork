@@ -20,6 +20,7 @@ import be.lafargue.paperwork.core.text.Word;
 import be.lafargue.paperwork.storage.Analysis;
 import be.lafargue.paperwork.storage.InMemoryAnalysisStore;
 import be.lafargue.paperwork.storage.InMemoryDefinitionsStore;
+import be.lafargue.paperwork.storage.InMemoryUsageStore;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
@@ -34,14 +35,16 @@ class ReviewServiceTest {
 
   private InMemoryAnalysisStore analysisStore;
   private InMemoryDefinitionsStore definitionsStore;
+  private InMemoryUsageStore usageStore;
   private ReviewService reviewService;
 
   @BeforeEach
   void setUp() {
     analysisStore = new InMemoryAnalysisStore();
     definitionsStore = new InMemoryDefinitionsStore();
+    usageStore = new InMemoryUsageStore();
     Clock clock = Clock.fixed(Instant.parse("2026-12-02T10:00:00Z"), ZoneOffset.UTC);
-    reviewService = new ReviewService(analysisStore, definitionsStore, clock);
+    reviewService = new ReviewService(analysisStore, definitionsStore, usageStore, clock);
   }
 
   @Test
@@ -98,6 +101,7 @@ class ReviewServiceTest {
     assertThat(created.name()).isEqualTo("Nouveau Type");
     assertThat(created.keywords()).isEmpty();
     assertThat(created.active()).isTrue();
+    assertThat(usageStore.find("nouveau-type").orElseThrow().createdAt()).isEqualTo(Instant.parse("2026-12-02T10:00:00Z"));
   }
 
   @Test
@@ -207,6 +211,7 @@ class ReviewServiceTest {
     assertThat(created.preferredDateLabel()).isNull();
     assertThat(proposition.selectedRuleId()).isEqualTo("eau-swde");
     assertThat(analysisStore.find("sha-1").orElseThrow().userChoices().ruleId()).isEqualTo("eau-swde");
+    assertThat(usageStore.find("eau-swde").orElseThrow().createdAt()).isEqualTo(Instant.parse("2026-12-02T10:00:00Z"));
   }
 
   @Test
@@ -300,6 +305,7 @@ class ReviewServiceTest {
     assertThat(created.searchValues().alternatives()).containsExactly(List.of("rue de la paix", "bruxelles"));
     assertThat(analysisStore.find("sha-1").orElseThrow().userChoices().tagChoices())
         .containsEntry("habitation", "rue-de-la-paix");
+    assertThat(usageStore.find("rue-de-la-paix").orElseThrow().createdAt()).isEqualTo(Instant.parse("2026-12-02T10:00:00Z"));
   }
 
   @Test

@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sl="https://shadleaf.dev/sl"
+      th:replace="~{web/layout/main :: layout(title=~{::title}, pageTitle=#{genres_title}, breadcrumb=~{::breadcrumb}, content=~{::main})}">
+<head>
+    <title th:text="#{app_title}">Paperwork</title>
+</head>
+<body>
+<th:block th:ref="breadcrumb">
+    <sl:breadcrumb-item>
+        <sl:breadcrumb-page th:text="#{genres_title}">Genres</sl:breadcrumb-page>
+    </sl:breadcrumb-item>
+</th:block>
+<main>
+    <sl:alert th:if="${createError != null}" variant="destructive">
+        <sl:alert-description th:text="${createError}">message</sl:alert-description>
+    </sl:alert>
+    <sl:alert th:if="${updateError != null}" variant="destructive">
+        <sl:alert-description th:text="${updateError}">message</sl:alert-description>
+    </sl:alert>
+
+    <sl:empty th:if="${rows.isEmpty()}">
+        <sl:empty-header>
+            <sl:empty-title level="2" th:text="#{genres_empty}">Aucun genre pour l'instant.</sl:empty-title>
+        </sl:empty-header>
+    </sl:empty>
+
+    <sl:table th:unless="${rows.isEmpty()}">
+        <thead>
+        <tr>
+            <sl:table-head th:text="#{definitions_column_name}">Nom</sl:table-head>
+            <sl:table-head th:text="#{genres_column_color}">Couleur</sl:table-head>
+            <sl:table-head th:text="#{definitions_column_created}">Créé le</sl:table-head>
+            <sl:table-head th:text="#{definitions_column_last_used}">Dernière utilisation</sl:table-head>
+            <sl:table-head th:text="#{definitions_column_use_count}">Utilisations</sl:table-head>
+            <th></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="item, rowStat : ${rows}">
+            <td>
+                <span th:text="${item.row().definition().name()}">habitation</span>
+                <sl:badge th:unless="${item.row().definition().active()}" variant="secondary" th:text="#{definitions_inactive}">Inactif</sl:badge>
+                <sl:badge th:if="${item.row().neverUsed()}" variant="outline" th:text="#{definitions_never_used}">Jamais utilisé</sl:badge>
+            </td>
+            <td>
+                <span th:style="'display:inline-block;width:1em;height:1em;border-radius:50%;background-color:' + ${item.row().definition().color()}"></span>
+                <span th:text="${item.row().definition().color()}">#22c55e</span>
+            </td>
+            <td th:text="${item.row().createdAt() != null ? item.row().createdAt() : '—'}">—</td>
+            <td th:text="${item.row().lastUsedAt() != null ? item.row().lastUsedAt() : '—'}">—</td>
+            <td th:text="${item.row().useCount()}">0</td>
+            <td>
+                <sl:collapsible>
+                    <sl:collapsible-trigger variant="outline" size="sm" th:text="#{definitions_action_edit}">Modifier</sl:collapsible-trigger>
+                    <sl:collapsible-content>
+                        <form method="post" th:action="@{'/genres/' + ${item.row().definition().id()} + '/update'}">
+                            <sl:field>
+                                <sl:field-label th:text="#{definitions_column_name}">Nom</sl:field-label>
+                                <input class="input" type="text" name="name" required th:value="${item.row().definition().name()}"/>
+                            </sl:field>
+                            <sl:field>
+                                <sl:field-label th:text="#{genres_column_color}">Couleur</sl:field-label>
+                                <input type="color" name="color" required th:value="${item.row().definition().color()}"/>
+                            </sl:field>
+                            <sl:button type="submit" th:text="#{definitions_action_save}">Enregistrer</sl:button>
+                        </form>
+                    </sl:collapsible-content>
+                </sl:collapsible>
+
+                <form method="post" th:action="@{'/genres/' + ${item.row().definition().id()} + '/active'}">
+                    <input type="hidden" name="active" th:value="${!item.row().definition().active()}"/>
+                    <sl:button size="sm" variant="outline" type="submit"
+                               th:text="${item.row().definition().active()} ? #{definitions_action_deactivate} : #{definitions_action_reactivate}">
+                        Désactiver
+                    </sl:button>
+                </form>
+
+                <sl:button size="sm" variant="destructive"
+                           th:attr="command='show-modal', commandfor=|delete-genre-${rowStat.index}|"
+                           th:text="#{definitions_action_delete}">
+                    Supprimer
+                </sl:button>
+                <sl:alert-dialog th:id="|delete-genre-${rowStat.index}|" size="sm">
+                    <sl:alert-dialog-header>
+                        <sl:alert-dialog-title th:text="${item.row().definition().name()}">habitation</sl:alert-dialog-title>
+                        <sl:alert-dialog-description th:unless="${item.cited()}" th:text="#{definitions_delete_confirm}">
+                            Supprimer cette définition ?
+                        </sl:alert-dialog-description>
+                        <sl:alert-dialog-description th:if="${item.cited()}"
+                                                      th:text="#{genres_delete_cited(${#strings.listJoin(item.citingTagNames(), ', ')}, ${#strings.listJoin(item.citingRuleNames(), ', ')})}">
+                            Utilisé par des tags et des règles.
+                        </sl:alert-dialog-description>
+                    </sl:alert-dialog-header>
+                    <sl:alert-dialog-footer>
+                        <sl:alert-dialog-cancel/>
+                        <form th:unless="${item.cited()}" method="post"
+                              th:action="@{'/genres/' + ${item.row().definition().id()} + '/delete'}">
+                            <sl:button variant="destructive" type="submit" th:text="#{definitions_action_delete}">Supprimer</sl:button>
+                        </form>
+                        <form th:if="${item.cited()}" method="post"
+                              th:action="@{'/genres/' + ${item.row().definition().id()} + '/active'}">
+                            <input type="hidden" name="active" value="false"/>
+                            <sl:button type="submit" th:text="#{definitions_action_deactivate_instead}">Désactiver à la place</sl:button>
+                        </form>
+                    </sl:alert-dialog-footer>
+                </sl:alert-dialog>
+            </td>
+        </tr>
+        </tbody>
+    </sl:table>
+
+    <sl:collapsible>
+        <sl:collapsible-trigger th:text="#{genres_create}">Créer un genre</sl:collapsible-trigger>
+        <sl:collapsible-content>
+            <form method="post" th:action="@{/genres}">
+                <sl:field>
+                    <sl:field-label th:text="#{definitions_column_name}">Nom</sl:field-label>
+                    <input class="input" type="text" name="name" required/>
+                </sl:field>
+                <sl:field>
+                    <sl:field-label th:text="#{genres_column_color}">Couleur</sl:field-label>
+                    <input type="color" name="color" required value="#3b82f6"/>
+                </sl:field>
+                <sl:button type="submit" th:text="#{definitions_action_save}">Enregistrer</sl:button>
+            </form>
+        </sl:collapsible-content>
+    </sl:collapsible>
+</main>
+</body>
+</html>
