@@ -58,6 +58,7 @@ class InboxControllerTest {
   @MockitoBean private ArchivingService archivingService;
   @MockitoBean private ReviewService reviewService;
   @MockitoBean private SelectionService selectionService;
+  @MockitoBean private DefinitionManagementService definitionManagementService;
 
   @BeforeEach
   void defaultProposition() {

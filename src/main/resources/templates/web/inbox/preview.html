@@ -34,16 +34,6 @@
     <div class="review-preview">
     <div class="legend" th:if="${row.supported()}">
         <label>
-            <input type="checkbox" checked data-legend="type"/>
-            <span class="legend-swatch highlight-type"></span>
-            <span th:text="#{inbox_legend_type}">Type</span>
-        </label>
-        <label th:each="genre : ${activeGenres}">
-            <input type="checkbox" checked data-legend="genre" th:attr="data-genre-id=${genre.id()}"/>
-            <span class="legend-swatch" th:style="'background-color:' + ${genre.color()}"></span>
-            <span th:text="${genre.name()}">genre</span>
-        </label>
-        <label>
             <input type="checkbox" checked data-legend="date"/>
             <span class="legend-swatch highlight-date"></span>
             <span th:text="#{inbox_legend_dates}">Dates</span>
@@ -59,8 +49,8 @@
             <img th:src="@{'/inbox/file/' + ${row.encodedPath()}}"
                  th:alt="${row.relativePath()}"/>
             <div th:each="h : ${highlights}" th:if="${h.page() == 1}"
-                 th:class="'highlight highlight-' + ${h.kind()}"
-                 th:attr="data-genre=${h.genreId()}, data-date=${h.dateValue()}"
+                 th:class="'highlight highlight-' + ${h.kind()} + (${h.visibleByDefault()} ? '' : ' highlight-hidden')"
+                 th:attr="data-genre=${h.genreId()}, data-date=${h.dateValue()}, data-candidate=${h.candidateKey()}"
                  th:style="|left:${h.rectangle().x0() * 100}%; top:${h.rectangle().y0() * 100}%; width:${(h.rectangle().x1() - h.rectangle().x0()) * 100}%; height:${(h.rectangle().y1() - h.rectangle().y0()) * 100}%; ${h.color() != null ? 'background-color:' + h.color() + ';' : ''}|">
             </div>
         </div>
@@ -68,8 +58,8 @@
                   th:if="${row.format().name() == 'PDF'}"
                   th:id="'highlights-page-' + ${pageNumber}">
             <div th:each="h : ${highlights}" th:if="${h.page() == pageNumber}"
-                 th:class="'highlight highlight-' + ${h.kind()}"
-                 th:attr="data-genre=${h.genreId()}, data-date=${h.dateValue()}"
+                 th:class="'highlight highlight-' + ${h.kind()} + (${h.visibleByDefault()} ? '' : ' highlight-hidden')"
+                 th:attr="data-genre=${h.genreId()}, data-date=${h.dateValue()}, data-candidate=${h.candidateKey()}"
                  th:style="|left:${h.rectangle().x0() * 100}%; top:${h.rectangle().y0() * 100}%; width:${(h.rectangle().x1() - h.rectangle().x0()) * 100}%; height:${(h.rectangle().y1() - h.rectangle().y0()) * 100}%; ${h.color() != null ? 'background-color:' + h.color() + ';' : ''}|">
             </div>
         </template>
@@ -112,12 +102,19 @@
 
         document.querySelectorAll('.legend input[type=checkbox]').forEach((checkbox) => {
             checkbox.addEventListener('change', () => {
-                const selector =
-                    checkbox.dataset.legend === 'genre'
-                        ? '.highlight-tag[data-genre="' + checkbox.dataset.genreId + '"]'
-                        : '.highlight-' + checkbox.dataset.legend;
-                document.querySelectorAll(selector).forEach((highlight) => {
+                document.querySelectorAll('.highlight-' + checkbox.dataset.legend).forEach((highlight) => {
                     highlight.classList.toggle('highlight-hidden', !checkbox.checked);
+                });
+            });
+        });
+
+        document.querySelectorAll('.candidate-badge').forEach((badge) => {
+            badge.addEventListener('click', () => {
+                const selector =
+                    '.highlight-' + badge.dataset.kind + '[data-candidate="' + CSS.escape(badge.dataset.candidate) + '"]';
+                const shown = badge.classList.toggle('candidate-badge-active');
+                document.querySelectorAll(selector).forEach((highlight) => {
+                    highlight.classList.toggle('highlight-hidden', !shown);
                 });
             });
         });
@@ -143,8 +140,8 @@
                             <sl:select-item th:each="candidate : ${proposition.typeCandidates()}"
                                             th:value="${candidate.name()}"
                                             th:selected="${candidate.name() == proposition.selectedType()}"
-                                            th:text="${candidate.name()} + ' (' + ${candidate.matchCount()} + ')'">
-                                Facture (1)
+                                            th:text="${candidate.name()}">
+                                Facture
                             </sl:select-item>
                         </sl:select-group>
                         <sl:select-group th:if="${!otherActiveTypeNames.isEmpty()}" th:attr="label=#{inbox_group_others}">
@@ -154,12 +151,26 @@
                             </sl:select-item>
                         </sl:select-group>
                     </sl:select>
+                    <sl:button type="button" size="icon-xs" variant="ghost" th:disabled="${selectedTypeDefinition == null}"
+                               command="show-modal" commandfor="edit-type" th:attr="aria-label=#{definitions_action_edit}">
+                        <sl:icon name="pencil"/>
+                    </sl:button>
                     <sl:button type="button" size="icon-xs" variant="ghost"
                                command="show-modal" commandfor="create-type" th:attr="aria-label=#{types_create}">
                         <sl:icon name="plus"/>
                     </sl:button>
                 </div>
             </sl:field>
+            <div class="candidate-badges" th:if="${!proposition.typeCandidates().isEmpty()}">
+                <sl:badge th:each="candidate : ${proposition.typeCandidates()}"
+                          class="candidate-badge"
+                          th:classappend="${candidate.name() == proposition.selectedType()} ? 'candidate-badge-active' : ''"
+                          style="--badge-bg: #f59e0b"
+                          th:attr="data-kind='type', data-candidate=${candidate.name()}"
+                          th:text="${candidate.name()} + ' (' + ${candidate.matchCount()} + ')'">
+                    Facture (1)
+                </sl:badge>
+            </div>
         </form>
         <sl:dialog th:if="${row.supported()}" id="create-type">
             <sl:dialog-header>
@@ -180,6 +191,33 @@
                     </sl:field-group>
                     <sl:dialog-footer>
                         <sl:button type="button" variant="outline" command="close" commandfor="create-type" th:text="#{inbox_tag_cancel}">
+                            Annuler
+                        </sl:button>
+                        <sl:button type="submit" th:text="#{definitions_action_save}">Enregistrer</sl:button>
+                    </sl:dialog-footer>
+                </form>
+            </sl:dialog-body>
+        </sl:dialog>
+        <sl:dialog th:if="${row.supported() and selectedTypeDefinition != null}" id="edit-type">
+            <sl:dialog-header>
+                <sl:dialog-title th:text="#{definitions_action_edit}">Modifier</sl:dialog-title>
+            </sl:dialog-header>
+            <sl:dialog-body>
+                <form method="post" th:action="@{'/inbox/types/' + ${selectedTypeDefinition.id()} + '/update'}">
+                    <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
+                    <sl:field-group>
+                        <sl:field>
+                            <sl:field-label th:text="#{definitions_column_name}">Nom</sl:field-label>
+                            <input class="input" type="text" name="name" required th:value="${selectedTypeDefinition.name()}"/>
+                        </sl:field>
+                        <sl:field>
+                            <sl:field-label th:text="#{types_column_keywords}">Mots-clés</sl:field-label>
+                            <input class="input" type="text" name="keywords"
+                                   th:value="${#strings.listJoin(selectedTypeDefinition.keywords(), ', ')}"/>
+                        </sl:field>
+                    </sl:field-group>
+                    <sl:dialog-footer>
+                        <sl:button type="button" variant="outline" command="close" commandfor="edit-type" th:text="#{inbox_tag_cancel}">
                             Annuler
                         </sl:button>
                         <sl:button type="submit" th:text="#{definitions_action_save}">Enregistrer</sl:button>
@@ -223,12 +261,28 @@
                             </sl:select-group>
                         </sl:select>
                         <sl:button type="button" size="icon-xs" variant="ghost"
+                                   th:disabled="${selectedTagByGenreId.get(selection.genreId()) == null}"
+                                   th:attr="commandfor='edit-tag-' + ${selection.genreId()}, aria-label=#{definitions_action_edit}"
+                                   command="show-modal">
+                            <sl:icon name="pencil"/>
+                        </sl:button>
+                        <sl:button type="button" size="icon-xs" variant="ghost"
                                    th:attr="commandfor='create-tag-' + ${selection.genreId()}, aria-label=#{inbox_tag_create}"
                                    command="show-modal">
                             <sl:icon name="plus"/>
                         </sl:button>
                     </div>
                 </sl:field>
+                <div class="candidate-badges" th:if="${!selection.candidates().isEmpty()}">
+                    <sl:badge th:each="candidate : ${selection.candidates()}"
+                              class="candidate-badge"
+                              th:classappend="${candidate.name() == tagDisplayByGenreId.get(selection.genreId())} ? 'candidate-badge-active' : ''"
+                              th:style="'--badge-bg:' + ${genreColorById.get(selection.genreId())}"
+                              th:attr="data-kind='tag', data-candidate=${candidate.id()}"
+                              th:text="${candidate.name()}">
+                        Tag
+                    </sl:badge>
+                </div>
             </form>
             <sl:dialog th:id="'create-tag-' + ${selection.genreId()}">
                 <sl:dialog-header>
@@ -241,7 +295,7 @@
                         <sl:field-group>
                             <sl:field>
                                 <sl:field-label th:text="#{inbox_tag_name_label}">Nom</sl:field-label>
-                                <input class="input" type="text" name="name" required th:value="${tagDisplayByGenreId.get(selection.genreId())}"/>
+                                <input class="input" type="text" name="name" required/>
                             </sl:field>
                             <sl:field>
                                 <sl:field-label th:text="#{inbox_tag_search_values_label}">Valeurs de recherche</sl:field-label>
@@ -255,6 +309,40 @@
                                 Annuler
                             </sl:button>
                             <sl:button type="submit" th:text="#{inbox_tag_save}">
+                                Enregistrer
+                            </sl:button>
+                        </sl:dialog-footer>
+                    </form>
+                </sl:dialog-body>
+            </sl:dialog>
+            <sl:dialog th:if="${selectedTagByGenreId.get(selection.genreId()) != null}" th:id="'edit-tag-' + ${selection.genreId()}">
+                <sl:dialog-header>
+                    <sl:dialog-title th:text="#{definitions_action_edit}">Modifier</sl:dialog-title>
+                </sl:dialog-header>
+                <sl:dialog-body>
+                    <form method="post"
+                          th:action="@{'/inbox/tags/' + ${selectedTagByGenreId.get(selection.genreId()).id()} + '/update'}">
+                        <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
+                        <input type="hidden" name="genreId" th:value="${selection.genreId()}"/>
+                        <sl:field-group>
+                            <sl:field>
+                                <sl:field-label th:text="#{inbox_tag_name_label}">Nom</sl:field-label>
+                                <input class="input" type="text" name="name" required
+                                       th:value="${selectedTagByGenreId.get(selection.genreId()).name()}"/>
+                            </sl:field>
+                            <sl:field>
+                                <sl:field-label th:text="#{inbox_tag_search_values_label}">Valeurs de recherche</sl:field-label>
+                                <input class="input" type="text" name="searchValues" required
+                                       th:value="${#strings.listJoin(selectedTagByGenreId.get(selection.genreId()).searchValues().alternatives().get(0), ', ')}"/>
+                            </sl:field>
+                        </sl:field-group>
+                        <sl:dialog-footer>
+                            <sl:button type="button" variant="outline" command="close"
+                                       th:attr="commandfor='edit-tag-' + ${selection.genreId()}"
+                                       th:text="#{inbox_tag_cancel}">
+                                Annuler
+                            </sl:button>
+                            <sl:button type="submit" th:text="#{definitions_action_save}">
                                 Enregistrer
                             </sl:button>
                         </sl:dialog-footer>

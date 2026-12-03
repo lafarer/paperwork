@@ -92,6 +92,21 @@ public class ReviewService {
     return definitionsStore.current().activeTags().stream().filter(tag -> tag.genreId().equals(genreId)).toList();
   }
 
+  /** The tag actually selected for this genre, if any, to prefill its "edit" dialog. */
+  public Optional<Tag> selectedTagOf(GenreSelection selection) {
+    String value = selection.selectedValue();
+    if (value == null) {
+      return Optional.empty();
+    }
+    return definitionsStore.current().tagById(value).filter(tag -> tag.genreId().equals(selection.genreId()));
+  }
+
+  /** The type actually selected, by name, if any, to prefill its "edit" dialog. */
+  public Optional<Type> selectedTypeOf(Proposition proposition) {
+    String name = proposition.selectedType();
+    return name == null ? Optional.empty() : definitionsStore.current().typeByName(name);
+  }
+
   /** The tag's name when the selection resolves to an actual tag of its genre, otherwise the free text/id as-is, for display in the review. */
   public String tagDisplayValue(GenreSelection selection) {
     String value = selection.selectedValue();
@@ -131,18 +146,20 @@ public class ReviewService {
 
     List<Highlight> highlights = new ArrayList<>();
     for (TypeCandidate candidate : proposition.typeCandidates()) {
+      boolean selected = candidate.name().equals(proposition.selectedType());
       for (TextPosition position : candidate.positions()) {
         for (Rectangle rectangle : text.rectanglesOf(position)) {
-          highlights.add(Highlight.type(position.page(), rectangle));
+          highlights.add(Highlight.type(position.page(), rectangle, candidate.name(), selected));
         }
       }
     }
     for (GenreSelection selection : proposition.tagSelections()) {
       String color = definitions.genreById(selection.genreId()).map(Genre::color).orElse(null);
       for (TagCandidate candidate : selection.candidates()) {
+        boolean selected = candidate.id().equals(selection.selectedValue());
         for (TextPosition position : candidate.positions()) {
           for (Rectangle rectangle : text.rectanglesOf(position)) {
-            highlights.add(Highlight.tag(position.page(), rectangle, selection.genreId(), color));
+            highlights.add(Highlight.tag(position.page(), rectangle, selection.genreId(), color, candidate.id(), selected));
           }
         }
       }

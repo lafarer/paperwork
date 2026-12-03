@@ -5,21 +5,25 @@ import java.time.LocalDate;
 
 /**
  * One highlighted rectangle in the preview (analyse-fonctionnelle.md 6.2): {@code kind} is
- * {@code "type"}, {@code "tag"} or {@code "date"}, matching a CSS class and a legend entry.
- * {@code genreId}/{@code color} are set only for a {@code "tag"} highlight (its genre's own
- * color); {@code dateValue} only for a {@code "date"} highlight, read back when it is clicked.
+ * {@code "type"}, {@code "tag"} or {@code "date"}, matching a CSS class. {@code genreId}/{@code
+ * color} are set only for a {@code "tag"} highlight (its genre's own color); {@code dateValue}
+ * only for a {@code "date"} highlight, read back when it is clicked. {@code candidateKey}
+ * identifies which candidate badge toggles this highlight (the type's own name, or the tag's id);
+ * {@code visibleByDefault} is true for the one the review already has selected, and always for a
+ * date (clicking a date highlight, not a badge, is how a date gets picked).
  */
-public record Highlight(int page, Rectangle rectangle, String kind, String genreId, String color, LocalDate dateValue) {
+public record Highlight(
+    int page, Rectangle rectangle, String kind, String genreId, String color, String candidateKey, boolean visibleByDefault, LocalDate dateValue) {
 
-  public static Highlight type(int page, Rectangle rectangle) {
-    return new Highlight(page, rectangle, "type", null, null, null);
+  public static Highlight type(int page, Rectangle rectangle, String typeName, boolean visibleByDefault) {
+    return new Highlight(page, rectangle, "type", null, null, typeName, visibleByDefault, null);
   }
 
-  public static Highlight tag(int page, Rectangle rectangle, String genreId, String color) {
-    return new Highlight(page, rectangle, "tag", genreId, color, null);
+  public static Highlight tag(int page, Rectangle rectangle, String genreId, String color, String tagId, boolean visibleByDefault) {
+    return new Highlight(page, rectangle, "tag", genreId, color, tagId, visibleByDefault, null);
   }
 
   public static Highlight date(int page, Rectangle rectangle, LocalDate dateValue) {
-    return new Highlight(page, rectangle, "date", null, null, dateValue);
+    return new Highlight(page, rectangle, "date", null, null, null, true, dateValue);
   }
 }
