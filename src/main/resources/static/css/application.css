@@ -61,6 +61,18 @@
     gap: 0.35rem;
 }
 
+.field-inline {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.field-inline sl-select,
+.field-inline select {
+    flex: 1;
+    min-width: 0;
+}
+
 .tag-genre-block {
     padding-block-end: 1rem;
 }

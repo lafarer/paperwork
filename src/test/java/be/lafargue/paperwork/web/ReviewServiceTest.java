@@ -105,6 +105,31 @@ class ReviewServiceTest {
   }
 
   @Test
+  void createTypeSavesItsKeywordsAndSelectsItForTheCurrentDocument() throws IOException {
+    analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("Rien a voir"), Instant.now()));
+
+    Proposition proposition = reviewService.createType("sha-1", "Avis d'echeance", "echeance, avis");
+
+    Type created = definitionsStore.current().types().get(0);
+    assertThat(created.id()).isEqualTo("avis-d-echeance");
+    assertThat(created.keywords()).containsExactly("echeance", "avis");
+    assertThat(proposition.selectedType()).isEqualTo("Avis d'echeance");
+    assertThat(usageStore.find("avis-d-echeance").orElseThrow().createdAt()).isEqualTo(Instant.parse("2026-12-02T10:00:00Z"));
+  }
+
+  @Test
+  void createTypeOfAnExistingNameReusesItInsteadOfDuplicating() throws IOException {
+    definitionsStore.save(
+        new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture"), true))));
+    analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("Rien a voir"), Instant.now()));
+
+    reviewService.createType("sha-1", "Facture", "invoice");
+
+    assertThat(definitionsStore.current().types()).hasSize(1);
+    assertThat(definitionsStore.current().types().get(0).keywords()).containsExactly("facture");
+  }
+
+  @Test
   void clearingTheTypeSavesANullChoice() throws IOException {
     analysisStore.save(
         Analysis.extracted("sha-1", "facture.pdf", textOf("Rien a voir"), Instant.now())

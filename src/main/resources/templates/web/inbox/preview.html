@@ -126,27 +126,67 @@
     <span th:replace="~{web/inbox/status :: status}"></span>
 
     <div id="type-section" th:fragment="typeChoice">
+        <sl:alert th:if="${typeError != null}" variant="destructive">
+            <sl:alert-description th:text="${typeError}">message</sl:alert-description>
+        </sl:alert>
         <form th:if="${row.supported()}">
             <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
             <sl:field>
                 <sl:field-label th:text="#{inbox_type_label}">Type</sl:field-label>
-                <input class="input" type="text" name="type" list="active-types"
-                       th:value="${proposition.selectedType()}"
-                       th:attr="hx-post=@{/inbox/choose-type}"
-                       hx-trigger="change" hx-include="closest form"
-                       hx-target="closest #type-section" hx-swap="outerHTML"/>
-                <datalist id="active-types">
-                    <option th:each="name : ${activeTypeNames}" th:value="${name}"></option>
-                </datalist>
+                <div class="field-inline">
+                    <sl:select name="type"
+                               th:attr="hx-post=@{/inbox/choose-type}"
+                               hx-trigger="change" hx-include="closest form"
+                               hx-target="closest #type-section" hx-swap="outerHTML">
+                        <sl:select-item value="" th:selected="${proposition.selectedType() == null}" th:text="#{inbox_select_none}">—</sl:select-item>
+                        <sl:select-group th:if="${!proposition.typeCandidates().isEmpty()}" th:attr="label=#{inbox_group_candidates}">
+                            <sl:select-item th:each="candidate : ${proposition.typeCandidates()}"
+                                            th:value="${candidate.name()}"
+                                            th:selected="${candidate.name() == proposition.selectedType()}"
+                                            th:text="${candidate.name()} + ' (' + ${candidate.matchCount()} + ')'">
+                                Facture (1)
+                            </sl:select-item>
+                        </sl:select-group>
+                        <sl:select-group th:if="${!otherActiveTypeNames.isEmpty()}" th:attr="label=#{inbox_group_others}">
+                            <sl:select-item th:each="name : ${otherActiveTypeNames}" th:value="${name}"
+                                            th:selected="${name == proposition.selectedType()}" th:text="${name}">
+                                Autre
+                            </sl:select-item>
+                        </sl:select-group>
+                    </sl:select>
+                    <sl:button type="button" size="icon-xs" variant="ghost"
+                               command="show-modal" commandfor="create-type" th:attr="aria-label=#{types_create}">
+                        <sl:icon name="plus"/>
+                    </sl:button>
+                </div>
             </sl:field>
-            <p th:if="${!proposition.typeCandidates().isEmpty()}">
-                <span th:text="#{inbox_type_candidates}">Candidats détectés :</span>
-                <sl:badge th:each="candidate : ${proposition.typeCandidates()}"
-                          th:text="${candidate.name()} + ' (' + ${candidate.matchCount()} + ')'">
-                    Facture (1)
-                </sl:badge>
-            </p>
         </form>
+        <sl:dialog th:if="${row.supported()}" id="create-type">
+            <sl:dialog-header>
+                <sl:dialog-title th:text="#{types_create}">Créer un type</sl:dialog-title>
+            </sl:dialog-header>
+            <sl:dialog-body>
+                <form method="post" th:action="@{/inbox/types}">
+                    <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
+                    <sl:field-group>
+                        <sl:field>
+                            <sl:field-label th:text="#{definitions_column_name}">Nom</sl:field-label>
+                            <input class="input" type="text" name="name" required/>
+                        </sl:field>
+                        <sl:field>
+                            <sl:field-label th:text="#{types_column_keywords}">Mots-clés</sl:field-label>
+                            <input class="input" type="text" name="keywords"/>
+                        </sl:field>
+                    </sl:field-group>
+                    <sl:dialog-footer>
+                        <sl:button type="button" variant="outline" command="close" commandfor="create-type" th:text="#{inbox_tag_cancel}">
+                            Annuler
+                        </sl:button>
+                        <sl:button type="submit" th:text="#{definitions_action_save}">Enregistrer</sl:button>
+                    </sl:dialog-footer>
+                </form>
+            </sl:dialog-body>
+        </sl:dialog>
     </div>
 
     <div id="tag-section" th:fragment="tagChoice">
@@ -159,28 +199,36 @@
                 <input type="hidden" name="genreId" th:value="${selection.genreId()}"/>
                 <sl:field>
                     <sl:field-label th:text="${selection.genreName()}">genre</sl:field-label>
-                    <sl:input-group>
-                        <sl:input-group-input type="text" name="value"
-                               th:value="${tagDisplayByGenreId.get(selection.genreId())}"
-                               th:attr="list='tag-candidates-' + ${selection.genreId()}, hx-post=@{/inbox/choose-tag}"
-                               hx-trigger="change" hx-include="closest form"
-                               hx-target="closest #tag-section" hx-swap="outerHTML"/>
-                        <datalist th:id="'tag-candidates-' + ${selection.genreId()}">
-                            <option th:each="candidate : ${selection.candidates()}" th:value="${candidate.name()}"></option>
-                        </datalist>
-                        <sl:input-group-addon align="inline-end">
-                            <sl:input-group-button type="button" size="icon-xs"
-                                    th:attr="commandfor='create-tag-' + ${selection.genreId()}, aria-label=#{inbox_tag_create}"
-                                    command="show-modal">
-                                <sl:icon name="plus"/>
-                            </sl:input-group-button>
-                        </sl:input-group-addon>
-                    </sl:input-group>
+                    <div class="field-inline">
+                        <sl:select name="value"
+                                   th:attr="hx-post=@{/inbox/choose-tag}"
+                                   hx-trigger="change" hx-include="closest form"
+                                   hx-target="closest #tag-section" hx-swap="outerHTML">
+                            <sl:select-item value="" th:selected="${tagDisplayByGenreId.get(selection.genreId()) == null}"
+                                            th:text="#{inbox_select_none}">—</sl:select-item>
+                            <sl:select-group th:if="${!selection.candidates().isEmpty()}" th:attr="label=#{inbox_group_candidates}">
+                                <sl:select-item th:each="candidate : ${selection.candidates()}" th:value="${candidate.name()}"
+                                                th:selected="${candidate.name() == tagDisplayByGenreId.get(selection.genreId())}"
+                                                th:text="${candidate.name()}">
+                                    Tag
+                                </sl:select-item>
+                            </sl:select-group>
+                            <sl:select-group th:if="${!otherTagsByGenreId.get(selection.genreId()).isEmpty()}"
+                                             th:attr="label=#{inbox_group_others}">
+                                <sl:select-item th:each="tag : ${otherTagsByGenreId.get(selection.genreId())}" th:value="${tag.name()}"
+                                                th:selected="${tag.name() == tagDisplayByGenreId.get(selection.genreId())}"
+                                                th:text="${tag.name()}">
+                                    Autre
+                                </sl:select-item>
+                            </sl:select-group>
+                        </sl:select>
+                        <sl:button type="button" size="icon-xs" variant="ghost"
+                                   th:attr="commandfor='create-tag-' + ${selection.genreId()}, aria-label=#{inbox_tag_create}"
+                                   command="show-modal">
+                            <sl:icon name="plus"/>
+                        </sl:button>
+                    </div>
                 </sl:field>
-                <p th:if="${!selection.candidates().isEmpty()}">
-                    <span th:text="#{inbox_tag_candidates}">Candidats détectés :</span>
-                    <sl:badge th:each="candidate : ${selection.candidates()}" th:text="${candidate.name()}">Tag</sl:badge>
-                </p>
             </form>
             <sl:dialog th:id="'create-tag-' + ${selection.genreId()}">
                 <sl:dialog-header>

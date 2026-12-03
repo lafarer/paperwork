@@ -87,6 +87,11 @@ public class ReviewService {
     return definitionsStore.current().activeGenres();
   }
 
+  /** The active tags of one genre, for the "autres tags" group of the review's select (backlog.md tranche 10 follow-up). */
+  public List<Tag> activeTagsOfGenre(String genreId) {
+    return definitionsStore.current().activeTags().stream().filter(tag -> tag.genreId().equals(genreId)).toList();
+  }
+
   /** The tag's name when the selection resolves to an actual tag of its genre, otherwise the free text/id as-is, for display in the review. */
   public String tagDisplayValue(GenreSelection selection) {
     String value = selection.selectedValue();
@@ -239,6 +244,12 @@ public class ReviewService {
     return chooseTag(sha256, genreId, newTag.id());
   }
 
+  /** Creates a type with its keywords from the review's dialog, and selects it for this document. */
+  public Proposition createType(String sha256, String typeName, String keywordsInput) throws IOException {
+    resolveOrCreateType(typeName, parseIdList(keywordsInput));
+    return chooseType(sha256, typeName);
+  }
+
   /** Whether a draft rule's "contient" condition matches this document and how many others in the inbox. */
   public RuleTestResult testRule(String sha256, String containsInput) {
     String typeName = propositionFor(sha256).selectedType();
@@ -343,13 +354,17 @@ public class ReviewService {
   }
 
   private String resolveOrCreateType(String typedName) throws IOException {
+    return resolveOrCreateType(typedName, List.of());
+  }
+
+  private String resolveOrCreateType(String typedName, List<String> keywords) throws IOException {
     Definitions definitions = definitionsStore.current();
     Optional<Type> existing =
         definitions.activeTypes().stream().filter(type -> type.name().equalsIgnoreCase(typedName)).findFirst();
     if (existing.isPresent()) {
       return existing.get().name();
     }
-    Type newType = new Type(Slugifier.slugify(typedName), typedName, List.of(), true);
+    Type newType = new Type(Slugifier.slugify(typedName), typedName, keywords, true);
     List<Type> updatedTypes = new ArrayList<>(definitions.types());
     updatedTypes.add(newType);
     definitionsStore.save(

@@ -1,8 +1,11 @@
 package be.lafargue.paperwork.web;
 
 import be.lafargue.paperwork.archiving.ArchivingService;
+import be.lafargue.paperwork.core.definitions.Tag;
 import be.lafargue.paperwork.core.detection.GenreSelection;
 import be.lafargue.paperwork.core.detection.Proposition;
+import be.lafargue.paperwork.core.detection.TagCandidate;
+import be.lafargue.paperwork.core.detection.TypeCandidate;
 import be.lafargue.paperwork.core.document.DocumentFormat;
 import be.lafargue.paperwork.extraction.ExtractionQueue;
 import be.lafargue.paperwork.inbox.InboxEntry;
@@ -18,6 +21,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
@@ -104,6 +108,7 @@ public class InboxController {
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
     model.addAttribute("proposition", proposition);
     model.addAttribute("activeTypeNames", reviewService.activeTypeNames());
+    model.addAttribute("otherActiveTypeNames", otherActiveTypeNames(proposition));
     return "web/inbox/preview :: typeChoiceResponse";
   }
 
@@ -147,7 +152,29 @@ public class InboxController {
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
     model.addAttribute("proposition", proposition);
     model.addAttribute("tagDisplayByGenreId", tagDisplayByGenreId(proposition));
+    model.addAttribute("otherTagsByGenreId", otherTagsByGenreId(proposition));
     return "web/inbox/preview :: tagChoiceResponse";
+  }
+
+  @PostMapping("/inbox/types")
+  public String createType(
+      @RequestParam String relativePath,
+      @RequestParam String name,
+      @RequestParam(required = false) String keywords,
+      Model model) {
+    InboxEntry entry = entryOf(relativePath);
+    try {
+      reviewService.createType(entry.sha256(), name, keywords);
+    } catch (IllegalArgumentException | IllegalStateException e) {
+      model.addAttribute("typeError", e.getMessage());
+    } catch (IOException e) {
+      log.warn("Could not save the new type for {}", relativePath, e);
+      model.addAttribute("typeError", "Could not save the type, please try again.");
+    }
+    model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
+    addProposition(model, entry);
+    addHighlights(model, entry);
+    return "web/inbox/preview";
   }
 
   @PostMapping("/inbox/tags")
@@ -308,7 +335,9 @@ public class InboxController {
     Proposition proposition = reviewService.propositionFor(entry.sha256());
     model.addAttribute("proposition", proposition);
     model.addAttribute("activeTypeNames", reviewService.activeTypeNames());
+    model.addAttribute("otherActiveTypeNames", otherActiveTypeNames(proposition));
     model.addAttribute("tagDisplayByGenreId", tagDisplayByGenreId(proposition));
+    model.addAttribute("otherTagsByGenreId", otherTagsByGenreId(proposition));
   }
 
   /** The name to show in each genre's tag input: the resolved tag's name, not its raw id (backlog.md tranche 10 follow-up). */
@@ -318,6 +347,24 @@ public class InboxController {
       display.put(selection.genreId(), reviewService.tagDisplayValue(selection));
     }
     return display;
+  }
+
+  /** Active types not already shown as a detected candidate, for the select's "autres" group. */
+  private List<String> otherActiveTypeNames(Proposition proposition) {
+    Set<String> candidateNames = proposition.typeCandidates().stream().map(TypeCandidate::name).collect(Collectors.toSet());
+    return reviewService.activeTypeNames().stream().filter(name -> !candidateNames.contains(name)).toList();
+  }
+
+  /** Active tags of each genre not already shown as a detected candidate, for the select's "autres" group. */
+  private Map<String, List<Tag>> otherTagsByGenreId(Proposition proposition) {
+    Map<String, List<Tag>> others = new HashMap<>();
+    for (GenreSelection selection : proposition.tagSelections()) {
+      Set<String> candidateIds = selection.candidates().stream().map(TagCandidate::id).collect(Collectors.toSet());
+      others.put(
+          selection.genreId(),
+          reviewService.activeTagsOfGenre(selection.genreId()).stream().filter(tag -> !candidateIds.contains(tag.id())).toList());
+    }
+    return others;
   }
 
   private void addHighlights(Model model, InboxEntry entry) {

@@ -595,6 +595,37 @@ class InboxControllerTest {
   }
 
   @Test
+  void createTypeSavesItAndRendersTheReview() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
+
+    mockMvc
+        .perform(
+            post("/inbox/types")
+                .param("relativePath", "facture.pdf")
+                .param("name", "Avis d'echeance")
+                .param("keywords", "echeance, avis"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("facture.pdf")));
+
+    verify(reviewService).createType("abc123", "Avis d'echeance", "echeance, avis");
+  }
+
+  @Test
+  void createTypeShowsAnErrorWhenItFails() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
+    willThrow(new IllegalArgumentException("boom")).given(reviewService).createType("abc123", "Facture", null);
+
+    mockMvc
+        .perform(post("/inbox/types").param("relativePath", "facture.pdf").param("name", "Facture"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("boom")));
+  }
+
+  @Test
   void createTagSavesItAndRendersTheReview() throws Exception {
     given(inboxScanner.entries())
         .willReturn(
