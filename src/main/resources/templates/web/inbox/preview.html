@@ -33,10 +33,11 @@
     <div class="review-layout">
     <div class="review-preview">
     <div class="preview-wrapper" th:if="${row.format() != null}">
-        <div id="pdf-viewer"
-             th:if="${row.format().name() == 'PDF'}"
-             th:attr="data-src=@{'/inbox/file/' + ${row.encodedPath()}}">
-        </div>
+        <iframe id="pdf-viewer" class="pdf-viewer-frame"
+                th:if="${row.format().name() == 'PDF'}"
+                th:src="@{'/pdfjs-viewer/viewer.html'(file=@{'/inbox/file/' + ${row.encodedPath()}})}"
+                title="PDF">
+        </iframe>
         <div class="page-box" th:if="${row.format().name() != 'PDF'}">
             <img th:src="@{'/inbox/file/' + ${row.encodedPath()}}"
                  th:alt="${row.relativePath()}"/>
@@ -79,24 +80,30 @@
     <script type="module" th:if="${row.format() != null}" th:inline="javascript">
         const relativePath = /*[[${row.relativePath()}]]*/ '';
         const chooseDateUrl = /*[[@{/inbox/choose-date}]]*/ '';
+        const pdfFrame = document.getElementById('pdf-viewer');
 
-        document.querySelector('.preview-wrapper').addEventListener('click', (event) => {
-            const highlight = event.target.closest('.highlight-date');
-            if (!highlight) {
-                return;
-            }
+        function selectDate(dateValue) {
             htmx.ajax('POST', chooseDateUrl, {
                 target: '#date-section',
                 swap: 'outerHTML',
-                values: {relativePath, date: highlight.dataset.date},
+                values: {relativePath, date: dateValue},
             });
-        });
+        }
+
+        function onDateHighlightClick(event) {
+            const highlight = event.target.closest('.highlight-date');
+            if (highlight) {
+                selectDate(highlight.dataset.date);
+            }
+        }
+
+        document.querySelector('.preview-wrapper').addEventListener('click', onDateHighlightClick);
 
         // A badge's own "active" class drives its highlight's visibility (architecture.md 6.2/6.3).
         // Re-applied after every candidate-badges swap (choosing a type/tag/date re-renders its own
         // badges with a fresh default), not just on a manual badge click, so the preview always
-        // matches the badges currently shown - including inside not-yet-rendered PDF pages, kept as
-        // <template>s until scrolled into view.
+        // matches the badges currently shown - including inside a PDF page pdf.js has not rendered
+        // yet, whose highlights only appear once its own <template> is cloned in (see below).
         function highlightKind(highlight) {
             for (const cls of highlight.classList) {
                 if (cls.startsWith('highlight-') && cls !== 'highlight-hidden') {
@@ -104,6 +111,14 @@
                 }
             }
             return null;
+        }
+
+        function highlightRoots() {
+            const roots = [document];
+            if (pdfFrame && pdfFrame.contentDocument) {
+                roots.push(pdfFrame.contentDocument);
+            }
+            return roots;
         }
 
         function syncHighlights() {
@@ -118,7 +133,7 @@
                 }
                 highlight.classList.toggle('highlight-hidden', !active.has(kind + '::' + highlight.dataset.candidate));
             };
-            document.querySelectorAll('.highlight[data-candidate]').forEach(apply);
+            highlightRoots().forEach((root) => root.querySelectorAll('.highlight[data-candidate]').forEach(apply));
             document.querySelectorAll('template').forEach((template) => {
                 template.content.querySelectorAll('.highlight[data-candidate]').forEach(apply);
             });
@@ -136,6 +151,25 @@
         });
 
         new MutationObserver(syncHighlights).observe(reviewMetadata, {childList: true, subtree: true});
+
+        // The PDF pages render inside pdf.js's own viewer (vendored under /pdfjs-viewer, see
+        // docs/architecture.md 6.3): each page's own <template id="highlights-page-N"> (rendered
+        // server-side alongside this script) is cloned into its page container as pdf.js renders
+        // it, same-origin so no postMessage is needed to reach into the iframe.
+        if (pdfFrame) {
+            pdfFrame.addEventListener('load', () => {
+                const frameDocument = pdfFrame.contentDocument;
+                frameDocument.addEventListener('click', onDateHighlightClick);
+                pdfFrame.contentWindow.PDFViewerApplication.eventBus.on('pagerendered', ({pageNumber, source}) => {
+                    const template = document.getElementById('highlights-page-' + pageNumber);
+                    if (template) {
+                        source.div.appendChild(template.content.cloneNode(true));
+                    }
+                    syncHighlights();
+                });
+            });
+        }
+
         syncHighlights();
     </script>
 
@@ -651,34 +685,6 @@
     <div th:replace="~{::tagChoice(oob=true)}"></div>
 </th:block>
 
-<th:block th:fragment="scripts" th:if="${row.format() != null and row.format().name() == 'PDF'}">
-    <script type="module" th:inline="javascript">
-        import * as pdfjsLib from /*[[@{/webjars/pdfjs-dist/build/pdf.mjs}]]*/ '';
-
-        pdfjsLib.GlobalWorkerOptions.workerSrc = /*[[@{/webjars/pdfjs-dist/build/pdf.worker.mjs}]]*/ '';
-
-        const container = document.getElementById('pdf-viewer');
-
-        (async () => {
-            const pdf = await pdfjsLib.getDocument({url: container.dataset.src}).promise;
-            for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
-                const page = await pdf.getPage(pageNumber);
-                const viewport = page.getViewport({scale: 1.5});
-                const canvas = document.createElement('canvas');
-                canvas.width = viewport.width;
-                canvas.height = viewport.height;
-                const pageBox = document.createElement('div');
-                pageBox.className = 'page-box';
-                pageBox.appendChild(canvas);
-                container.appendChild(pageBox);
-                await page.render({canvasContext: canvas.getContext('2d'), viewport}).promise;
-                const highlights = document.getElementById('highlights-page-' + pageNumber);
-                if (highlights) {
-                    pageBox.appendChild(highlights.content.cloneNode(true));
-                }
-            }
-        })();
-    </script>
-</th:block>
+<th:block th:fragment="scripts"></th:block>
 </body>
 </html>

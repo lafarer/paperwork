@@ -8,6 +8,7 @@ Application qui classe, renomme et range la paperasse d'un foyer : inbox → rev
   C'est la référence : si le code doit s'en écarter, propose d'abord la modification du document.
 - `docs/architecture.md` : structure du code et décisions techniques.
 - `docs/backlog.md` : tranches verticales et leur statut.
+- `docs/pdfjs-viewer.md` : viewer PDF vendoré (pdf.js complet) et procédure de mise à jour de version.
 
 ## Stack
 Java 25, Spring Boot 4, Thymeleaf, Shadleaf, htmx 4. Tesseract en outil externe.
