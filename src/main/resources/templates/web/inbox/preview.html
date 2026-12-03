@@ -259,9 +259,15 @@
                         </sl:field-description>
                     </sl:field>
                 </form>
-                <p th:if="${row.supported() and proposition.ruleCandidates().isEmpty()}" th:text="#{inbox_rule_fallback(${fallbackPreview})}">
-                    Aucune règle ne convient, repli vers divers/a-classer/2026-10-15_facture.
-                </p>
+                <div class="rule-fallback" th:if="${row.supported() and proposition.ruleCandidates().isEmpty()}">
+                    <p th:text="#{inbox_rule_fallback(${fallbackPreview})}">
+                        Aucune règle ne convient, repli vers divers/a-classer/2026-10-15_facture.
+                    </p>
+                    <sl:button type="button" size="icon-xs" variant="ghost" th:disabled="${waiting}"
+                               command="show-modal" commandfor="create-rule" th:attr="aria-label=#{inbox_rule_create}">
+                        <sl:icon name="plus"/>
+                    </sl:button>
+                </div>
             </sl:card-content>
         </sl:card>
         <sl:dialog th:if="${row.supported()}" id="create-rule">
