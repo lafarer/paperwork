@@ -166,12 +166,25 @@ public class ArchivingService {
         Arrays.asList(Slugifier.slugify(date.toString()), typeName != null ? Slugifier.slugify(typeName) : null));
   }
 
+  /**
+   * Date tokens have one spelling per supported language (fr/en/nl) since a rule's author may
+   * write in any of them; every genre-derived token, by contrast, has only the one spelling of its
+   * own (slugified) name, which comes from the user (analyse-fonctionnelle.md 4.3).
+   */
   private static Map<String, String> templateValues(
       LocalDate date, String typeName, List<GenreSelection> tagSelections, Definitions definitions) {
     Map<String, String> values = new HashMap<>(Detector.templateValues(typeName, tagSelections, definitions));
-    values.put("date", date.toString());
-    values.put("année", String.valueOf(date.getYear()));
+    putAll(values, date.toString(), "date", "datum");
+    putAll(values, String.valueOf(date.getYear()), "annee", "year", "jaar");
+    putAll(values, String.format("%02d", date.getMonthValue()), "mois", "month", "maand");
+    putAll(values, String.format("%02d", date.getDayOfMonth()), "jour", "day", "dag");
     return values;
+  }
+
+  private static void putAll(Map<String, String> values, String value, String... tokens) {
+    for (String token : tokens) {
+      values.put(token, value);
+    }
   }
 
   /** The current proposition: the user's own choices win over a fresh detection. */

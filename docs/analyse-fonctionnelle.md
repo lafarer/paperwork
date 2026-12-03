@@ -50,7 +50,7 @@ Un type se reconnaît à sa forme, sans connaître l'expéditeur. « Facture » 
 
 ### 3.2 Genre de tag
 
-- **Nom** : il devient le nom de la variable dans les chemins (`{véhicule}`) ;
+- **Nom** : il devient le nom de la variable dans les chemins (`{vehicule}`) ;
 - **couleur** de surlignage dans la prévisualisation ;
 - **actif** : oui ou non.
 
@@ -73,7 +73,7 @@ Les tags servent aux sujets (personnes, habitations, véhicules, comptes), actue
   - **type** ;
   - **contient** : une expression « contient » (voir 3.5) ;
   - **tags précis** : la règle ne convient que si ces tags sont retenus pour le document ;
-- **valeurs demandées** : les genres utilisés dans le chemin ou le nom (`{personne}`, `{véhicule}`). Un genre demandé n'empêche pas la règle de convenir : si aucun tag de ce genre n'est retenu, la review demande la valeur ;
+- **valeurs demandées** : les genres utilisés dans le chemin ou le nom (`{personne}`, `{vehicule}`). Un genre demandé n'empêche pas la règle de convenir : si aucun tag de ce genre n'est retenu, la review demande la valeur ;
 - **chemin** : modèle avec du texte fixe et des valeurs ;
 - **nom** (facultatif) : remplace le modèle par défaut ;
 - **libellé de date préféré** (facultatif) : oriente la présélection de la date, par exemple « Période du » ;
@@ -120,7 +120,7 @@ Chaque partie d'un nom ou d'un chemin est slugifiée, qu'elle vienne d'un tag, d
 
 ### 4.2 Nom de fichier
 
-- **Modèle par défaut** : `{date}_{type}_{émetteur}`, par exemple `2026-10-15_facture_engie.pdf`.
+- **Modèle par défaut** : `{date}_{type}_{emetteur}`, par exemple `2026-10-15_facture_engie.pdf`.
 - **Séparateur entre parties** : l'underscore, qui n'apparaît donc jamais dans une partie.
 - **Date** : toujours `aaaa-mm-jj`. Si le jour est inconnu, on met `01`.
 - **Partie vide** (valeur facultative absente) : la partie et son underscore sont retirés.
@@ -132,13 +132,17 @@ Chaque partie d'un nom ou d'un chemin est slugifiée, qu'elle vienne d'un tag, d
 
 | Valeur | Origine |
 |---|---|
-| `{date}` | date retenue dans la review |
-| `{année}` | année de `{date}` |
+| `{date}` / `{datum}` | date retenue dans la review (`aaaa-mm-jj`) |
+| `{annee}` / `{year}` / `{jaar}` | année de `{date}` (`aaaa`) |
+| `{mois}` / `{month}` / `{maand}` | mois de `{date}` (`mm`) |
+| `{jour}` / `{day}` / `{dag}` | jour de `{date}` (`jj`) |
 | `{type}` | type retenu |
 | `{emetteur}`, `{personne}`, `{habitation}`, `{vehicule}`, `{compte}`, ou tout autre genre | tag retenu, ou valeur saisie dans la review |
 | texte fixe | écrit dans la règle |
 
-Le nom du token est le nom du genre **slugifié** (voir 4.1) : un genre nommé « Émetteur » ou « Véhicule » se référence par `{emetteur}` ou `{vehicule}`, jamais avec la casse ou les accents d'origine.
+Le nom du token est le nom du genre **slugifié** (voir 4.1) : un genre nommé « Émetteur » ou « Véhicule » se référence par `{emetteur}` ou `{vehicule}`, jamais avec la casse ou les accents d'origine, ni avec un caractère diacritique.
+
+Les quatre tokens de date sont les seuls à avoir plusieurs orthographes équivalentes, une par langue de l'application (français, anglais, néerlandais) : une règle peut écrire `{annee}`, `{year}` ou `{jaar}`, au choix, le résultat est identique. Les tokens de genre, eux, n'ont qu'une seule orthographe : celle du nom du genre slugifié, qui vient de l'utilisateur.
 
 Une valeur obligatoire qui manque est demandée dans la review. Une valeur saisie peut être transformée en tag : on indique alors son genre et ses valeurs de recherche.
 
@@ -151,27 +155,27 @@ archive/
 ├── personnes/{personne}/
 │   ├── identite/  sante/  scolarite/  pension/
 │   ├── travail/<employeur>/contrats/
-│   ├── travail/<employeur>/fiches-de-paie/{année}/
-│   ├── abonnements/{émetteur}/
+│   ├── travail/<employeur>/fiches-de-paie/{annee}/
+│   ├── abonnements/{emetteur}/
 │   └── assurances/<type>-<contrat>/
 ├── habitations/{habitation}/
 │   ├── acquisition-bail/  eau/  taxes/
 │   ├── assurances/<type>-<contrat>/
-│   ├── energie/{émetteur}/
-│   ├── abonnements/{émetteur}/
-│   └── travaux-entretien/{année}/
-├── vehicules/{véhicule}/
+│   ├── energie/{emetteur}/
+│   ├── abonnements/{emetteur}/
+│   └── travaux-entretien/{annee}/
+├── vehicules/{vehicule}/
 │   ├── achat/  controle-technique/  taxes/
 │   ├── assurances/<type>-<contrat>/
-│   └── entretien/{année}/
+│   └── entretien/{annee}/
 ├── comptes/{compte}/
 │   ├── contrats/  courriers/
-│   ├── releves/{année}/
+│   ├── releves/{annee}/
 │   └── assurances/<type>-<contrat>/
 └── divers/
-    ├── impots/{année}/
+    ├── impots/{annee}/
     ├── assurances/<type>-<contrat>/
-    ├── abonnements/{émetteur}/
+    ├── abonnements/{emetteur}/
     ├── achats-garanties/  administratif/
     └── a-classer/
 ```
@@ -300,7 +304,7 @@ Le jour est toujours lu avant le mois.
 
 > **Fiches de paie Acme**
 > type Fiche de paie · contient « acme sa » · demande `{personne}` · date préférée « Période du »
-> → `personnes/{personne}/travail/acme/fiches-de-paie/{année}/` · nom `{date}_fiche-de-paie_acme`
+> → `personnes/{personne}/travail/acme/fiches-de-paie/{annee}/` · nom `{date}_fiche-de-paie_acme`
 > → `personnes/jean/travail/acme/fiches-de-paie/2026/2026-03-01_fiche-de-paie_acme.pdf`
 
 > **RC familiale**
@@ -309,7 +313,7 @@ Le jour est toujours lu avant le mois.
 
 > **Recharge de la Kia chez Engie**
 > type Facture · tag précis `Engie` · contient « borne de recharge » · tag précis `Kia EV6`
-> → `vehicules/kia-ev6/entretien/{année}/`
+> → `vehicules/kia-ev6/entretien/{annee}/`
 
 Pour une facture de recharge Engie, les règles « Électricité Engie » et « Recharge de la Kia chez Engie » sont toutes deux valides. La review les propose et l'utilisateur choisit.
 
@@ -358,7 +362,7 @@ Exemple :
     - ["acme sa"]
   demande: [personne]
   date-preferee: "Période du"
-  chemin: "personnes/{personne}/travail/acme/fiches-de-paie/{année}"
+  chemin: "personnes/{personne}/travail/acme/fiches-de-paie/{annee}"
   nom-fichier: "{date}_fiche-de-paie_acme"
 ```
 

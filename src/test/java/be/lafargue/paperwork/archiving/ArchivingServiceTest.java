@@ -166,7 +166,7 @@ class ArchivingServiceTest {
                     "Fiches de paie Acme",
                     "paie",
                     new ContainsExpression(List.of(List.of("acme sa"))),
-                    "personnes/jean/travail/acme/fiches-de-paie/{année}",
+                    "personnes/jean/travail/acme/fiches-de-paie/{annee}",
                     "{date}_fiche-de-paie_acme",
                     true))));
     writeInboxFile("fiche.pdf");
@@ -176,6 +176,52 @@ class ArchivingServiceTest {
 
     assertThat(archivedPath)
         .isEqualTo("personnes/jean/travail/acme/fiches-de-paie/2026/2026-03-01_fiche-de-paie_acme.pdf");
+  }
+
+  @Test
+  void usesTheChosenRulesPathWithTheMonthAndDayOfTheRealDateZeroPadded() throws IOException {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(new Type("facture", "Facture", List.of("facture"), true)),
+            List.of(
+                new Rule(
+                    "eau-swde",
+                    "Eau SWDE",
+                    "facture",
+                    new ContainsExpression(List.of(List.of("swde"))),
+                    "divers/eau/{annee}/{mois}/{jour}",
+                    null,
+                    true))));
+    writeInboxFile("facture.pdf");
+    saveChosenDate("sha-1", "facture.pdf", textOf("Facture SWDE du mois"), LocalDate.of(2026, 3, 5));
+
+    String archivedPath = archivingService.validate("facture.pdf", "sha-1");
+
+    assertThat(archivedPath).isEqualTo("divers/eau/2026/03/05/2026-03-05_facture.pdf");
+  }
+
+  @Test
+  void dateTokensAlsoWorkInTheirEnglishAndDutchSpelling() throws IOException {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(new Type("facture", "Facture", List.of("facture"), true)),
+            List.of(
+                new Rule(
+                    "eau-swde",
+                    "Eau SWDE",
+                    "facture",
+                    new ContainsExpression(List.of(List.of("swde"))),
+                    "divers/eau/{year}/{month}/{day}",
+                    "{datum}_eau",
+                    true))));
+    writeInboxFile("facture.pdf");
+    saveChosenDate("sha-1", "facture.pdf", textOf("Facture SWDE du mois"), LocalDate.of(2026, 3, 5));
+
+    String archivedPath = archivingService.validate("facture.pdf", "sha-1");
+
+    assertThat(archivedPath).isEqualTo("divers/eau/2026/03/05/2026-03-05_eau.pdf");
   }
 
   @Test
