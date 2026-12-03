@@ -167,18 +167,42 @@
         // docs/architecture.md 6.3): each page's own <template id="highlights-page-N"> (rendered
         // server-side alongside this script) is cloned into its page container as pdf.js renders
         // it, same-origin so no postMessage is needed to reach into the iframe.
+        //
+        // This script is a deferred module, so it can run after the iframe has already finished
+        // loading (its own "load" has already fired by the time we'd attach a listener for it) -
+        // wireUpPdfViewer() covers that race by checking for an already-initialized
+        // PDFViewerApplication and injecting highlights into any page it already rendered, in
+        // addition to listening for pages rendered afterwards (pagination, zoom).
         if (pdfFrame) {
-            pdfFrame.addEventListener('load', () => {
-                const frameDocument = pdfFrame.contentDocument;
-                frameDocument.addEventListener('click', onDateHighlightClick);
-                pdfFrame.contentWindow.PDFViewerApplication.eventBus.on('pagerendered', ({pageNumber, source}) => {
-                    const template = document.getElementById('highlights-page-' + pageNumber);
-                    if (template) {
-                        source.div.appendChild(template.content.cloneNode(true));
-                    }
+            function injectHighlights(pageNumber, pageDiv) {
+                const template = document.getElementById('highlights-page-' + pageNumber);
+                if (template && !pageDiv.querySelector('.highlight')) {
+                    pageDiv.appendChild(template.content.cloneNode(true));
+                }
+            }
+
+            function wireUpPdfViewer() {
+                const app = pdfFrame.contentWindow.PDFViewerApplication;
+                if (!app || !app.eventBus) {
+                    return false;
+                }
+                pdfFrame.contentDocument.addEventListener('click', onDateHighlightClick);
+                app.eventBus.on('pagerendered', ({pageNumber, source}) => {
+                    injectHighlights(pageNumber, source.div);
                     syncHighlights();
                 });
-            });
+                (app.pdfViewer?._pages ?? []).forEach((page, index) => {
+                    if (page.div.dataset.loaded === 'true') {
+                        injectHighlights(index + 1, page.div);
+                    }
+                });
+                syncHighlights();
+                return true;
+            }
+
+            if (!wireUpPdfViewer()) {
+                pdfFrame.addEventListener('load', wireUpPdfViewer);
+            }
         }
 
         syncHighlights();
