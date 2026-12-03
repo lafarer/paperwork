@@ -70,6 +70,31 @@
     margin: 0;
 }
 
+.inbox-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.inbox-row-title,
+.inbox-row-meta,
+.inbox-row-rule,
+.inbox-row-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.inbox-row-title span {
+    overflow-wrap: anywhere;
+}
+
+.inbox-row-meta,
+.inbox-row-actions {
+    justify-content: flex-end;
+}
+
 .field-inline .select-wrapper {
     flex: 1 1 auto;
     min-width: 0;

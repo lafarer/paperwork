@@ -187,7 +187,7 @@
     <div id="rule-section" th:fragment="ruleChoice(oob)"
          th:with="waiting=${row.extractionStatus() != null and row.extractionStatus().name() == 'WAITING'}"
          th:attr="hx-swap-oob=${oob} ? 'true' : null">
-        <sl:card>
+        <sl:card size="sm">
             <sl:card-header>
                 <sl:card-title level="2" th:text="#{inbox_rule_label}">Règle</sl:card-title>
                 <sl:card-action th:if="${!proposition.ruleCandidates().isEmpty()}">
@@ -359,7 +359,7 @@
 
     <div id="date-section" th:fragment="dateChoice"
          th:with="waiting=${row.extractionStatus() != null and row.extractionStatus().name() == 'WAITING'}">
-        <sl:card>
+        <sl:card size="sm">
             <sl:card-header>
                 <sl:card-title level="2" th:text="#{inbox_date_label}">Date</sl:card-title>
             </sl:card-header>
@@ -409,7 +409,7 @@
 
     <div id="type-section" th:fragment="typeChoice"
          th:with="waiting=${row.extractionStatus() != null and row.extractionStatus().name() == 'WAITING'}">
-        <sl:card>
+        <sl:card size="sm">
             <sl:card-header>
                 <sl:card-title level="2" th:text="#{inbox_type_label}">Type</sl:card-title>
             </sl:card-header>
@@ -525,7 +525,7 @@
         <sl:alert th:if="${tagError != null}" variant="destructive">
             <sl:alert-description th:text="${tagError}">message</sl:alert-description>
         </sl:alert>
-        <sl:card th:each="selection : ${proposition.tagSelections()}"
+        <sl:card size="sm" th:each="selection : ${proposition.tagSelections()}"
                  th:if="${row.supported() and (proposition.selectedRuleId() == null or requiredGenreIds.contains(selection.genreId()) or selection.selectedValue() != null)}">
             <sl:card-header>
                 <sl:card-title level="2" th:text="${selection.genreName()}">genre</sl:card-title>
