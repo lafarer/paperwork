@@ -62,8 +62,21 @@
     flex: 0 0 auto;
 }
 
-.tag-genre-block {
-    padding-block-end: 1rem;
+#date-section .card-content,
+#rule-section .card-content {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+#date-section .candidate-badges {
+    margin-block-start: 0;
+}
+
+#tag-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
 }
 
 .candidate-badges {

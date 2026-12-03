@@ -92,72 +92,159 @@
             });
         });
 
-        document.querySelectorAll('.candidate-badge').forEach((badge) => {
-            badge.addEventListener('click', () => {
-                const selector =
-                    '.highlight-' + badge.dataset.kind + '[data-candidate="' + CSS.escape(badge.dataset.candidate) + '"]';
-                const shown = badge.classList.toggle('candidate-badge-active');
-                document.querySelectorAll(selector).forEach((highlight) => {
-                    highlight.classList.toggle('highlight-hidden', !shown);
-                });
+        // A badge's own "active" class drives its highlight's visibility (architecture.md 6.2/6.3).
+        // Re-applied after every candidate-badges swap (choosing a type/tag/date re-renders its own
+        // badges with a fresh default), not just on a manual badge click, so the preview always
+        // matches the badges currently shown - including inside not-yet-rendered PDF pages, kept as
+        // <template>s until scrolled into view.
+        function highlightKind(highlight) {
+            for (const cls of highlight.classList) {
+                if (cls.startsWith('highlight-') && cls !== 'highlight-hidden') {
+                    return cls.slice('highlight-'.length);
+                }
+            }
+            return null;
+        }
+
+        function syncHighlights() {
+            const active = new Set();
+            document.querySelectorAll('.candidate-badge.candidate-badge-active').forEach((badge) => {
+                active.add(badge.dataset.kind + '::' + badge.dataset.candidate);
             });
+            const apply = (highlight) => {
+                const kind = highlightKind(highlight);
+                if (!kind || !highlight.dataset.candidate) {
+                    return;
+                }
+                highlight.classList.toggle('highlight-hidden', !active.has(kind + '::' + highlight.dataset.candidate));
+            };
+            document.querySelectorAll('.highlight[data-candidate]').forEach(apply);
+            document.querySelectorAll('template').forEach((template) => {
+                template.content.querySelectorAll('.highlight[data-candidate]').forEach(apply);
+            });
+        }
+
+        const reviewMetadata = document.querySelector('.review-metadata');
+
+        reviewMetadata.addEventListener('click', (event) => {
+            const badge = event.target.closest('.candidate-badge');
+            if (!badge) {
+                return;
+            }
+            badge.classList.toggle('candidate-badge-active');
+            syncHighlights();
         });
+
+        new MutationObserver(syncHighlights).observe(reviewMetadata, {childList: true, subtree: true});
+        syncHighlights();
     </script>
 
     <span th:replace="~{web/inbox/status :: status}"></span>
 
-    <div id="type-section" th:fragment="typeChoice">
-        <sl:alert th:if="${typeError != null}" variant="destructive">
-            <sl:alert-description th:text="${typeError}">message</sl:alert-description>
-        </sl:alert>
-        <form th:if="${row.supported()}">
-            <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
-            <sl:field>
-                <sl:field-label th:text="#{inbox_type_label}">Type</sl:field-label>
-                <div class="field-inline">
-                    <sl:select name="type"
-                               th:attr="hx-post=@{/inbox/choose-type}"
-                               hx-trigger="change" hx-include="closest form"
-                               hx-target="closest #type-section" hx-swap="outerHTML">
-                        <sl:select-item value="" th:selected="${proposition.selectedType() == null}" th:text="#{inbox_select_none}">—</sl:select-item>
-                        <sl:select-group th:if="${!proposition.typeCandidates().isEmpty()}" th:attr="label=#{inbox_group_candidates}">
-                            <sl:select-item th:each="candidate : ${proposition.typeCandidates()}"
-                                            th:value="${candidate.name()}"
-                                            th:selected="${candidate.name() == proposition.selectedType()}"
-                                            th:text="${candidate.name()}">
-                                Facture
-                            </sl:select-item>
-                        </sl:select-group>
-                        <sl:select-group th:if="${!otherActiveTypeNames.isEmpty()}" th:attr="label=#{inbox_group_others}">
-                            <sl:select-item th:each="name : ${otherActiveTypeNames}" th:value="${name}"
-                                            th:selected="${name == proposition.selectedType()}" th:text="${name}">
-                                Autre
-                            </sl:select-item>
-                        </sl:select-group>
-                    </sl:select>
-                    <sl:button type="button" size="icon-xs" variant="ghost" th:disabled="${selectedTypeDefinition == null}"
-                               command="show-modal" commandfor="edit-type" th:attr="aria-label=#{definitions_action_edit}">
-                        <sl:icon name="pencil"/>
-                    </sl:button>
-                    <sl:button type="button" size="icon-xs" variant="ghost"
-                               command="show-modal" commandfor="create-type" th:attr="aria-label=#{types_create}">
-                        <sl:icon name="plus"/>
-                    </sl:button>
-                </div>
-            </sl:field>
-            <div class="candidate-badges" th:if="${!proposition.typeCandidates().isEmpty()}">
-                <th:block th:each="candidate : ${proposition.typeCandidates()}">
-                    <sl:badge th:each="match : ${candidate.keywordMatches()}"
+    <div id="date-section" th:fragment="dateChoice">
+        <sl:card>
+            <sl:card-header>
+                <sl:card-title level="2" th:text="#{inbox_date_label}">Date</sl:card-title>
+            </sl:card-header>
+            <sl:card-content>
+                <form th:if="${row.supported() and !proposition.dateCandidates().isEmpty()}">
+                    <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
+                    <sl:field-set>
+                        <sl:field-legend th:text="#{inbox_date_candidates_label}">Dates détectées</sl:field-legend>
+                        <sl:radio-group>
+                            <sl:label th:each="candidate : ${proposition.dateCandidates()}">
+                                <sl:radio-group-item name="date" th:value="${candidate.date()}"
+                                                      th:checked="${candidate.date() == proposition.selectedDate()}"
+                                                      th:attr="hx-post=@{/inbox/choose-date}"
+                                                      hx-trigger="change" hx-include="closest form"
+                                                      hx-target="closest #date-section" hx-swap="outerHTML"/>
+                                <span th:text="${candidate.date()} + ' (' + (${#strings.isEmpty(candidate.label())} ? '?' : ${candidate.label()}) + ')'">
+                                    2026-10-15 (Date)
+                                </span>
+                            </sl:label>
+                        </sl:radio-group>
+                    </sl:field-set>
+                </form>
+                <div class="candidate-badges" th:if="${row.supported() and !proposition.dateCandidates().isEmpty()}">
+                    <sl:badge th:each="candidate : ${proposition.dateCandidates()}"
                               class="candidate-badge"
-                              th:classappend="${candidate.name() == proposition.selectedType()} ? 'candidate-badge-active' : ''"
-                              style="--badge-bg: #f59e0b"
-                              th:attr="data-kind='type', data-candidate=${candidate.name()} + ':' + ${match.keyword()}"
-                              th:text="${match.keyword()}">
-                        facture
+                              th:classappend="${candidate.date() == proposition.selectedDate()} ? 'candidate-badge-active' : ''"
+                              style="--badge-bg: #3b82f6"
+                              th:attr="data-kind='date', data-candidate=${candidate.position().page()} + ':' + ${candidate.position().wordStart()} + ':' + ${candidate.position().wordEnd()}"
+                              th:text="${candidate.matchedText()}">
+                        15 octobre 2026
                     </sl:badge>
-                </th:block>
-            </div>
-        </form>
+                </div>
+                <form th:if="${row.supported()}">
+                    <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
+                    <sl:field>
+                        <sl:field-label th:text="#{inbox_date_manual_label}">Autre date</sl:field-label>
+                        <input class="input" type="date" name="manualDate" th:value="${proposition.selectedDate()}"
+                               th:attr="hx-post=@{/inbox/choose-date}"
+                               hx-trigger="change" hx-include="closest form"
+                               hx-target="closest #date-section" hx-swap="outerHTML"/>
+                    </sl:field>
+                </form>
+            </sl:card-content>
+        </sl:card>
+    </div>
+
+    <div id="type-section" th:fragment="typeChoice">
+        <sl:card>
+            <sl:card-header>
+                <sl:card-title level="2" th:text="#{inbox_type_label}">Type</sl:card-title>
+            </sl:card-header>
+            <sl:card-content>
+                <sl:alert th:if="${typeError != null}" variant="destructive">
+                    <sl:alert-description th:text="${typeError}">message</sl:alert-description>
+                </sl:alert>
+                <form th:if="${row.supported()}">
+                    <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
+                    <div class="field-inline">
+                        <sl:select name="type"
+                                   th:attr="hx-post=@{/inbox/choose-type}"
+                                   hx-trigger="change" hx-include="closest form"
+                                   hx-target="closest #type-section" hx-swap="outerHTML">
+                            <sl:select-item value="" th:selected="${proposition.selectedType() == null}" th:text="#{inbox_select_none}">—</sl:select-item>
+                            <sl:select-group th:if="${!proposition.typeCandidates().isEmpty()}" th:attr="label=#{inbox_group_candidates}">
+                                <sl:select-item th:each="candidate : ${proposition.typeCandidates()}"
+                                                th:value="${candidate.name()}"
+                                                th:selected="${candidate.name() == proposition.selectedType()}"
+                                                th:text="${candidate.name()}">
+                                    Facture
+                                </sl:select-item>
+                            </sl:select-group>
+                            <sl:select-group th:if="${!otherActiveTypeNames.isEmpty()}" th:attr="label=#{inbox_group_others}">
+                                <sl:select-item th:each="name : ${otherActiveTypeNames}" th:value="${name}"
+                                                th:selected="${name == proposition.selectedType()}" th:text="${name}">
+                                    Autre
+                                </sl:select-item>
+                            </sl:select-group>
+                        </sl:select>
+                        <sl:button type="button" size="icon-xs" variant="ghost" th:disabled="${selectedTypeDefinition == null}"
+                                   command="show-modal" commandfor="edit-type" th:attr="aria-label=#{definitions_action_edit}">
+                            <sl:icon name="pencil"/>
+                        </sl:button>
+                        <sl:button type="button" size="icon-xs" variant="ghost"
+                                   command="show-modal" commandfor="create-type" th:attr="aria-label=#{types_create}">
+                            <sl:icon name="plus"/>
+                        </sl:button>
+                    </div>
+                    <div class="candidate-badges" th:if="${!proposition.typeCandidates().isEmpty()}">
+                        <th:block th:each="candidate : ${proposition.typeCandidates()}">
+                            <sl:badge th:each="match : ${candidate.keywordMatches()}"
+                                      class="candidate-badge"
+                                      th:classappend="${candidate.name() == proposition.selectedType()} ? 'candidate-badge-active' : ''"
+                                      style="--badge-bg: #f59e0b"
+                                      th:attr="data-kind='type', data-candidate=${candidate.name()} + ':' + ${match.keyword()}"
+                                      th:text="${match.keyword()}">
+                                facture
+                            </sl:badge>
+                        </th:block>
+                    </div>
+                </form>
+            </sl:card-content>
+        </sl:card>
         <sl:dialog th:if="${row.supported()}" id="create-type">
             <sl:dialog-header>
                 <sl:dialog-title th:text="#{types_create}">Créer un type</sl:dialog-title>
@@ -217,12 +304,14 @@
         <sl:alert th:if="${tagError != null}" variant="destructive">
             <sl:alert-description th:text="${tagError}">message</sl:alert-description>
         </sl:alert>
-        <div class="tag-genre-block" th:each="selection : ${proposition.tagSelections()}" th:if="${row.supported()}">
-            <form>
-                <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
-                <input type="hidden" name="genreId" th:value="${selection.genreId()}"/>
-                <sl:field>
-                    <sl:field-label th:text="${selection.genreName()}">genre</sl:field-label>
+        <sl:card th:each="selection : ${proposition.tagSelections()}" th:if="${row.supported()}">
+            <sl:card-header>
+                <sl:card-title level="2" th:text="${selection.genreName()}">genre</sl:card-title>
+            </sl:card-header>
+            <sl:card-content>
+                <form>
+                    <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
+                    <input type="hidden" name="genreId" th:value="${selection.genreId()}"/>
                     <div class="field-inline">
                         <sl:select name="value"
                                    th:attr="hx-post=@{/inbox/choose-tag}"
@@ -258,18 +347,20 @@
                             <sl:icon name="plus"/>
                         </sl:button>
                     </div>
-                </sl:field>
-                <div class="candidate-badges" th:if="${!selection.candidates().isEmpty()}">
-                    <sl:badge th:each="candidate : ${selection.candidates()}"
-                              class="candidate-badge"
-                              th:classappend="${candidate.name() == tagDisplayByGenreId.get(selection.genreId())} ? 'candidate-badge-active' : ''"
-                              th:style="'--badge-bg:' + ${genreColorById.get(selection.genreId())}"
-                              th:attr="data-kind='tag', data-candidate=${candidate.id()}"
-                              th:text="${candidate.name()}">
-                        Tag
-                    </sl:badge>
-                </div>
-            </form>
+                    <div class="candidate-badges" th:if="${!selection.candidates().isEmpty()}">
+                        <sl:badge th:each="candidate : ${selection.candidates()}"
+                                  class="candidate-badge"
+                                  th:classappend="${candidate.name() == tagDisplayByGenreId.get(selection.genreId())} ? 'candidate-badge-active' : ''"
+                                  th:style="'--badge-bg:' + ${genreColorById.get(selection.genreId())}"
+                                  th:attr="data-kind='tag', data-candidate=${candidate.id()}"
+                                  th:text="${candidate.name()}">
+                            Tag
+                        </sl:badge>
+                    </div>
+                </form>
+            </sl:card-content>
+        </sl:card>
+        <th:block th:each="selection : ${proposition.tagSelections()}" th:if="${row.supported()}">
             <sl:dialog th:id="'create-tag-' + ${selection.genreId()}">
                 <sl:dialog-header>
                     <sl:dialog-title th:text="#{inbox_tag_create}">Créer un tag</sl:dialog-title>
@@ -335,131 +426,96 @@
                     </form>
                 </sl:dialog-body>
             </sl:dialog>
-        </div>
+        </th:block>
     </div>
 
     <div id="rule-section" th:fragment="ruleChoice(oob)" th:attr="hx-swap-oob=${oob} ? 'true' : null">
-        <form th:if="${row.supported() and !proposition.ruleCandidates().isEmpty()}">
-            <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
-            <sl:field-set>
-                <sl:field-legend th:text="#{inbox_rule_label}">Règle</sl:field-legend>
-                <div th:each="candidate : ${proposition.ruleCandidates()}">
-                    <label>
-                        <input type="radio" name="ruleId" th:value="${candidate.id()}"
-                               th:checked="${candidate.id() == proposition.selectedRuleId()}"
-                               th:attr="hx-post=@{/inbox/choose-rule}"
-                               hx-trigger="change" hx-include="closest form"
-                               hx-target="closest #rule-section" hx-swap="outerHTML"/>
-                        <span th:text="${candidate.name()}">Eau SWDE</span>
-                        <span th:text="'→ ' + ${candidate.pathPreview()} + '/' + (${candidate.fileNamePreview()} ?: '…')">
-                            → divers/eau/…
-                        </span>
-                    </label>
-                </div>
-            </sl:field-set>
-        </form>
-        <p th:if="${row.supported() and proposition.ruleCandidates().isEmpty()}" th:text="#{inbox_rule_none}">
-            Aucune règle ne convient, repli vers le classement par défaut.
-        </p>
-    </div>
-
-    <div id="date-section" th:fragment="dateChoice">
-        <sl:field-set th:if="${row.supported() and !proposition.dateCandidates().isEmpty()}">
-            <sl:field-legend th:text="#{inbox_date_label}">Date</sl:field-legend>
-            <div th:each="candidate : ${proposition.dateCandidates()}">
-                <form>
+        <sl:card>
+            <sl:card-header>
+                <sl:card-title level="2" th:text="#{inbox_rule_label}">Règle</sl:card-title>
+            </sl:card-header>
+            <sl:card-content>
+                <form th:if="${row.supported() and !proposition.ruleCandidates().isEmpty()}">
                     <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
-                    <label>
-                        <input type="radio" name="date" th:value="${candidate.date()}"
-                               th:checked="${candidate.date() == proposition.selectedDate()}"
-                               th:attr="hx-post=@{/inbox/choose-date}"
-                               hx-trigger="change" hx-include="closest form"
-                               hx-target="closest #date-section" hx-swap="outerHTML"/>
-                        <span th:text="${candidate.date()} + ' (' + (${#strings.isEmpty(candidate.label())} ? '?' : ${candidate.label()}) + ')'">
-                            2026-10-15 (Date)
-                        </span>
-                    </label>
-                </form>
-            </div>
-        </sl:field-set>
-        <div class="candidate-badges" th:if="${row.supported() and !proposition.dateCandidates().isEmpty()}">
-            <sl:badge th:each="candidate : ${proposition.dateCandidates()}"
-                      class="candidate-badge"
-                      th:classappend="${candidate.date() == proposition.selectedDate()} ? 'candidate-badge-active' : ''"
-                      style="--badge-bg: #3b82f6"
-                      th:attr="data-kind='date', data-candidate=${candidate.position().page()} + ':' + ${candidate.position().wordStart()} + ':' + ${candidate.position().wordEnd()}"
-                      th:text="${candidate.matchedText()}">
-                15 octobre 2026
-            </sl:badge>
-        </div>
-        <form th:if="${row.supported()}">
-            <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
-            <sl:field>
-                <sl:field-label th:text="#{inbox_date_manual_label}">Autre date</sl:field-label>
-                <input class="input" type="date" name="manualDate" th:value="${proposition.selectedDate()}"
-                       th:attr="hx-post=@{/inbox/choose-date}"
-                       hx-trigger="change" hx-include="closest form"
-                       hx-target="closest #date-section" hx-swap="outerHTML"/>
-            </sl:field>
-        </form>
-    </div>
-
-    <sl:collapsible th:if="${row.supported()}">
-        <sl:collapsible-trigger variant="outline" size="sm" th:text="#{inbox_rule_create}">
-            Créer une règle
-        </sl:collapsible-trigger>
-        <sl:collapsible-content>
-            <sl:alert th:if="${ruleError != null}" variant="destructive">
-                <sl:alert-description th:text="${ruleError}">message</sl:alert-description>
-            </sl:alert>
-            <form method="post" th:action="@{/inbox/rules}">
-                <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
-                <sl:field-group>
-                    <sl:field>
-                        <sl:field-label th:text="#{inbox_rule_name_label}">Nom</sl:field-label>
-                        <input class="input" type="text" name="name" required/>
-                    </sl:field>
-                    <sl:field>
-                        <sl:field-label th:text="#{inbox_rule_contains_label}">Contient</sl:field-label>
-                        <input class="input" type="text" name="contains" required
-                               th:attr="hx-post=@{/inbox/rules/test}"
-                               hx-trigger="change" hx-include="closest form"
-                               hx-target="#rule-test-result" hx-swap="innerHTML"/>
-                    </sl:field>
-                    <div id="rule-test-result"></div>
-                    <sl:field>
-                        <sl:field-label th:text="#{inbox_rule_path_label}">Chemin</sl:field-label>
-                        <input class="input" type="text" name="path" required/>
-                    </sl:field>
-                    <sl:field>
-                        <sl:field-label th:text="#{inbox_rule_filename_label}">Nom de fichier (facultatif)</sl:field-label>
-                        <input class="input" type="text" name="fileName"/>
-                    </sl:field>
-                    <sl:field>
-                        <sl:field-label th:text="#{inbox_rule_preferred_date_label}">Libellé de date préféré (facultatif)</sl:field-label>
-                        <input class="input" type="text" name="dateLabel"/>
-                    </sl:field>
                     <sl:field-set>
-                        <sl:field-legend th:text="#{inbox_rule_precise_tags_label}">Tags précis</sl:field-legend>
-                        <div th:each="selection : ${proposition.tagSelections()}">
-                            <label th:each="candidate : ${selection.candidates()}"
-                                   th:if="${candidate.id() == selection.selectedValue()}">
-                                <input type="checkbox" name="preciseTagIds" th:value="${candidate.id()}" checked="checked"/>
-                                <span th:text="${selection.genreName()} + ' : ' + ${candidate.name()}">genre : tag</span>
+                        <sl:field-legend th:text="#{inbox_rule_candidates_label}">Règles correspondantes</sl:field-legend>
+                        <div th:each="candidate : ${proposition.ruleCandidates()}">
+                            <label>
+                                <input type="radio" name="ruleId" th:value="${candidate.id()}"
+                                       th:checked="${candidate.id() == proposition.selectedRuleId()}"
+                                       th:attr="hx-post=@{/inbox/choose-rule}"
+                                       hx-trigger="change" hx-include="closest form"
+                                       hx-target="closest #rule-section" hx-swap="outerHTML"/>
+                                <span th:text="${candidate.name()}">Eau SWDE</span>
+                                <span th:text="'→ ' + ${candidate.pathPreview()} + '/' + (${candidate.fileNamePreview()} ?: '…')">
+                                    → divers/eau/…
+                                </span>
                             </label>
                         </div>
                     </sl:field-set>
-                    <sl:field>
-                        <sl:field-label th:text="#{inbox_rule_requested_genres_label}">Genres demandés (facultatif, virgule)</sl:field-label>
-                        <input class="input" type="text" name="requestedGenres"/>
-                    </sl:field>
-                </sl:field-group>
-                <sl:button type="submit" th:text="#{inbox_rule_save}">
-                    Enregistrer
-                </sl:button>
-            </form>
-        </sl:collapsible-content>
-    </sl:collapsible>
+                </form>
+                <p th:if="${row.supported() and proposition.ruleCandidates().isEmpty()}" th:text="#{inbox_rule_none}">
+                    Aucune règle ne convient, repli vers le classement par défaut.
+                </p>
+                <sl:collapsible th:if="${row.supported()}">
+                    <sl:collapsible-trigger variant="outline" size="sm" th:text="#{inbox_rule_create}">
+                        Créer une règle
+                    </sl:collapsible-trigger>
+                    <sl:collapsible-content>
+                        <sl:alert th:if="${ruleError != null}" variant="destructive">
+                            <sl:alert-description th:text="${ruleError}">message</sl:alert-description>
+                        </sl:alert>
+                        <form method="post" th:action="@{/inbox/rules}">
+                            <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
+                            <sl:field-group>
+                                <sl:field>
+                                    <sl:field-label th:text="#{inbox_rule_name_label}">Nom</sl:field-label>
+                                    <input class="input" type="text" name="name" required/>
+                                </sl:field>
+                                <sl:field>
+                                    <sl:field-label th:text="#{inbox_rule_contains_label}">Contient</sl:field-label>
+                                    <input class="input" type="text" name="contains" required
+                                           th:attr="hx-post=@{/inbox/rules/test}"
+                                           hx-trigger="change" hx-include="closest form"
+                                           hx-target="#rule-test-result" hx-swap="innerHTML"/>
+                                </sl:field>
+                                <div id="rule-test-result"></div>
+                                <sl:field>
+                                    <sl:field-label th:text="#{inbox_rule_path_label}">Chemin</sl:field-label>
+                                    <input class="input" type="text" name="path" required/>
+                                </sl:field>
+                                <sl:field>
+                                    <sl:field-label th:text="#{inbox_rule_filename_label}">Nom de fichier (facultatif)</sl:field-label>
+                                    <input class="input" type="text" name="fileName"/>
+                                </sl:field>
+                                <sl:field>
+                                    <sl:field-label th:text="#{inbox_rule_preferred_date_label}">Libellé de date préféré (facultatif)</sl:field-label>
+                                    <input class="input" type="text" name="dateLabel"/>
+                                </sl:field>
+                                <sl:field-set>
+                                    <sl:field-legend th:text="#{inbox_rule_precise_tags_label}">Tags précis</sl:field-legend>
+                                    <div th:each="selection : ${proposition.tagSelections()}">
+                                        <label th:each="candidate : ${selection.candidates()}"
+                                               th:if="${candidate.id() == selection.selectedValue()}">
+                                            <input type="checkbox" name="preciseTagIds" th:value="${candidate.id()}" checked="checked"/>
+                                            <span th:text="${selection.genreName()} + ' : ' + ${candidate.name()}">genre : tag</span>
+                                        </label>
+                                    </div>
+                                </sl:field-set>
+                                <sl:field>
+                                    <sl:field-label th:text="#{inbox_rule_requested_genres_label}">Genres demandés (facultatif, virgule)</sl:field-label>
+                                    <input class="input" type="text" name="requestedGenres"/>
+                                </sl:field>
+                            </sl:field-group>
+                            <sl:button type="submit" th:text="#{inbox_rule_save}">
+                                Enregistrer
+                            </sl:button>
+                        </form>
+                    </sl:collapsible-content>
+                </sl:collapsible>
+            </sl:card-content>
+        </sl:card>
+    </div>
 
     <th:block th:fragment="ruleTestResult" th:if="${ruleTest != null}">
         <sl:alert th:if="${ruleTest.matchesCurrentDocument()}">
