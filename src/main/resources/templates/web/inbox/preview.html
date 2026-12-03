@@ -366,12 +366,13 @@
             <sl:card-content>
                 <form th:if="${row.supported() and !proposition.dateCandidates().isEmpty()}">
                     <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
-                    <sl:field-set th:disabled="${waiting}">
-                        <sl:field-legend th:text="#{inbox_date_candidates_label}">Dates détectées</sl:field-legend>
+                    <sl:field>
+                        <sl:field-label th:text="#{inbox_date_candidates_label}">Dates détectées</sl:field-label>
                         <sl:radio-group>
                             <sl:label th:each="candidate : ${proposition.dateCandidates()}">
                                 <sl:radio-group-item name="date" th:value="${candidate.date()}"
                                                       th:checked="${candidate.date() == proposition.selectedDate()}"
+                                                      th:disabled="${waiting}"
                                                       th:attr="hx-post=@{/inbox/choose-date}"
                                                       hx-trigger="change" hx-include="closest form"
                                                       hx-target="closest #date-section" hx-swap="outerHTML"/>
@@ -380,7 +381,7 @@
                                 </span>
                             </sl:label>
                         </sl:radio-group>
-                    </sl:field-set>
+                    </sl:field>
                 </form>
                 <div class="candidate-badges" th:if="${row.supported() and !proposition.dateCandidates().isEmpty()}">
                     <sl:badge th:each="candidate : ${proposition.dateCandidates()}"
