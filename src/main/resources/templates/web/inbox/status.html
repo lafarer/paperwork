@@ -32,7 +32,8 @@
   preview :: mainRefresh fragment (refreshMain). The inbox list refreshes itself instead
   (#inbox-list, refreshMain=false) so every row's status/checkbox stays in sync.
 */-->
-<sl:button th:fragment="reanalyzeButton(target, refreshMain)" size="sm" variant="outline" th:if="${row.canReanalyze()}"
+<sl:button th:fragment="reanalyzeButton(target, refreshMain)" size="sm" variant="outline"
+           th:if="${row.extractionStatus() != null}" th:disabled="${!row.canReanalyze()}"
            th:attr="hx-target=${target}, hx-swap='outerHTML',
                     hx-post=@{/inbox/reanalyze(relativePath=${row.relativePath()}, refreshMain=${refreshMain} ?: false)}"
            th:text="#{inbox_action_reanalyze}">
@@ -40,10 +41,10 @@
 </sl:button>
 
 <!--/* Preview page only: badge and button together, both acting on #review-main. */-->
-<span th:fragment="status(target, refreshMain)" class="extraction-status">
+<th:block th:fragment="status(target, refreshMain)">
     <span th:replace="~{::statusBadges}"></span>
     <span th:replace="~{::reanalyzeButton(target=${target}, refreshMain=${refreshMain})}"></span>
-</span>
+</th:block>
 
 <!--/*
   Out-of-band refresh of the progress line (list.html's #inbox-progress): always rendered (even

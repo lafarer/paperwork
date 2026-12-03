@@ -19,18 +19,18 @@
     <span id="extraction-status">
         <span th:replace="~{web/inbox/status :: status(target='#review-main', refreshMain=true)}"></span>
     </span>
-    <form method="post" th:if="${row.supported()}" th:action="@{/inbox/validate}">
-        <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
-        <sl:button type="submit" th:text="#{inbox_action_validate}">
-            Valider
-        </sl:button>
-    </form>
-    <form method="post" th:action="@{/inbox/delete}">
-        <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
-        <sl:button type="submit" variant="destructive" th:text="#{inbox_action_delete}">
-            Supprimer
-        </sl:button>
-    </form>
+    <sl:button type="button" th:if="${row.supported()}"
+               th:attr="hx-post=@{/inbox/validate(relativePath=${row.relativePath()})}"
+               hx-target="body" hx-swap="outerHTML" hx-push-url="true"
+               th:text="#{inbox_action_validate}">
+        Valider
+    </sl:button>
+    <sl:button type="button" variant="destructive"
+               th:attr="hx-post=@{/inbox/delete(relativePath=${row.relativePath()})}"
+               hx-target="body" hx-swap="outerHTML" hx-push-url="true"
+               th:text="#{inbox_action_delete}">
+        Supprimer
+    </sl:button>
 </th:block>
 <main id="review-main"
       th:with="waitingRefresh=${row.extractionStatus() != null and row.extractionStatus().name() == 'WAITING'}"

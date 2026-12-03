@@ -300,7 +300,8 @@ class InboxControllerTest {
         .perform(post("/inbox/reanalyze").param("relativePath", "facture.pdf"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("Analyzing...")))
-        .andExpect(content().string(not(containsString("Re-analyze"))));
+        .andExpect(content().string(containsString("Re-analyze")))
+        .andExpect(content().string(containsString("disabled=\"disabled\"")));
 
     verify(extractionQueue).reanalyze("abc123", "facture.pdf", Path.of("/inbox/facture.pdf"), DocumentFormat.PDF);
   }
