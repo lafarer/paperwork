@@ -135,8 +135,10 @@ Chaque partie d'un nom ou d'un chemin est slugifiée, qu'elle vienne d'un tag, d
 | `{date}` | date retenue dans la review |
 | `{année}` | année de `{date}` |
 | `{type}` | type retenu |
-| `{émetteur}`, `{personne}`, `{habitation}`, `{véhicule}`, `{compte}`, ou tout autre genre | tag retenu, ou valeur saisie dans la review |
+| `{emetteur}`, `{personne}`, `{habitation}`, `{vehicule}`, `{compte}`, ou tout autre genre | tag retenu, ou valeur saisie dans la review |
 | texte fixe | écrit dans la règle |
+
+Le nom du token est le nom du genre **slugifié** (voir 4.1) : un genre nommé « Émetteur » ou « Véhicule » se référence par `{emetteur}` ou `{vehicule}`, jamais avec la casse ou les accents d'origine.
 
 Une valeur obligatoire qui manque est demandée dans la review. Une valeur saisie peut être transformée en tag : on indique alors son genre et ses valeurs de recherche.
 

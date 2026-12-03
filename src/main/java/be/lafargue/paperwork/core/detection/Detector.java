@@ -154,7 +154,11 @@ public final class Detector {
     return candidates;
   }
 
-  /** {@code {type}} and one entry per genre whose value is known, keyed by the genre's own name (analyse-fonctionnelle.md 4.3). */
+  /**
+   * {@code {type}} and one entry per genre whose value is known, keyed by the genre's own name
+   * slugified (analyse-fonctionnelle.md 4.3) — a rule always writes {@code {personne}}, never
+   * {@code {Personne}}, whatever case or accent the genre was named with.
+   */
   public static Map<String, String> templateValues(String selectedType, List<GenreSelection> tagSelections, Definitions definitions) {
     Map<String, String> values = new HashMap<>();
     if (selectedType != null) {
@@ -163,7 +167,7 @@ public final class Detector {
     for (GenreSelection selection : tagSelections) {
       String resolved = resolvedValue(selection, definitions);
       if (resolved != null) {
-        values.put(selection.genreName(), Slugifier.slugify(resolved));
+        values.put(Slugifier.slugify(selection.genreName()), Slugifier.slugify(resolved));
       }
     }
     return values;

@@ -479,6 +479,35 @@ class DetectorTest {
   }
 
   @Test
+  void aGenreTokenIsMatchedBySlugifiedNameRegardlessOfTheGenresOwnCaseOrAccents() {
+    ExtractedText text = textOf("facture jean dupont");
+    Rule rule =
+        new Rule(
+            "r1",
+            "Facture generique",
+            "facture",
+            new ContainsExpression(List.of(List.of("facture"))),
+            "personnes/{personne}",
+            null,
+            null,
+            List.of(),
+            List.of(),
+            true);
+    Definitions definitions =
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(type("facture", "Facture", "facture")),
+            List.of(rule),
+            List.of(genre("personne", "Personne")),
+            List.of(tag("jean-dupont", "Jean Dupont", "personne", "jean dupont")));
+
+    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE, TODAY);
+
+    assertThat(proposition.ruleCandidates())
+        .containsExactly(new RuleCandidate("r1", "Facture generique", "personnes/jean-dupont", null));
+  }
+
+  @Test
   void anInactiveGenreHidesItsTagsEvenIfTheTagItselfIsActive() {
     ExtractedText text = textOf("rue de la paix bruxelles");
     Definitions definitions =
