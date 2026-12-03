@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org"
       xmlns:sl="https://shadleaf.dev/sl"
-      th:replace="~{web/layout/main :: layout(title=~{::title}, pageTitle=#{nav_inbox}, breadcrumb=~{::breadcrumb}, content=~{::main})}">
+      th:replace="~{web/layout/main :: layout(title=~{::title}, pageTitle=#{nav_inbox}, breadcrumb=~{::breadcrumb}, content=~{::main}, titleActions=~{::titleActions})}">
 <head>
     <title th:text="#{app_title}">Paperwork</title>
 </head>
@@ -10,6 +10,9 @@
     <sl:breadcrumb-item>
         <sl:breadcrumb-page th:text="#{nav_inbox}">Inbox</sl:breadcrumb-page>
     </sl:breadcrumb-item>
+</th:block>
+<th:block th:ref="titleActions">
+    <div th:replace="~{::selectionBar(oob=false)}"></div>
 </th:block>
 <main>
     <sl:alert th:if="${definitionsError != null}" variant="destructive">
@@ -29,25 +32,24 @@
      hx-target="this"
      hx-swap="outerHTML">
     <label for="inbox-filter" th:text="#{inbox_filter_label}">Filtrer</label>
-    <select id="inbox-filter" name="filter"
-            hx-get="/inbox/list" hx-target="#inbox-list" hx-swap="outerHTML" hx-trigger="change">
-        <option value="all" th:selected="${filter == 'all'}" th:text="#{inbox_filter_all}">Tous</option>
-        <option value="ready" th:selected="${filter == 'ready'}"
-                th:text="#{inbox_filter_ready(${readyCount})}">Prêts</option>
-        <option value="unsupported" th:selected="${filter == 'unsupported'}"
-                th:text="#{inbox_filter_unsupported(${unsupportedCount})}">Non supportés</option>
-        <optgroup th:if="${!typeFilterOptions.isEmpty()}" th:label="#{inbox_filter_group_type}">
-            <option th:each="option : ${typeFilterOptions}" th:value="${option.value()}"
-                    th:selected="${filter == option.value()}"
-                    th:text="${option.label()} + ' (' + ${option.count()} + ')'">Facture (3)</option>
-        </optgroup>
-        <optgroup th:if="${!ruleFilterOptions.isEmpty()}" th:label="#{inbox_filter_group_rule}">
-            <option th:each="option : ${ruleFilterOptions}" th:value="${option.value()}"
-                    th:selected="${filter == option.value()}"
-                    th:text="${option.label()} + ' (' + ${option.count()} + ')'">Eau SWDE (2)</option>
-        </optgroup>
-    </select>
-    <div th:replace="~{::selectionBar}"></div>
+    <sl:select id="inbox-filter" name="filter"
+               hx-get="/inbox/list" hx-target="#inbox-list" hx-swap="outerHTML" hx-trigger="change">
+        <sl:select-item value="all" th:selected="${filter == 'all'}" th:text="#{inbox_filter_all}">Tous</sl:select-item>
+        <sl:select-item value="ready" th:selected="${filter == 'ready'}"
+                        th:text="#{inbox_filter_ready(${readyCount})}">Prêts</sl:select-item>
+        <sl:select-item value="unsupported" th:selected="${filter == 'unsupported'}"
+                        th:text="#{inbox_filter_unsupported(${unsupportedCount})}">Non supportés</sl:select-item>
+        <sl:select-group th:if="${!typeFilterOptions.isEmpty()}" th:attr="label=#{inbox_filter_group_type}">
+            <sl:select-item th:each="option : ${typeFilterOptions}" th:value="${option.value()}"
+                            th:selected="${filter == option.value()}"
+                            th:text="${option.label()} + ' (' + ${option.count()} + ')'">Facture (3)</sl:select-item>
+        </sl:select-group>
+        <sl:select-group th:if="${!ruleFilterOptions.isEmpty()}" th:attr="label=#{inbox_filter_group_rule}">
+            <sl:select-item th:each="option : ${ruleFilterOptions}" th:value="${option.value()}"
+                            th:selected="${filter == option.value()}"
+                            th:text="${option.label()} + ' (' + ${option.count()} + ')'">Eau SWDE (2)</sl:select-item>
+        </sl:select-group>
+    </sl:select>
     <sl:empty th:if="${rows.isEmpty()}">
         <sl:empty-header>
             <sl:empty-media variant="icon"><sl:icon name="inbox"/></sl:empty-media>
@@ -150,14 +152,25 @@
 </div>
 </th:block>
 
-<th:block th:fragment="selectionBar">
-<div id="selection-bar" th:if="${selectionCount > 0}">
+<!--/*
+  The selection count and its actions live in the title bar (titleActions), floating right -
+  outside #inbox-list, which this fragment swaps wholesale on every filter change, poll, toggle
+  or select-all. listRefresh pairs that swap with an out-of-band refresh of #selection-bar so the
+  title bar never goes stale (same pattern as preview.html's mainRefresh).
+*/-->
+<th:block th:fragment="listRefresh">
+    <div th:replace="~{::list}"></div>
+    <div th:replace="~{::selectionBar(oob=true)}"></div>
+</th:block>
+
+<th:block th:fragment="selectionBar(oob)">
+<div id="selection-bar" th:if="${selectionCount > 0}" th:attr="hx-swap-oob=${oob} ? 'true' : null">
     <span th:text="#{inbox_selection_count(${selectionCount})}">3 documents sélectionnés</span>
     <sl:button as="a" size="sm" th:href="@{/inbox/selection}" th:text="#{inbox_selection_validate}">
         Valider la sélection
     </sl:button>
 </div>
-<div id="selection-bar" th:unless="${selectionCount > 0}"></div>
+<div id="selection-bar" th:unless="${selectionCount > 0}" th:attr="hx-swap-oob=${oob} ? 'true' : null"></div>
 </th:block>
 </body>
 </html>

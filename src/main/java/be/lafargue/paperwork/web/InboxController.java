@@ -89,7 +89,7 @@ public class InboxController {
   @GetMapping("/inbox/list")
   public String list(@RequestParam(required = false, defaultValue = DEFAULT_FILTER) String filter, Model model) {
     addRowsAndProgress(model, filter);
-    return "web/inbox/list :: list";
+    return "web/inbox/list :: listRefresh";
   }
 
   @GetMapping("/inbox/preview/{*path}")
@@ -377,7 +377,7 @@ public class InboxController {
       Model model) {
     selectionService.toggle(relativePath, checked);
     addRowsAndProgress(model, filter);
-    return "web/inbox/list :: list";
+    return "web/inbox/list :: listRefresh";
   }
 
   @PostMapping("/inbox/selection/select-all")
@@ -393,7 +393,7 @@ public class InboxController {
       selectionService.deselectAll(visible);
     }
     addRowsAndProgress(model, filter);
-    return "web/inbox/list :: list";
+    return "web/inbox/list :: listRefresh";
   }
 
   @GetMapping("/inbox/selection")
