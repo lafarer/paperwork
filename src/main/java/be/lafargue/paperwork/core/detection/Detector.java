@@ -39,11 +39,18 @@ public final class Detector {
     List<GenreSelection> tagSelections = matchTags(text, definitions, userChoices.tagChoices());
     Set<String> retainedTagIds = retainedTagIds(tagSelections, definitions);
 
-    List<RuleCandidate> ruleCandidates = matchRules(text, definitions, selectedType, retainedTagIds, tagSelections);
+    // A rule's own preferred date label needs the selected rule to pick a date, which needs the
+    // rule candidates, which need a date to resolve their own {date}/{annee}/... preview tokens.
+    // This provisional date (ignoring any rule's label) breaks that cycle for the preview; the
+    // final selectedDate below, computed once the rule is actually known, is the one that counts.
+    List<DetectedDate> dateCandidates = DateRecognizer.findAll(text.pages(), today);
+    LocalDate provisionalDate = userChoices.date() != null ? userChoices.date() : preselectDate(dateCandidates, null);
+
+    List<RuleCandidate> ruleCandidates =
+        matchRules(text, definitions, selectedType, retainedTagIds, tagSelections, provisionalDate);
     String selectedRuleId = resolveSelectedRule(ruleCandidates, userChoices.ruleId());
     Optional<Rule> selectedRule = selectedRuleId != null ? definitions.ruleById(selectedRuleId) : Optional.empty();
 
-    List<DetectedDate> dateCandidates = DateRecognizer.findAll(text.pages(), today);
     LocalDate selectedDate =
         userChoices.date() != null ? userChoices.date() : preselectDate(dateCandidates, selectedRule.orElse(null));
 
@@ -127,7 +134,8 @@ public final class Detector {
       Definitions definitions,
       String selectedType,
       Set<String> retainedTagIds,
-      List<GenreSelection> tagSelections) {
+      List<GenreSelection> tagSelections,
+      LocalDate previewDate) {
     if (selectedType == null) {
       return List.of();
     }
@@ -137,7 +145,7 @@ public final class Detector {
       return List.of();
     }
     String paddedText = PhraseMatcher.pad(text.normalizedText());
-    Map<String, String> previewValues = templateValues(selectedType, tagSelections, definitions);
+    Map<String, String> previewValues = templateValues(selectedType, tagSelections, definitions, previewDate);
 
     List<RuleCandidate> candidates = new ArrayList<>();
     for (Rule rule : definitions.activeRules()) {
@@ -155,11 +163,13 @@ public final class Detector {
   }
 
   /**
-   * {@code {type}} and one entry per genre whose value is known, keyed by the genre's own name
+   * {@code {type}}, one entry per genre whose value is known, keyed by the genre's own name
    * slugified (analyse-fonctionnelle.md 4.3) — a rule always writes {@code {personne}}, never
-   * {@code {Personne}}, whatever case or accent the genre was named with.
+   * {@code {Personne}}, whatever case or accent the genre was named with — and, when {@code date}
+   * is known, the date tokens in their French/English/Dutch spelling.
    */
-  public static Map<String, String> templateValues(String selectedType, List<GenreSelection> tagSelections, Definitions definitions) {
+  public static Map<String, String> templateValues(
+      String selectedType, List<GenreSelection> tagSelections, Definitions definitions, LocalDate date) {
     Map<String, String> values = new HashMap<>();
     if (selectedType != null) {
       values.put("type", Slugifier.slugify(selectedType));
@@ -170,7 +180,19 @@ public final class Detector {
         values.put(Slugifier.slugify(selection.genreName()), Slugifier.slugify(resolved));
       }
     }
+    if (date != null) {
+      putAll(values, date.toString(), "date", "datum");
+      putAll(values, String.valueOf(date.getYear()), "annee", "year", "jaar");
+      putAll(values, String.format("%02d", date.getMonthValue()), "mois", "month", "maand");
+      putAll(values, String.format("%02d", date.getDayOfMonth()), "jour", "day", "dag");
+    }
     return values;
+  }
+
+  private static void putAll(Map<String, String> values, String value, String... tokens) {
+    for (String token : tokens) {
+      values.put(token, value);
+    }
   }
 
   /** The tag's own name when the selection is an actual tag of this genre, otherwise the free text as typed, or {@code null}. */

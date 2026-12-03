@@ -6,7 +6,6 @@ import be.lafargue.paperwork.core.definitions.Rule;
 import be.lafargue.paperwork.core.definitions.Tag;
 import be.lafargue.paperwork.core.definitions.Type;
 import be.lafargue.paperwork.core.detection.Detector;
-import be.lafargue.paperwork.core.detection.GenreSelection;
 import be.lafargue.paperwork.core.detection.Proposition;
 import be.lafargue.paperwork.core.detection.UserChoices;
 import be.lafargue.paperwork.core.document.DocumentFormat;
@@ -26,7 +25,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -143,7 +141,7 @@ public class ArchivingService {
     LocalDate date = proposition.selectedDate();
     String typeName = proposition.selectedType();
     Map<String, String> values =
-        templateValues(date, typeName, proposition.tagSelections(), definitionsStore.current());
+        Detector.templateValues(typeName, proposition.tagSelections(), definitionsStore.current(), date);
 
     Optional<Rule> selectedRule =
         proposition.selectedRuleId() != null
@@ -164,27 +162,6 @@ public class ArchivingService {
   private static String defaultBaseName(LocalDate date, String typeName) {
     return NameTemplate.join(
         Arrays.asList(Slugifier.slugify(date.toString()), typeName != null ? Slugifier.slugify(typeName) : null));
-  }
-
-  /**
-   * Date tokens have one spelling per supported language (fr/en/nl) since a rule's author may
-   * write in any of them; every genre-derived token, by contrast, has only the one spelling of its
-   * own (slugified) name, which comes from the user (analyse-fonctionnelle.md 4.3).
-   */
-  private static Map<String, String> templateValues(
-      LocalDate date, String typeName, List<GenreSelection> tagSelections, Definitions definitions) {
-    Map<String, String> values = new HashMap<>(Detector.templateValues(typeName, tagSelections, definitions));
-    putAll(values, date.toString(), "date", "datum");
-    putAll(values, String.valueOf(date.getYear()), "annee", "year", "jaar");
-    putAll(values, String.format("%02d", date.getMonthValue()), "mois", "month", "maand");
-    putAll(values, String.format("%02d", date.getDayOfMonth()), "jour", "day", "dag");
-    return values;
-  }
-
-  private static void putAll(Map<String, String> values, String value, String... tokens) {
-    for (String token : tokens) {
-      values.put(token, value);
-    }
   }
 
   /** The current proposition: the user's own choices win over a fresh detection. */

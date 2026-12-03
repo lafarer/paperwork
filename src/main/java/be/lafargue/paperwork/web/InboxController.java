@@ -104,7 +104,7 @@ public class InboxController {
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
     model.addAttribute("proposition", proposition);
     model.addAttribute("activeTypeNames", reviewService.activeTypeNames());
-    return "web/inbox/preview :: typeChoice";
+    return "web/inbox/preview :: typeChoiceResponse";
   }
 
   @PostMapping("/inbox/choose-rule")
@@ -116,7 +116,7 @@ public class InboxController {
     Proposition proposition = reviewService.chooseRule(entry.sha256(), ruleId);
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
     model.addAttribute("proposition", proposition);
-    return "web/inbox/preview :: ruleChoice";
+    return "web/inbox/preview :: ruleChoice(oob=false)";
   }
 
   @PostMapping("/inbox/choose-date")
@@ -133,7 +133,7 @@ public class InboxController {
     Proposition proposition = reviewService.chooseDate(entry.sha256(), resolved);
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
     model.addAttribute("proposition", proposition);
-    return "web/inbox/preview :: dateChoice";
+    return "web/inbox/preview :: dateChoiceResponse";
   }
 
   @PostMapping("/inbox/choose-tag")
@@ -147,7 +147,7 @@ public class InboxController {
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
     model.addAttribute("proposition", proposition);
     model.addAttribute("tagDisplayByGenreId", tagDisplayByGenreId(proposition));
-    return "web/inbox/preview :: tagChoice";
+    return "web/inbox/preview :: tagChoiceResponse";
   }
 
   @PostMapping("/inbox/tags")

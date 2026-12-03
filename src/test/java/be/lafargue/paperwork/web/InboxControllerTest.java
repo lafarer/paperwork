@@ -458,6 +458,76 @@ class InboxControllerTest {
   }
 
   @Test
+  void choosingADateAlsoRefreshesTheRuleSectionOutOfBandWithTheDateResolvedInItsPreview() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
+    given(reviewService.chooseDate("abc123", "2026-10-15"))
+        .willReturn(
+            new Proposition(
+                List.of(),
+                "Facture",
+                List.of(new RuleCandidate("eau-swde", "Eau SWDE", "divers/eau/2026", "2026-10-15_eau")),
+                "eau-swde",
+                List.of(),
+                LocalDate.of(2026, 10, 15)));
+
+    mockMvc
+        .perform(post("/inbox/choose-date").param("relativePath", "facture.pdf").param("date", "2026-10-15"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("hx-swap-oob")))
+        .andExpect(content().string(containsString("divers/eau/2026")))
+        .andExpect(content().string(containsString("2026-10-15_eau")));
+  }
+
+  @Test
+  void choosingATagAlsoRefreshesTheRuleSectionOutOfBand() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
+    given(reviewService.chooseTag("abc123", "habitation", "Rue de la Paix"))
+        .willReturn(
+            new Proposition(
+                List.of(),
+                "Facture",
+                List.of(new RuleCandidate("rue-de-la-paix", "Rue de la Paix", "habitations/rue-de-la-paix", null)),
+                "rue-de-la-paix",
+                List.of(),
+                null));
+
+    mockMvc
+        .perform(
+            post("/inbox/choose-tag")
+                .param("relativePath", "facture.pdf")
+                .param("genreId", "habitation")
+                .param("value", "Rue de la Paix"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("hx-swap-oob")))
+        .andExpect(content().string(containsString("habitations/rue-de-la-paix")));
+  }
+
+  @Test
+  void choosingATypeAlsoRefreshesTheRuleSectionOutOfBand() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
+    given(reviewService.chooseType("abc123", "Facture"))
+        .willReturn(
+            new Proposition(
+                List.of(new TypeCandidate("Facture", 1)),
+                "Facture",
+                List.of(new RuleCandidate("eau-swde", "Eau SWDE", "divers/eau", null)),
+                "eau-swde"));
+    given(reviewService.activeTypeNames()).willReturn(List.of("Facture"));
+
+    mockMvc
+        .perform(post("/inbox/choose-type").param("relativePath", "facture.pdf").param("type", "Facture"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("hx-swap-oob")))
+        .andExpect(content().string(containsString("Eau SWDE")));
+  }
+
+  @Test
   void chooseDateFallsBackToTheManualDateWhenNoCandidateIsPicked() throws Exception {
     given(inboxScanner.entries())
         .willReturn(
