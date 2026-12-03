@@ -10,9 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import be.lafargue.paperwork.core.definitions.ContainsExpression;
 import be.lafargue.paperwork.core.definitions.Definitions;
 import be.lafargue.paperwork.core.definitions.Genre;
-import be.lafargue.paperwork.core.definitions.Rule;
 import be.lafargue.paperwork.core.definitions.Tag;
-import be.lafargue.paperwork.core.definitions.Type;
 import be.lafargue.paperwork.storage.InMemoryDefinitionsStore;
 import be.lafargue.paperwork.storage.InMemoryUsageStore;
 import java.util.List;
@@ -90,35 +88,5 @@ class TagControllerTest {
     mockMvc.perform(post("/tags/rue-de-la-paix/delete")).andExpect(status().isOk());
 
     assertThat(definitionsStore.current().tags()).isEmpty();
-  }
-
-  @Test
-  void showsTheCitingRuleWhenATagIsCitedAsAPreciseTag() throws Exception {
-    Tag tag = new Tag("rue-de-la-paix", "Rue de la Paix", "habitation", new ContainsExpression(List.of(List.of("rue de la paix"))), true);
-    Rule rule =
-        new Rule(
-            "r1",
-            "Rue de la Paix",
-            "facture",
-            new ContainsExpression(List.of(List.of("facture"))),
-            "habitations/rue-de-la-paix",
-            null,
-            null,
-            List.of("rue-de-la-paix"),
-            List.of(),
-            true);
-    definitionsStore.save(
-        new Definitions(
-            Definitions.CURRENT_VERSION,
-            List.of(new Type("facture", "Facture", List.of("facture"), true)),
-            List.of(rule),
-            List.of(new Genre("habitation", "habitation", "#22c55e", true)),
-            List.of(tag)));
-
-    mockMvc
-        .perform(get("/tags"))
-        .andExpect(status().isOk())
-        .andExpect(content().string(containsString("Rue de la Paix")))
-        .andExpect(content().string(containsString("Deactivate instead")));
   }
 }

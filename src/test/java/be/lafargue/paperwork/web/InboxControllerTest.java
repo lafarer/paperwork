@@ -685,7 +685,7 @@ class InboxControllerTest {
     given(inboxScanner.entries())
         .willReturn(
             List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
-    given(reviewService.createRule("abc123", "Eau SWDE", "swde", "divers/eau", null, null, null, null))
+    given(reviewService.createRule("abc123", "Eau SWDE", "swde", "divers/eau", null, null, null))
         .willReturn(
             new Proposition(
                 List.of(), "Facture", List.of(new RuleCandidate("eau-swde", "Eau SWDE", "divers/eau", null)), "eau-swde"));
@@ -708,7 +708,7 @@ class InboxControllerTest {
             List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
     willThrow(new IllegalStateException("No type selected yet"))
         .given(reviewService)
-        .createRule("abc123", "Eau SWDE", "swde", "divers/eau", null, null, null, null);
+        .createRule("abc123", "Eau SWDE", "swde", "divers/eau", null, null, null);
 
     mockMvc
         .perform(

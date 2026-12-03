@@ -283,8 +283,8 @@
                             <input class="input" type="text" name="name" required/>
                         </sl:field>
                         <sl:field>
-                            <sl:field-label th:text="#{inbox_rule_contains_label}">Contient</sl:field-label>
-                            <input class="input" type="text" name="contains" required
+                            <sl:field-label th:text="#{inbox_rule_contains_label}">Contient (facultatif)</sl:field-label>
+                            <input class="input" type="text" name="contains"
                                    th:attr="hx-post=@{/inbox/rules/test}"
                                    hx-trigger="change" hx-include="closest form"
                                    hx-target="#rule-test-result" hx-swap="innerHTML"/>
@@ -302,16 +302,6 @@
                             <sl:field-label th:text="#{inbox_rule_preferred_date_label}">Libellé de date préféré (facultatif)</sl:field-label>
                             <input class="input" type="text" name="dateLabel"/>
                         </sl:field>
-                        <sl:field-set>
-                            <sl:field-legend th:text="#{inbox_rule_precise_tags_label}">Tags précis</sl:field-legend>
-                            <div th:each="selection : ${proposition.tagSelections()}">
-                                <label th:each="candidate : ${selection.candidates()}"
-                                       th:if="${candidate.id() == selection.selectedValue()}">
-                                    <input type="checkbox" name="preciseTagIds" th:value="${candidate.id()}" checked="checked"/>
-                                    <span th:text="${selection.genreName()} + ' : ' + ${candidate.name()}">genre : tag</span>
-                                </label>
-                            </div>
-                        </sl:field-set>
                         <sl:field>
                             <sl:field-label th:text="#{inbox_rule_requested_genres_label}">Genres demandés (facultatif, virgule)</sl:field-label>
                             <input class="input" type="text" name="requestedGenres"/>
@@ -341,9 +331,9 @@
                             <input class="input" type="text" name="name" required th:value="${selectedRuleDefinition.name()}"/>
                         </sl:field>
                         <sl:field>
-                            <sl:field-label th:text="#{inbox_rule_contains_label}">Contient</sl:field-label>
-                            <input class="input" type="text" name="contains" required
-                                   th:value="${#strings.listJoin(selectedRuleDefinition.contains().alternatives().get(0), ', ')}"/>
+                            <sl:field-label th:text="#{inbox_rule_contains_label}">Contient (facultatif)</sl:field-label>
+                            <input class="input" type="text" name="contains"
+                                   th:value="${selectedRuleDefinition.contains() != null} ? ${#strings.listJoin(selectedRuleDefinition.contains().alternatives().get(0), ', ')} : ''"/>
                         </sl:field>
                         <sl:field>
                             <sl:field-label th:text="#{inbox_rule_path_label}">Chemin</sl:field-label>
@@ -357,17 +347,6 @@
                             <sl:field-label th:text="#{inbox_rule_preferred_date_label}">Libellé de date préféré (facultatif)</sl:field-label>
                             <input class="input" type="text" name="dateLabel" th:value="${selectedRuleDefinition.preferredDateLabel()}"/>
                         </sl:field>
-                        <sl:field-set>
-                            <sl:field-legend th:text="#{inbox_rule_precise_tags_label}">Tags précis</sl:field-legend>
-                            <div th:each="selection : ${proposition.tagSelections()}">
-                                <label th:each="candidate : ${selection.candidates()}"
-                                       th:if="${candidate.id() == selection.selectedValue()}">
-                                    <input type="checkbox" name="preciseTagIds" th:value="${candidate.id()}"
-                                           th:checked="${selectedRuleDefinition.preciseTags().contains(candidate.id())}"/>
-                                    <span th:text="${selection.genreName()} + ' : ' + ${candidate.name()}">genre : tag</span>
-                                </label>
-                            </div>
-                        </sl:field-set>
                         <sl:field>
                             <sl:field-label th:text="#{inbox_rule_requested_genres_label}">Genres demandés (facultatif, virgule)</sl:field-label>
                             <input class="input" type="text" name="requestedGenres"

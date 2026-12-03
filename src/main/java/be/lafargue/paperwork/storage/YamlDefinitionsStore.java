@@ -204,11 +204,11 @@ public class YamlDefinitionsStore implements DefinitionsStore {
     String name = requireString(map, "nom");
     boolean active = requireBoolean(map, "actif");
     String typeId = requireString(map, "type");
-    ContainsExpression contains = toContains(map.get("contient"));
+    Object rawContains = map.get("contient");
+    ContainsExpression contains = rawContains != null ? toContains(rawContains) : null;
     String path = requireString(map, "chemin");
     Object fileName = map.get("nom-fichier");
     Object preferredDateLabel = map.get("date-preferee");
-    List<String> preciseTags = stringList(map.get("tags-precis"));
     List<String> requestedGenres = stringList(map.get("demande"));
     return new Rule(
         id,
@@ -218,7 +218,6 @@ public class YamlDefinitionsStore implements DefinitionsStore {
         path,
         fileName instanceof String s ? s : null,
         preferredDateLabel instanceof String s ? s : null,
-        preciseTags,
         requestedGenres,
         active);
   }
@@ -309,17 +308,16 @@ public class YamlDefinitionsStore implements DefinitionsStore {
           .append("- id: ").append(quote(rule.id())).append('\n')
           .append("  nom: ").append(quote(rule.name())).append('\n')
           .append("  actif: ").append(rule.active()).append('\n')
-          .append("  type: ").append(quote(rule.typeId())).append('\n')
-          .append("  contient: ").append(containsLiteral(rule.contains())).append('\n')
-          .append("  chemin: ").append(quote(rule.path())).append('\n');
+          .append("  type: ").append(quote(rule.typeId())).append('\n');
+      if (rule.contains() != null) {
+        content.append("  contient: ").append(containsLiteral(rule.contains())).append('\n');
+      }
+      content.append("  chemin: ").append(quote(rule.path())).append('\n');
       if (rule.fileName() != null) {
         content.append("  nom-fichier: ").append(quote(rule.fileName())).append('\n');
       }
       if (rule.preferredDateLabel() != null) {
         content.append("  date-preferee: ").append(quote(rule.preferredDateLabel())).append('\n');
-      }
-      if (!rule.preciseTags().isEmpty()) {
-        content.append("  tags-precis: ").append(bareList(rule.preciseTags())).append('\n');
       }
       if (!rule.requestedGenres().isEmpty()) {
         content.append("  demande: ").append(bareList(rule.requestedGenres())).append('\n');

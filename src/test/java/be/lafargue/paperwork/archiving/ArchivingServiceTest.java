@@ -261,9 +261,7 @@ class ArchivingServiceTest {
                     new ContainsExpression(List.of(List.of("swde"))),
                     "habitations/{habitation}",
                     null,
-                    null,
-                    List.of(),
-                    List.of("habitation"),
+                    null,                    List.of("habitation"),
                     true)),
             List.of(new Genre("habitation", "habitation", "#22c55e", true)),
             List.of()));
@@ -291,9 +289,7 @@ class ArchivingServiceTest {
             new ContainsExpression(List.of(List.of("swde"))),
             "habitations/{habitation}",
             null,
-            null,
-            List.of(),
-            List.of("habitation"),
+            null,            List.of("habitation"),
             true);
     definitionsStore.save(
         new Definitions(
@@ -425,9 +421,7 @@ class ArchivingServiceTest {
             new ContainsExpression(List.of(List.of("swde"))),
             "habitations/{habitation}",
             null,
-            null,
-            List.of(),
-            List.of("habitation"),
+            null,            List.of("habitation"),
             true);
     definitionsStore.save(
         new Definitions(
@@ -498,9 +492,7 @@ class ArchivingServiceTest {
                     new ContainsExpression(List.of(List.of("swde"))),
                     "habitations/{habitation}",
                     null,
-                    null,
-                    List.of(),
-                    List.of("habitation"),
+                    null,                    List.of("habitation"),
                     true)),
             List.of(new Genre("habitation", "habitation", "#22c55e", true)),
             List.of()));

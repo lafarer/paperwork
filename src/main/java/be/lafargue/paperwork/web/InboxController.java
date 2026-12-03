@@ -282,7 +282,7 @@ public class InboxController {
   }
 
   @PostMapping("/inbox/rules/test")
-  public String testRule(@RequestParam String relativePath, @RequestParam String contains, Model model) {
+  public String testRule(@RequestParam String relativePath, @RequestParam(required = false) String contains, Model model) {
     InboxEntry entry = entryOf(relativePath);
     model.addAttribute("ruleTest", reviewService.testRule(entry.sha256(), contains));
     return "web/inbox/preview :: ruleTestResult";
@@ -292,16 +292,15 @@ public class InboxController {
   public String createRule(
       @RequestParam String relativePath,
       @RequestParam String name,
-      @RequestParam String contains,
+      @RequestParam(required = false) String contains,
       @RequestParam String path,
       @RequestParam(required = false) String fileName,
       @RequestParam(required = false) String dateLabel,
-      @RequestParam(required = false) List<String> preciseTagIds,
       @RequestParam(required = false) String requestedGenres,
       Model model) {
     InboxEntry entry = entryOf(relativePath);
     try {
-      reviewService.createRule(entry.sha256(), name, contains, path, fileName, dateLabel, preciseTagIds, requestedGenres);
+      reviewService.createRule(entry.sha256(), name, contains, path, fileName, dateLabel, requestedGenres);
     } catch (IllegalArgumentException | IllegalStateException e) {
       model.addAttribute("ruleError", e.getMessage());
     } catch (IOException e) {
@@ -319,16 +318,15 @@ public class InboxController {
       @PathVariable String id,
       @RequestParam String relativePath,
       @RequestParam String name,
-      @RequestParam String contains,
+      @RequestParam(required = false) String contains,
       @RequestParam String path,
       @RequestParam(required = false) String fileName,
       @RequestParam(required = false) String dateLabel,
-      @RequestParam(required = false) List<String> preciseTagIds,
       @RequestParam(required = false) String requestedGenres,
       Model model) {
     InboxEntry entry = entryOf(relativePath);
     try {
-      reviewService.updateRule(entry.sha256(), id, name, contains, path, fileName, dateLabel, preciseTagIds, requestedGenres);
+      reviewService.updateRule(entry.sha256(), id, name, contains, path, fileName, dateLabel, requestedGenres);
     } catch (IllegalArgumentException | IllegalStateException e) {
       model.addAttribute("ruleError", e.getMessage());
     } catch (IOException e) {

@@ -33,15 +33,14 @@ public class RuleController {
   public String create(
       @RequestParam String name,
       @RequestParam String typeId,
-      @RequestParam String contains,
+      @RequestParam(required = false) String contains,
       @RequestParam String path,
       @RequestParam(required = false) String fileName,
       @RequestParam(required = false) String preferredDateLabel,
-      @RequestParam(required = false) List<String> preciseTagIds,
       @RequestParam(required = false) List<String> requestedGenreIds,
       Model model) {
     try {
-      definitions.createRule(name, typeId, contains, path, fileName, preferredDateLabel, preciseTagIds, requestedGenreIds);
+      definitions.createRule(name, typeId, contains, path, fileName, preferredDateLabel, requestedGenreIds);
     } catch (IllegalArgumentException e) {
       model.addAttribute("createError", e.getMessage());
     } catch (IOException e) {
@@ -57,15 +56,14 @@ public class RuleController {
       @PathVariable String id,
       @RequestParam String name,
       @RequestParam String typeId,
-      @RequestParam String contains,
+      @RequestParam(required = false) String contains,
       @RequestParam String path,
       @RequestParam(required = false) String fileName,
       @RequestParam(required = false) String preferredDateLabel,
-      @RequestParam(required = false) List<String> preciseTagIds,
       @RequestParam(required = false) List<String> requestedGenreIds,
       Model model) {
     try {
-      definitions.updateRule(id, name, typeId, contains, path, fileName, preferredDateLabel, preciseTagIds, requestedGenreIds);
+      definitions.updateRule(id, name, typeId, contains, path, fileName, preferredDateLabel, requestedGenreIds);
     } catch (IllegalArgumentException e) {
       model.addAttribute("updateError", e.getMessage());
     } catch (IOException e) {
@@ -101,7 +99,6 @@ public class RuleController {
   private void addRows(Model model) {
     model.addAttribute("rows", definitions.listRules());
     model.addAttribute("types", definitions.allTypes());
-    model.addAttribute("tags", definitions.allTags());
     model.addAttribute("genres", definitions.allGenres());
     model.addAttribute(
         "typeNameById", definitions.allTypes().stream().collect(Collectors.toMap(Type::id, Type::name)));

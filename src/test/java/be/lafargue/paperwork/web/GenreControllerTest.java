@@ -79,7 +79,6 @@ class GenreControllerTest {
             "personnes/{habitation}",
             null,
             null,
-            List.of(),
             List.of("habitation"),
             true);
     definitionsStore.save(

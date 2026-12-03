@@ -175,10 +175,6 @@ public class DefinitionManagementService {
     replaceTag(new Tag(id, existing.name(), existing.genreId(), existing.searchValues(), active));
   }
 
-  public List<String> rulesCitingTag(String id) {
-    return ruleNamesWhere(rule -> rule.preciseTags().contains(id));
-  }
-
   public void deleteTag(String id) throws IOException {
     Definitions definitions = definitionsStore.current();
     saveTags(definitions, definitions.tags().stream().filter(tag -> !tag.id().equals(id)).toList());
@@ -211,7 +207,6 @@ public class DefinitionManagementService {
       String path,
       String fileName,
       String preferredDateLabel,
-      List<String> preciseTagIds,
       List<String> requestedGenreIds)
       throws IOException {
     Definitions definitions = definitionsStore.current();
@@ -224,11 +219,10 @@ public class DefinitionManagementService {
             id,
             name,
             typeId,
-            parseContains(containsInput),
+            parseOptionalContains(containsInput),
             path,
             blankToNull(fileName),
             blankToNull(preferredDateLabel),
-            preciseTagIds == null ? List.of() : preciseTagIds,
             requestedGenreIds == null ? List.of() : requestedGenreIds,
             true);
     List<Rule> updated = new ArrayList<>(definitions.rules());
@@ -245,7 +239,6 @@ public class DefinitionManagementService {
       String path,
       String fileName,
       String preferredDateLabel,
-      List<String> preciseTagIds,
       List<String> requestedGenreIds)
       throws IOException {
     Rule existing = ruleOf(id);
@@ -257,11 +250,10 @@ public class DefinitionManagementService {
             id,
             name,
             typeId,
-            parseContains(containsInput),
+            parseOptionalContains(containsInput),
             path,
             blankToNull(fileName),
             blankToNull(preferredDateLabel),
-            preciseTagIds == null ? List.of() : preciseTagIds,
             requestedGenreIds == null ? List.of() : requestedGenreIds,
             existing.active()));
   }
@@ -277,7 +269,6 @@ public class DefinitionManagementService {
             existing.path(),
             existing.fileName(),
             existing.preferredDateLabel(),
-            existing.preciseTags(),
             existing.requestedGenres(),
             active));
   }
@@ -312,11 +303,6 @@ public class DefinitionManagementService {
   /** Every genre, active or not, for the tag form's genre dropdown. */
   public List<Genre> allGenres() {
     return definitionsStore.current().genres();
-  }
-
-  /** Every tag, active or not, for the rule form's "tags précis" choices. */
-  public List<Tag> allTags() {
-    return definitionsStore.current().tags();
   }
 
   // ---- Shared ----
@@ -358,6 +344,11 @@ public class DefinitionManagementService {
       throw new IllegalArgumentException("At least one text is required");
     }
     return new ContainsExpression(List.of(texts));
+  }
+
+  /** {@code null} when blank: a rule's "contains" is optional, unlike a tag's search values. */
+  private static ContainsExpression parseOptionalContains(String input) {
+    return input == null || input.isBlank() ? null : parseContains(input);
   }
 
   private static List<String> parseList(String input) {

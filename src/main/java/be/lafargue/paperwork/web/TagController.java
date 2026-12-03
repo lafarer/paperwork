@@ -2,7 +2,6 @@ package be.lafargue.paperwork.web;
 
 import be.lafargue.paperwork.core.definitions.Genre;
 import java.io.IOException;
-import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
@@ -87,11 +86,7 @@ public class TagController {
   }
 
   private void addRows(Model model) {
-    List<TagAdminRow> rows =
-        definitions.listTags().stream()
-            .map(row -> new TagAdminRow(row, definitions.rulesCitingTag(row.definition().id())))
-            .toList();
-    model.addAttribute("rows", rows);
+    model.addAttribute("rows", definitions.listTags());
     model.addAttribute("genres", definitions.allGenres());
     model.addAttribute("genreNameById", definitions.allGenres().stream().collect(Collectors.toMap(Genre::id, Genre::name)));
   }

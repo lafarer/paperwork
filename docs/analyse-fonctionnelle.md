@@ -71,9 +71,8 @@ Les tags servent aux sujets (personnes, habitations, véhicules, comptes), actue
 - **Nom** (par exemple « Fiches de paie Acme ») ;
 - **conditions** (toutes doivent être vraies) :
   - **type** ;
-  - **contient** : une expression « contient » (voir 3.5) ;
-  - **tags précis** : la règle ne convient que si ces tags sont retenus pour le document ;
-- **valeurs demandées** : les genres utilisés dans le chemin ou le nom (`{personne}`, `{vehicule}`). Un genre demandé n'empêche pas la règle de convenir : si aucun tag de ce genre n'est retenu, la review demande la valeur ;
+  - **contient** (facultatif) : une expression « contient » (voir 3.5). La plupart des règles s'en passent : type et genres demandés suffisent à les distinguer. Utile pour le cas plus rare où c'est la nature du document, et non son sujet, qui distingue deux règles du même type et du même émetteur (par exemple une facture d'électricité classique d'une facture de recharge de véhicule, toutes deux émises par le même fournisseur) ;
+  - **genres demandés** : les genres utilisés dans le chemin ou le nom (`{personne}`, `{vehicule}`). Entre plusieurs règles qui conviennent par ailleurs (même type, même « contient »), seules celles dont chaque genre demandé a une valeur résolue (tag retenu ou texte libre) restent candidates — c'est ce qui distingue, par exemple, une facture pour un véhicule d'une facture pour une habitation. Une règle seule n'est jamais écartée pour autant : si aucun tag de son genre n'est retenu, la review demande la valeur plutôt que d'écarter la règle d'emblée ;
 - **chemin** : modèle avec du texte fixe et des valeurs ;
 - **nom** (facultatif) : remplace le modèle par défaut ;
 - **libellé de date préféré** (facultatif) : oriente la présélection de la date, par exemple « Période du » ;
@@ -266,7 +265,7 @@ Une page par sorte de définition (types, genres, tags, règles) : lister, crée
 - La liste affiche la date de création, la date de dernière utilisation et le nombre d'utilisations. On peut trier par dernière utilisation, et les définitions jamais utilisées sont signalées.
 - Une **règle désactivée** n'est plus proposée, mais on peut encore la tester.
 - Un **tag désactivé** n'est plus détecté. Les règles qui demandent son genre fonctionnent avec les autres tags.
-- **Supprimer un tag qu'une règle cite** affiche les règles concernées et propose de le désactiver à la place.
+- **Supprimer un type ou un genre qu'une règle cite** affiche les règles concernées et propose de le désactiver à la place. Un tag n'est jamais cité par une règle (seul son genre peut l'être) : il se supprime directement.
 - Supprimer une définition supprime aussi ses statistiques.
 - Pour une règle ou un tag, on peut voir les documents de l'inbox qui lui correspondent.
 
@@ -312,8 +311,9 @@ Le jour est toujours lu avant le mois.
 > → `divers/assurances/rc-familiale-12-345678/` · nom `{date}_avis-echeance_rc-familiale`
 
 > **Recharge de la Kia chez Engie**
-> type Facture · tag précis `Engie` · contient « borne de recharge » · tag précis `Kia EV6`
-> → `vehicules/kia-ev6/entretien/{annee}/`
+> type Facture · contient « borne de recharge » · demande `{vehicule}`
+> → `vehicules/{vehicule}/entretien/{annee}/`
+> → `vehicules/kia-ev6/entretien/2026/`
 
 Pour une facture de recharge Engie, les règles « Électricité Engie » et « Recharge de la Kia chez Engie » sont toutes deux valides. La review les propose et l'utilisateur choisit.
 

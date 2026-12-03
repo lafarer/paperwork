@@ -412,39 +412,59 @@ class DetectorTest {
   }
 
   @Test
-  void aRuleRequiringAPreciseTagIsNotACandidateUnlessThatTagIsRetained() {
+  void aRuleWhoseRequestedGenreIsResolvedWinsOverAConcurrentOneThatIsNot() {
     ExtractedText text = textOf("facture rue de la paix bruxelles");
+    Rule ruleForVehicule =
+        ruleWithRequestedGenres("r1", "Facture generique", "facture", "vehicules/{vehicule}", List.of("vehicule"));
+    Rule ruleForHabitation =
+        ruleWithRequestedGenres("r2", "Facture generique", "facture", "habitations/{habitation}", List.of("habitation"));
     Definitions definitions =
         new Definitions(
             Definitions.CURRENT_VERSION,
             List.of(type("facture", "Facture", "facture")),
-            List.of(ruleWithPreciseTags("r1", "Rue de la Paix", "facture", "habitations/rue-de-la-paix", List.of("rue-de-la-paix"))),
-            List.of(genre("habitation", "habitation")),
+            List.of(ruleForVehicule, ruleForHabitation),
+            List.of(genre("habitation", "habitation"), genre("vehicule", "vehicule")),
             List.of(tag("rue-de-la-paix", "Rue de la Paix", "habitation", "rue de la paix", "bruxelles")));
 
     Proposition proposition = Detector.detect(text, definitions, NO_CHOICE, TODAY);
 
     assertThat(proposition.ruleCandidates()).hasSize(1);
-    assertThat(proposition.selectedRuleId()).isEqualTo("r1");
+    assertThat(proposition.selectedRuleId()).isEqualTo("r2");
   }
 
   @Test
-  void aRuleRequiringAPreciseTagIsDroppedWhenAnotherTagOfTheGenreIsChosenInstead() {
-    ExtractedText text = textOf("facture rue de la paix bruxelles avenue louise");
+  void bothConcurrentRulesStayCandidatesWhenNeitherRequestedGenreIsResolved() {
+    ExtractedText text = textOf("facture sans tag");
+    Rule ruleForVehicule =
+        ruleWithRequestedGenres("r1", "Facture generique", "facture", "vehicules/{vehicule}", List.of("vehicule"));
+    Rule ruleForHabitation =
+        ruleWithRequestedGenres("r2", "Facture generique", "facture", "habitations/{habitation}", List.of("habitation"));
     Definitions definitions =
         new Definitions(
             Definitions.CURRENT_VERSION,
             List.of(type("facture", "Facture", "facture")),
-            List.of(ruleWithPreciseTags("r1", "Rue de la Paix", "facture", "habitations/rue-de-la-paix", List.of("rue-de-la-paix"))),
-            List.of(genre("habitation", "habitation")),
-            List.of(
-                tag("rue-de-la-paix", "Rue de la Paix", "habitation", "rue de la paix", "bruxelles"),
-                tag("avenue-louise", "Avenue Louise", "habitation", "avenue louise")));
-    UserChoices choice = new UserChoices(null, null, null, Map.of("habitation", "avenue-louise"));
+            List.of(ruleForVehicule, ruleForHabitation),
+            List.of(genre("habitation", "habitation"), genre("vehicule", "vehicule")),
+            List.of());
+
+    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE, TODAY);
+
+    assertThat(proposition.ruleCandidates()).hasSize(2);
+    assertThat(proposition.selectedRuleId()).isNull();
+  }
+
+  @Test
+  void aRuleWithoutContainsMatchesOnTypeAlone() {
+    ExtractedText text = textOf("un document quelconque");
+    Rule rule = new Rule("r1", "Facture generique", "facture", null, "divers/a-classer", null, true);
+    Definitions definitions =
+        new Definitions(Definitions.CURRENT_VERSION, List.of(type("facture", "Facture", "facture")), List.of(rule));
+    UserChoices choice = new UserChoices("Facture", null, null, Map.of());
 
     Proposition proposition = Detector.detect(text, definitions, choice, TODAY);
 
-    assertThat(proposition.ruleCandidates()).isEmpty();
+    assertThat(proposition.ruleCandidates()).hasSize(1);
+    assertThat(proposition.selectedRuleId()).isEqualTo("r1");
   }
 
   @Test
@@ -492,7 +512,6 @@ class DetectorTest {
             "{date}_facture_{habitation}",
             null,
             List.of(),
-            List.of(),
             true);
     Definitions definitions =
         new Definitions(
@@ -520,7 +539,6 @@ class DetectorTest {
             "personnes/{personne}",
             null,
             null,
-            List.of(),
             List.of(),
             true);
     Definitions definitions =
@@ -561,13 +579,8 @@ class DetectorTest {
     return new Tag(id, name, genreId, new ContainsExpression(List.of(List.of(searchTexts))), true);
   }
 
-  private static Rule ruleWithPreciseTags(String id, String name, String typeId, String path, List<String> preciseTags) {
-    return new Rule(
-        id, name, typeId, new ContainsExpression(List.of(List.of(name.toLowerCase()))), path, null, null, preciseTags, List.of(), true);
-  }
-
   private static Rule ruleWithRequestedGenres(String id, String name, String typeId, String path, List<String> requestedGenres) {
-    return new Rule(id, name, typeId, new ContainsExpression(List.of(List.of("facture"))), path, null, null, List.of(), requestedGenres, true);
+    return new Rule(id, name, typeId, new ContainsExpression(List.of(List.of("facture"))), path, null, null, requestedGenres, true);
   }
 
   private static Type type(String id, String name, String... keywords) {

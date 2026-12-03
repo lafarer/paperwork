@@ -157,25 +157,17 @@ public class ReviewService {
   }
 
   /**
-   * The genres the selected rule actually uses - its own requested genres, plus the genre of each
-   * of its precise tags - empty when no rule is selected (nothing narrows which genre the review
-   * asks for in that case).
+   * The genres the selected rule requests - empty when no rule is selected (nothing narrows which
+   * genre the review asks for in that case).
    */
   public Set<String> requiredGenreIds(Proposition proposition) {
     if (proposition.selectedRuleId() == null) {
       return Set.of();
     }
-    Definitions definitions = definitionsStore.current();
-    return definitions
+    return definitionsStore
+        .current()
         .ruleById(proposition.selectedRuleId())
-        .map(
-            rule -> {
-              Set<String> genreIds = new HashSet<>(rule.requestedGenres());
-              for (String tagId : rule.preciseTags()) {
-                definitions.tagById(tagId).ifPresent(tag -> genreIds.add(tag.genreId()));
-              }
-              return genreIds;
-            })
+        .map(rule -> (Set<String>) new HashSet<>(rule.requestedGenres()))
         .orElse(Set.of());
   }
 
@@ -326,21 +318,21 @@ public class ReviewService {
     if (typeName == null) {
       return new RuleTestResult(false, 0);
     }
-    ContainsExpression contains = parseContains(containsInput);
+    ContainsExpression contains = parseOptionalContains(containsInput);
     Definitions definitions = definitionsStore.current();
 
     boolean matchesCurrent =
         analysisStore
             .find(sha256)
             .map(Analysis::extractedText)
-            .map(text -> contains.matches(PhraseMatcher.pad(text.normalizedText())))
+            .map(text -> contains == null || contains.matches(PhraseMatcher.pad(text.normalizedText())))
             .orElse(false);
 
     long otherMatches =
         analysisStore.findAll().stream()
             .filter(a -> a.status() == Analysis.Status.EXTRACTED && !a.sha256().equals(sha256))
             .filter(a -> typeName.equals(typeNameOf(a, definitions)))
-            .filter(a -> contains.matches(PhraseMatcher.pad(a.extractedText().normalizedText())))
+            .filter(a -> contains == null || contains.matches(PhraseMatcher.pad(a.extractedText().normalizedText())))
             .count();
 
     return new RuleTestResult(matchesCurrent, (int) otherMatches);
@@ -354,7 +346,6 @@ public class ReviewService {
       String path,
       String fileNameInput,
       String preferredDateLabelInput,
-      List<String> preciseTagIds,
       String requestedGenresInput)
       throws IOException {
     String typeName = propositionFor(sha256).selectedType();
@@ -374,11 +365,10 @@ public class ReviewService {
             Slugifier.slugify(ruleName),
             ruleName,
             typeId,
-            parseContains(containsInput),
+            parseOptionalContains(containsInput),
             path,
             blankToNull(fileNameInput),
             blankToNull(preferredDateLabelInput),
-            preciseTagIds == null ? List.of() : preciseTagIds,
             parseIdList(requestedGenresInput),
             true);
     List<Rule> updatedRules = new ArrayList<>(definitions.rules());
@@ -404,7 +394,6 @@ public class ReviewService {
       String path,
       String fileNameInput,
       String preferredDateLabelInput,
-      List<String> preciseTagIds,
       String requestedGenresInput)
       throws IOException {
     Definitions definitions = definitionsStore.current();
@@ -415,11 +404,10 @@ public class ReviewService {
             ruleId,
             ruleName,
             existing.typeId(),
-            parseContains(containsInput),
+            parseOptionalContains(containsInput),
             path,
             blankToNull(fileNameInput),
             blankToNull(preferredDateLabelInput),
-            preciseTagIds == null ? List.of() : preciseTagIds,
             parseIdList(requestedGenresInput),
             existing.active());
     List<Rule> updatedRules = definitions.rules().stream().map(rule -> rule.id().equals(ruleId) ? updated : rule).toList();
@@ -444,6 +432,11 @@ public class ReviewService {
       throw new IllegalArgumentException("At least one text is required");
     }
     return new ContainsExpression(List.of(texts));
+  }
+
+  /** {@code null} when blank: a rule's "contains" is optional, unlike a tag's search values. */
+  private static ContainsExpression parseOptionalContains(String input) {
+    return input == null || input.isBlank() ? null : parseContains(input);
   }
 
   private static List<String> parseIdList(String input) {

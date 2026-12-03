@@ -27,7 +27,10 @@ import java.util.stream.Collectors;
  * Detection (analyse-fonctionnelle.md 5.3): a pure, deterministic function of the extracted text,
  * the current definitions, the user's own choices (which always win over a fresh count) and
  * today's date (architecture.md 4.2). Tags are detected independently of the rule (step 2), since
- * a rule's "tags précis" condition and "demande" (requested genres) depend on them (step 4).
+ * a rule's "demande" (requested genres) depends on them (step 4): among rules otherwise equally
+ * matching (same type, same optional "contains"), the ones with a resolved genre win over the
+ * ones without — a rule alone is never excluded for an unresolved genre, it is reported missing
+ * instead.
  */
 public final class Detector {
 
@@ -38,7 +41,6 @@ public final class Detector {
     String selectedType = userChoices.type() != null ? userChoices.type() : preselectType(typeCandidates);
 
     List<GenreSelection> tagSelections = matchTags(text, definitions, userChoices.tagChoices());
-    Set<String> retainedTagIds = retainedTagIds(tagSelections, definitions);
 
     // A rule's own preferred date label needs the selected rule to pick a date, which needs the
     // rule candidates, which need a date to resolve their own {date}/{annee}/... preview tokens.
@@ -47,8 +49,7 @@ public final class Detector {
     List<DetectedDate> dateCandidates = DateRecognizer.findAll(text.pages(), today);
     LocalDate provisionalDate = userChoices.date() != null ? userChoices.date() : preselectDate(dateCandidates, null);
 
-    List<RuleCandidate> ruleCandidates =
-        matchRules(text, definitions, selectedType, retainedTagIds, tagSelections, provisionalDate);
+    List<RuleCandidate> ruleCandidates = matchRules(text, definitions, selectedType, tagSelections, provisionalDate);
     String selectedRuleId = resolveSelectedRule(ruleCandidates, userChoices.ruleId());
     Optional<Rule> selectedRule = selectedRuleId != null ? definitions.ruleById(selectedRuleId) : Optional.empty();
 
@@ -137,7 +138,6 @@ public final class Detector {
       ExtractedText text,
       Definitions definitions,
       String selectedType,
-      Set<String> retainedTagIds,
       List<GenreSelection> tagSelections,
       LocalDate previewDate) {
     if (selectedType == null) {
@@ -150,15 +150,22 @@ public final class Detector {
     }
     String paddedText = PhraseMatcher.pad(text.normalizedText());
     Map<String, String> previewValues = templateValues(selectedType, tagSelections, definitions, previewDate);
+    Map<String, GenreSelection> selectionByGenreId = selectionByGenreId(tagSelections);
+
+    List<Rule> typeAndTextMatches =
+        definitions.activeRules().stream()
+            .filter(rule -> rule.typeId().equals(selectedTypeId.get()))
+            .filter(rule -> rule.contains() == null || rule.contains().matches(paddedText))
+            .toList();
+    boolean anyGenresResolved =
+        typeAndTextMatches.stream().anyMatch(rule -> requestedGenresResolved(rule, selectionByGenreId, definitions));
+    List<Rule> matchingRules =
+        anyGenresResolved
+            ? typeAndTextMatches.stream().filter(rule -> requestedGenresResolved(rule, selectionByGenreId, definitions)).toList()
+            : typeAndTextMatches;
 
     List<RuleCandidate> candidates = new ArrayList<>();
-    for (Rule rule : definitions.activeRules()) {
-      if (!rule.typeId().equals(selectedTypeId.get()) || !rule.contains().matches(paddedText)) {
-        continue;
-      }
-      if (!retainedTagIds.containsAll(rule.preciseTags())) {
-        continue;
-      }
+    for (Rule rule : matchingRules) {
       String pathPreview = PathTemplate.resolve(rule.path(), previewValues);
       String fileNamePreview =
           rule.fileName() != null
@@ -259,8 +266,7 @@ public final class Detector {
     if (selectedRule == null || selectedRule.requestedGenres().isEmpty()) {
       return List.of();
     }
-    Map<String, GenreSelection> selectionByGenreId =
-        tagSelections.stream().collect(Collectors.toMap(GenreSelection::genreId, selection -> selection));
+    Map<String, GenreSelection> selectionByGenreId = selectionByGenreId(tagSelections);
     List<String> missing = new ArrayList<>();
     for (String genreId : selectedRule.requestedGenres()) {
       GenreSelection selection = selectionByGenreId.get(genreId);
@@ -270,5 +276,25 @@ public final class Detector {
       }
     }
     return missing;
+  }
+
+  /**
+   * Whether every genre a rule requests (analyse-fonctionnelle.md 3.4) has a resolved value. Used
+   * to break a tie between rules that otherwise equally match (same type, same "contains"): among
+   * those, the ones with a resolved genre win over the ones without. A rule alone is never
+   * excluded by this — see {@code matchRules}.
+   */
+  private static boolean requestedGenresResolved(Rule rule, Map<String, GenreSelection> selectionByGenreId, Definitions definitions) {
+    for (String genreId : rule.requestedGenres()) {
+      GenreSelection selection = selectionByGenreId.get(genreId);
+      if (selection == null || resolvedValue(selection, definitions) == null) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private static Map<String, GenreSelection> selectionByGenreId(List<GenreSelection> tagSelections) {
+    return tagSelections.stream().collect(Collectors.toMap(GenreSelection::genreId, selection -> selection));
   }
 }

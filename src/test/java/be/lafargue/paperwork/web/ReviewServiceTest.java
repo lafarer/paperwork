@@ -244,7 +244,7 @@ class ReviewServiceTest {
         new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture"), true))));
     analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now()));
 
-    Proposition proposition = reviewService.createRule("sha-1", "Eau SWDE", "swde", "divers/eau", null, null, null, null);
+    Proposition proposition = reviewService.createRule("sha-1", "Eau SWDE", "swde", "divers/eau", null, null, null);
 
     Rule created = definitionsStore.current().rules().get(0);
     assertThat(created.id()).isEqualTo("eau-swde");
@@ -265,7 +265,7 @@ class ReviewServiceTest {
         Analysis.extracted("sha-1", "facture.pdf", textOf("facture engie borne de recharge"), Instant.now()));
 
     reviewService.createRule(
-        "sha-1", "Recharge Kia Engie", "engie, borne de recharge", "vehicules/entretien", null, null, null, null);
+        "sha-1", "Recharge Kia Engie", "engie, borne de recharge", "vehicules/entretien", null, null, null);
 
     Rule created = definitionsStore.current().rules().get(0);
     assertThat(created.contains().alternatives()).containsExactly(List.of("engie", "borne de recharge"));
@@ -277,7 +277,7 @@ class ReviewServiceTest {
         new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture"), true))));
     analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now()));
 
-    reviewService.createRule("sha-1", "Eau SWDE", "swde", "divers/eau", null, "Periode du", null, null);
+    reviewService.createRule("sha-1", "Eau SWDE", "swde", "divers/eau", null, "Periode du", null);
 
     Rule created = definitionsStore.current().rules().get(0);
     assertThat(created.preferredDateLabel()).isEqualTo("Periode du");
@@ -360,17 +360,27 @@ class ReviewServiceTest {
   }
 
   @Test
-  void createRuleSavesPreciseTagsAndRequestedGenres() throws IOException {
+  void createRuleSavesRequestedGenres() throws IOException {
     definitionsStore.save(
         new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture"), true))));
     analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now()));
 
-    reviewService.createRule(
-        "sha-1", "Eau SWDE", "swde", "divers/eau", null, null, List.of("jean-dupont"), "personne, habitation");
+    reviewService.createRule("sha-1", "Eau SWDE", "swde", "divers/eau", null, null, "personne, habitation");
 
     Rule created = definitionsStore.current().rules().get(0);
-    assertThat(created.preciseTags()).containsExactly("jean-dupont");
     assertThat(created.requestedGenres()).containsExactly("personne", "habitation");
+  }
+
+  @Test
+  void createRuleAllowsAnEmptyContains() throws IOException {
+    definitionsStore.save(
+        new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture"), true))));
+    analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now()));
+
+    reviewService.createRule("sha-1", "Facture generique", "", "divers/a-classer", null, null, null);
+
+    Rule created = definitionsStore.current().rules().get(0);
+    assertThat(created.contains()).isNull();
   }
 
   @Test
@@ -391,7 +401,7 @@ class ReviewServiceTest {
     analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now()));
 
     reviewService.chooseType("sha-1", "Facture");
-    reviewService.createRule("sha-1", "Eau SWDE", "swde", "divers/eau", null, null, null, null);
+    reviewService.createRule("sha-1", "Eau SWDE", "swde", "divers/eau", null, null, null);
 
     assertThat(definitionsStore.current().genres()).hasSize(1);
     assertThat(definitionsStore.current().tags()).hasSize(1);

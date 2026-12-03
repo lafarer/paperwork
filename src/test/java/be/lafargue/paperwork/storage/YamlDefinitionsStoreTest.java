@@ -177,7 +177,7 @@ class YamlDefinitionsStoreTest {
   }
 
   @Test
-  void savesAndReadsBackARuleWithPreciseTagsAndRequestedGenres() throws IOException {
+  void savesAndReadsBackARuleWithRequestedGenres() throws IOException {
     Rule rule =
         new Rule(
             "acme",
@@ -187,14 +187,33 @@ class YamlDefinitionsStoreTest {
             "personnes/{personne}/travail/acme/fiches-de-paie",
             null,
             null,
-            List.of("jean-dupont"),
             List.of("personne"),
             true);
 
     store.save(new Definitions(Definitions.CURRENT_VERSION, List.of(), List.of(rule)));
 
     assertThat(store.current().rules()).containsExactly(rule);
-    assertThat(Files.readString(rulesFile)).contains("tags-precis: [jean-dupont]", "demande: [personne]");
+    assertThat(Files.readString(rulesFile)).contains("demande: [personne]");
+  }
+
+  @Test
+  void savesAndReadsBackARuleWithoutContains() throws IOException {
+    Rule rule =
+        new Rule(
+            "facture-generique",
+            "Facture generique",
+            "facture",
+            null,
+            "divers/a-classer",
+            null,
+            null,
+            List.of(),
+            true);
+
+    store.save(new Definitions(Definitions.CURRENT_VERSION, List.of(), List.of(rule)));
+
+    assertThat(store.current().rules()).containsExactly(rule);
+    assertThat(Files.readString(rulesFile)).doesNotContain("contient:");
   }
 
   @Test

@@ -74,9 +74,9 @@
                                     </select>
                                 </sl:field>
                                 <sl:field>
-                                    <sl:field-label th:text="#{rules_column_contains}">Contient (virgule = et)</sl:field-label>
-                                    <input class="input" type="text" name="contains" required
-                                           th:value="${#strings.listJoin(item.definition().contains().alternatives().get(0), ', ')}"/>
+                                    <sl:field-label th:text="#{rules_column_contains}">Contient (facultatif, virgule = et)</sl:field-label>
+                                    <input class="input" type="text" name="contains"
+                                           th:value="${item.definition().contains() != null} ? ${#strings.listJoin(item.definition().contains().alternatives().get(0), ', ')} : ''"/>
                                 </sl:field>
                                 <sl:field>
                                     <sl:field-label th:text="#{rules_column_path}">Chemin</sl:field-label>
@@ -90,14 +90,6 @@
                                     <sl:field-label th:text="#{rules_preferred_date_label}">Libellé de date préféré (facultatif)</sl:field-label>
                                     <input class="input" type="text" name="preferredDateLabel" th:value="${item.definition().preferredDateLabel()}"/>
                                 </sl:field>
-                                <sl:field-set>
-                                    <sl:field-legend th:text="#{rules_precise_tags_label}">Tags précis</sl:field-legend>
-                                    <label th:each="tag : ${tags}">
-                                        <input type="checkbox" name="preciseTagIds" th:value="${tag.id()}"
-                                               th:checked="${item.definition().preciseTags().contains(tag.id())}"/>
-                                        <span th:text="${tag.name()}">Rue de la Paix</span>
-                                    </label>
-                                </sl:field-set>
                                 <sl:field-set>
                                     <sl:field-legend th:text="#{rules_requested_genres_label}">Genres demandés</sl:field-legend>
                                     <label th:each="genre : ${genres}">
@@ -160,8 +152,8 @@
                         </select>
                     </sl:field>
                     <sl:field>
-                        <sl:field-label th:text="#{rules_column_contains}">Contient (virgule = et)</sl:field-label>
-                        <input class="input" type="text" name="contains" required/>
+                        <sl:field-label th:text="#{rules_column_contains}">Contient (facultatif, virgule = et)</sl:field-label>
+                        <input class="input" type="text" name="contains"/>
                     </sl:field>
                     <sl:field>
                         <sl:field-label th:text="#{rules_column_path}">Chemin</sl:field-label>
@@ -175,13 +167,6 @@
                         <sl:field-label th:text="#{rules_preferred_date_label}">Libellé de date préféré (facultatif)</sl:field-label>
                         <input class="input" type="text" name="preferredDateLabel"/>
                     </sl:field>
-                    <sl:field-set>
-                        <sl:field-legend th:text="#{rules_precise_tags_label}">Tags précis</sl:field-legend>
-                        <label th:each="tag : ${tags}">
-                            <input type="checkbox" name="preciseTagIds" th:value="${tag.id()}"/>
-                            <span th:text="${tag.name()}">Rue de la Paix</span>
-                        </label>
-                    </sl:field-set>
                     <sl:field-set>
                         <sl:field-legend th:text="#{rules_requested_genres_label}">Genres demandés</sl:field-legend>
                         <label th:each="genre : ${genres}">
