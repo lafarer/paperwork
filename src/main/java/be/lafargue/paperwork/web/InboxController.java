@@ -114,6 +114,8 @@ public class InboxController {
     model.addAttribute("activeTypeNames", reviewService.activeTypeNames());
     model.addAttribute("otherActiveTypeNames", otherActiveTypeNames(proposition));
     model.addAttribute("selectedTypeDefinition", reviewService.selectedTypeOf(proposition).orElse(null));
+    model.addAttribute("selectedRuleDefinition", reviewService.selectedRuleOf(proposition).orElse(null));
+    model.addAttribute("fallbackPreview", reviewService.fallbackPreview(proposition));
     model.addAttribute("tagDisplayByGenreId", tagDisplayByGenreId(proposition));
     model.addAttribute("otherTagsByGenreId", otherTagsByGenreId(proposition));
     model.addAttribute("selectedTagByGenreId", selectedTagByGenreId(proposition));
@@ -131,6 +133,8 @@ public class InboxController {
     Proposition proposition = reviewService.chooseRule(entry.sha256(), ruleId);
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
     model.addAttribute("proposition", proposition);
+    model.addAttribute("selectedRuleDefinition", reviewService.selectedRuleOf(proposition).orElse(null));
+    model.addAttribute("fallbackPreview", reviewService.fallbackPreview(proposition));
     model.addAttribute("tagDisplayByGenreId", tagDisplayByGenreId(proposition));
     model.addAttribute("otherTagsByGenreId", otherTagsByGenreId(proposition));
     model.addAttribute("selectedTagByGenreId", selectedTagByGenreId(proposition));
@@ -153,6 +157,8 @@ public class InboxController {
     Proposition proposition = reviewService.chooseDate(entry.sha256(), resolved);
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
     model.addAttribute("proposition", proposition);
+    model.addAttribute("selectedRuleDefinition", reviewService.selectedRuleOf(proposition).orElse(null));
+    model.addAttribute("fallbackPreview", reviewService.fallbackPreview(proposition));
     return "web/inbox/preview :: dateChoiceResponse";
   }
 
@@ -166,6 +172,8 @@ public class InboxController {
     Proposition proposition = reviewService.chooseTag(entry.sha256(), genreId, value);
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
     model.addAttribute("proposition", proposition);
+    model.addAttribute("selectedRuleDefinition", reviewService.selectedRuleOf(proposition).orElse(null));
+    model.addAttribute("fallbackPreview", reviewService.fallbackPreview(proposition));
     model.addAttribute("tagDisplayByGenreId", tagDisplayByGenreId(proposition));
     model.addAttribute("otherTagsByGenreId", otherTagsByGenreId(proposition));
     model.addAttribute("selectedTagByGenreId", selectedTagByGenreId(proposition));
@@ -297,6 +305,33 @@ public class InboxController {
     return "web/inbox/preview";
   }
 
+  @PostMapping("/inbox/rules/{id}/update")
+  public String updateRule(
+      @PathVariable String id,
+      @RequestParam String relativePath,
+      @RequestParam String name,
+      @RequestParam String contains,
+      @RequestParam String path,
+      @RequestParam(required = false) String fileName,
+      @RequestParam(required = false) String dateLabel,
+      @RequestParam(required = false) List<String> preciseTagIds,
+      @RequestParam(required = false) String requestedGenres,
+      Model model) {
+    InboxEntry entry = entryOf(relativePath);
+    try {
+      reviewService.updateRule(entry.sha256(), id, name, contains, path, fileName, dateLabel, preciseTagIds, requestedGenres);
+    } catch (IllegalArgumentException | IllegalStateException e) {
+      model.addAttribute("ruleError", e.getMessage());
+    } catch (IOException e) {
+      log.warn("Could not update the rule {}", id, e);
+      model.addAttribute("ruleError", "Could not save the rule, please try again.");
+    }
+    model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
+    addProposition(model, entry);
+    addHighlights(model, entry);
+    return "web/inbox/preview";
+  }
+
   @PostMapping("/inbox/validate")
   public String validate(@RequestParam String relativePath, Model model) {
     InboxEntry entry = entryOf(relativePath);
@@ -402,6 +437,8 @@ public class InboxController {
     model.addAttribute("activeTypeNames", reviewService.activeTypeNames());
     model.addAttribute("otherActiveTypeNames", otherActiveTypeNames(proposition));
     model.addAttribute("selectedTypeDefinition", reviewService.selectedTypeOf(proposition).orElse(null));
+    model.addAttribute("selectedRuleDefinition", reviewService.selectedRuleOf(proposition).orElse(null));
+    model.addAttribute("fallbackPreview", reviewService.fallbackPreview(proposition));
     model.addAttribute("tagDisplayByGenreId", tagDisplayByGenreId(proposition));
     model.addAttribute("otherTagsByGenreId", otherTagsByGenreId(proposition));
     model.addAttribute("selectedTagByGenreId", selectedTagByGenreId(proposition));

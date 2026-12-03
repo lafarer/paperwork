@@ -141,6 +141,177 @@
 
     <span th:replace="~{web/inbox/status :: status}"></span>
 
+    <div id="rule-section" th:fragment="ruleChoice(oob)" th:attr="hx-swap-oob=${oob} ? 'true' : null">
+        <sl:card>
+            <sl:card-header>
+                <sl:card-title level="2" th:text="#{inbox_rule_label}">Règle</sl:card-title>
+                <sl:card-action th:if="${!proposition.ruleCandidates().isEmpty()}">
+                    <sl:badge variant="secondary" th:text="#{inbox_rule_matching_count(${proposition.ruleCandidates().size()})}">
+                        3 matching rules
+                    </sl:badge>
+                </sl:card-action>
+            </sl:card-header>
+            <sl:card-content>
+                <sl:alert th:if="${ruleError != null}" variant="destructive">
+                    <sl:alert-description th:text="${ruleError}">message</sl:alert-description>
+                </sl:alert>
+                <form th:if="${row.supported() and !proposition.ruleCandidates().isEmpty()}"
+                      th:with="selectedCandidate=${proposition.selectedRuleCandidate().orElse(null)}">
+                    <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
+                    <sl:field>
+                        <div class="field-inline">
+                            <sl:select name="ruleId"
+                                       th:attr="hx-post=@{/inbox/choose-rule}"
+                                       hx-trigger="change" hx-include="closest form"
+                                       hx-target="closest #rule-section" hx-swap="outerHTML">
+                                <sl:select-item value="" th:selected="${proposition.selectedRuleId() == null}" th:text="#{inbox_select_none}">—</sl:select-item>
+                                <sl:select-item th:each="candidate : ${proposition.ruleCandidates()}"
+                                                th:value="${candidate.id()}"
+                                                th:selected="${candidate.id() == proposition.selectedRuleId()}"
+                                                th:text="${candidate.name()}">
+                                    Eau SWDE
+                                </sl:select-item>
+                            </sl:select>
+                            <sl:button type="button" size="icon-xs" variant="ghost" th:disabled="${selectedRuleDefinition == null}"
+                                       command="show-modal" commandfor="edit-rule" th:attr="aria-label=#{definitions_action_edit}">
+                                <sl:icon name="pencil"/>
+                            </sl:button>
+                            <sl:button type="button" size="icon-xs" variant="ghost"
+                                       command="show-modal" commandfor="create-rule" th:attr="aria-label=#{inbox_rule_create}">
+                                <sl:icon name="plus"/>
+                            </sl:button>
+                        </div>
+                        <sl:field-description th:if="${selectedCandidate != null}"
+                                               th:text="${selectedCandidate.pathPreview()} + '/' + ${selectedCandidate.fileNamePreview()}">
+                            divers/eau/2026-10-15_eau-swde
+                        </sl:field-description>
+                        <sl:field-description th:unless="${selectedCandidate != null}" th:text="#{inbox_rule_fallback(${fallbackPreview})}">
+                            Aucune règle ne convient, repli vers divers/a-classer/2026-10-15_facture.
+                        </sl:field-description>
+                    </sl:field>
+                </form>
+                <p th:if="${row.supported() and proposition.ruleCandidates().isEmpty()}" th:text="#{inbox_rule_fallback(${fallbackPreview})}">
+                    Aucune règle ne convient, repli vers divers/a-classer/2026-10-15_facture.
+                </p>
+            </sl:card-content>
+        </sl:card>
+        <sl:dialog th:if="${row.supported()}" id="create-rule">
+            <sl:dialog-header>
+                <sl:dialog-title th:text="#{inbox_rule_create}">Créer une règle</sl:dialog-title>
+            </sl:dialog-header>
+            <sl:dialog-body>
+                <form method="post" th:action="@{/inbox/rules}">
+                    <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
+                    <sl:field-group>
+                        <sl:field>
+                            <sl:field-label th:text="#{inbox_rule_name_label}">Nom</sl:field-label>
+                            <input class="input" type="text" name="name" required/>
+                        </sl:field>
+                        <sl:field>
+                            <sl:field-label th:text="#{inbox_rule_contains_label}">Contient</sl:field-label>
+                            <input class="input" type="text" name="contains" required
+                                   th:attr="hx-post=@{/inbox/rules/test}"
+                                   hx-trigger="change" hx-include="closest form"
+                                   hx-target="#rule-test-result" hx-swap="innerHTML"/>
+                        </sl:field>
+                        <div id="rule-test-result"></div>
+                        <sl:field>
+                            <sl:field-label th:text="#{inbox_rule_path_label}">Chemin</sl:field-label>
+                            <input class="input" type="text" name="path" required/>
+                        </sl:field>
+                        <sl:field>
+                            <sl:field-label th:text="#{inbox_rule_filename_label}">Nom de fichier (facultatif)</sl:field-label>
+                            <input class="input" type="text" name="fileName"/>
+                        </sl:field>
+                        <sl:field>
+                            <sl:field-label th:text="#{inbox_rule_preferred_date_label}">Libellé de date préféré (facultatif)</sl:field-label>
+                            <input class="input" type="text" name="dateLabel"/>
+                        </sl:field>
+                        <sl:field-set>
+                            <sl:field-legend th:text="#{inbox_rule_precise_tags_label}">Tags précis</sl:field-legend>
+                            <div th:each="selection : ${proposition.tagSelections()}">
+                                <label th:each="candidate : ${selection.candidates()}"
+                                       th:if="${candidate.id() == selection.selectedValue()}">
+                                    <input type="checkbox" name="preciseTagIds" th:value="${candidate.id()}" checked="checked"/>
+                                    <span th:text="${selection.genreName()} + ' : ' + ${candidate.name()}">genre : tag</span>
+                                </label>
+                            </div>
+                        </sl:field-set>
+                        <sl:field>
+                            <sl:field-label th:text="#{inbox_rule_requested_genres_label}">Genres demandés (facultatif, virgule)</sl:field-label>
+                            <input class="input" type="text" name="requestedGenres"/>
+                        </sl:field>
+                    </sl:field-group>
+                    <sl:dialog-footer>
+                        <sl:button type="button" variant="outline" command="close" commandfor="create-rule" th:text="#{inbox_tag_cancel}">
+                            Annuler
+                        </sl:button>
+                        <sl:button type="submit" th:text="#{inbox_rule_save}">
+                            Enregistrer
+                        </sl:button>
+                    </sl:dialog-footer>
+                </form>
+            </sl:dialog-body>
+        </sl:dialog>
+        <sl:dialog th:if="${row.supported() and selectedRuleDefinition != null}" id="edit-rule">
+            <sl:dialog-header>
+                <sl:dialog-title th:text="#{definitions_action_edit}">Modifier</sl:dialog-title>
+            </sl:dialog-header>
+            <sl:dialog-body>
+                <form method="post" th:action="@{'/inbox/rules/' + ${selectedRuleDefinition.id()} + '/update'}">
+                    <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
+                    <sl:field-group>
+                        <sl:field>
+                            <sl:field-label th:text="#{inbox_rule_name_label}">Nom</sl:field-label>
+                            <input class="input" type="text" name="name" required th:value="${selectedRuleDefinition.name()}"/>
+                        </sl:field>
+                        <sl:field>
+                            <sl:field-label th:text="#{inbox_rule_contains_label}">Contient</sl:field-label>
+                            <input class="input" type="text" name="contains" required
+                                   th:value="${#strings.listJoin(selectedRuleDefinition.contains().alternatives().get(0), ', ')}"/>
+                        </sl:field>
+                        <sl:field>
+                            <sl:field-label th:text="#{inbox_rule_path_label}">Chemin</sl:field-label>
+                            <input class="input" type="text" name="path" required th:value="${selectedRuleDefinition.path()}"/>
+                        </sl:field>
+                        <sl:field>
+                            <sl:field-label th:text="#{inbox_rule_filename_label}">Nom de fichier (facultatif)</sl:field-label>
+                            <input class="input" type="text" name="fileName" th:value="${selectedRuleDefinition.fileName()}"/>
+                        </sl:field>
+                        <sl:field>
+                            <sl:field-label th:text="#{inbox_rule_preferred_date_label}">Libellé de date préféré (facultatif)</sl:field-label>
+                            <input class="input" type="text" name="dateLabel" th:value="${selectedRuleDefinition.preferredDateLabel()}"/>
+                        </sl:field>
+                        <sl:field-set>
+                            <sl:field-legend th:text="#{inbox_rule_precise_tags_label}">Tags précis</sl:field-legend>
+                            <div th:each="selection : ${proposition.tagSelections()}">
+                                <label th:each="candidate : ${selection.candidates()}"
+                                       th:if="${candidate.id() == selection.selectedValue()}">
+                                    <input type="checkbox" name="preciseTagIds" th:value="${candidate.id()}"
+                                           th:checked="${selectedRuleDefinition.preciseTags().contains(candidate.id())}"/>
+                                    <span th:text="${selection.genreName()} + ' : ' + ${candidate.name()}">genre : tag</span>
+                                </label>
+                            </div>
+                        </sl:field-set>
+                        <sl:field>
+                            <sl:field-label th:text="#{inbox_rule_requested_genres_label}">Genres demandés (facultatif, virgule)</sl:field-label>
+                            <input class="input" type="text" name="requestedGenres"
+                                   th:value="${#strings.listJoin(selectedRuleDefinition.requestedGenres(), ', ')}"/>
+                        </sl:field>
+                    </sl:field-group>
+                    <sl:dialog-footer>
+                        <sl:button type="button" variant="outline" command="close" commandfor="edit-rule" th:text="#{inbox_tag_cancel}">
+                            Annuler
+                        </sl:button>
+                        <sl:button type="submit" th:text="#{definitions_action_save}">
+                            Enregistrer
+                        </sl:button>
+                    </sl:dialog-footer>
+                </form>
+            </sl:dialog-body>
+        </sl:dialog>
+    </div>
+
     <div id="date-section" th:fragment="dateChoice">
         <sl:card>
             <sl:card-header>
@@ -430,93 +601,6 @@
         </th:block>
     </div>
 
-    <div id="rule-section" th:fragment="ruleChoice(oob)" th:attr="hx-swap-oob=${oob} ? 'true' : null">
-        <sl:card>
-            <sl:card-header>
-                <sl:card-title level="2" th:text="#{inbox_rule_label}">Règle</sl:card-title>
-            </sl:card-header>
-            <sl:card-content>
-                <form th:if="${row.supported() and !proposition.ruleCandidates().isEmpty()}">
-                    <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
-                    <sl:field-set>
-                        <sl:field-legend th:text="#{inbox_rule_candidates_label}">Règles correspondantes</sl:field-legend>
-                        <div th:each="candidate : ${proposition.ruleCandidates()}">
-                            <label>
-                                <input type="radio" name="ruleId" th:value="${candidate.id()}"
-                                       th:checked="${candidate.id() == proposition.selectedRuleId()}"
-                                       th:attr="hx-post=@{/inbox/choose-rule}"
-                                       hx-trigger="change" hx-include="closest form"
-                                       hx-target="closest #rule-section" hx-swap="outerHTML"/>
-                                <span th:text="${candidate.name()}">Eau SWDE</span>
-                                <span th:text="'→ ' + ${candidate.pathPreview()} + '/' + (${candidate.fileNamePreview()} ?: '…')">
-                                    → divers/eau/…
-                                </span>
-                            </label>
-                        </div>
-                    </sl:field-set>
-                </form>
-                <p th:if="${row.supported() and proposition.ruleCandidates().isEmpty()}" th:text="#{inbox_rule_none}">
-                    Aucune règle ne convient, repli vers le classement par défaut.
-                </p>
-                <sl:collapsible th:if="${row.supported()}">
-                    <sl:collapsible-trigger variant="outline" size="sm" th:text="#{inbox_rule_create}">
-                        Créer une règle
-                    </sl:collapsible-trigger>
-                    <sl:collapsible-content>
-                        <sl:alert th:if="${ruleError != null}" variant="destructive">
-                            <sl:alert-description th:text="${ruleError}">message</sl:alert-description>
-                        </sl:alert>
-                        <form method="post" th:action="@{/inbox/rules}">
-                            <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
-                            <sl:field-group>
-                                <sl:field>
-                                    <sl:field-label th:text="#{inbox_rule_name_label}">Nom</sl:field-label>
-                                    <input class="input" type="text" name="name" required/>
-                                </sl:field>
-                                <sl:field>
-                                    <sl:field-label th:text="#{inbox_rule_contains_label}">Contient</sl:field-label>
-                                    <input class="input" type="text" name="contains" required
-                                           th:attr="hx-post=@{/inbox/rules/test}"
-                                           hx-trigger="change" hx-include="closest form"
-                                           hx-target="#rule-test-result" hx-swap="innerHTML"/>
-                                </sl:field>
-                                <div id="rule-test-result"></div>
-                                <sl:field>
-                                    <sl:field-label th:text="#{inbox_rule_path_label}">Chemin</sl:field-label>
-                                    <input class="input" type="text" name="path" required/>
-                                </sl:field>
-                                <sl:field>
-                                    <sl:field-label th:text="#{inbox_rule_filename_label}">Nom de fichier (facultatif)</sl:field-label>
-                                    <input class="input" type="text" name="fileName"/>
-                                </sl:field>
-                                <sl:field>
-                                    <sl:field-label th:text="#{inbox_rule_preferred_date_label}">Libellé de date préféré (facultatif)</sl:field-label>
-                                    <input class="input" type="text" name="dateLabel"/>
-                                </sl:field>
-                                <sl:field-set>
-                                    <sl:field-legend th:text="#{inbox_rule_precise_tags_label}">Tags précis</sl:field-legend>
-                                    <div th:each="selection : ${proposition.tagSelections()}">
-                                        <label th:each="candidate : ${selection.candidates()}"
-                                               th:if="${candidate.id() == selection.selectedValue()}">
-                                            <input type="checkbox" name="preciseTagIds" th:value="${candidate.id()}" checked="checked"/>
-                                            <span th:text="${selection.genreName()} + ' : ' + ${candidate.name()}">genre : tag</span>
-                                        </label>
-                                    </div>
-                                </sl:field-set>
-                                <sl:field>
-                                    <sl:field-label th:text="#{inbox_rule_requested_genres_label}">Genres demandés (facultatif, virgule)</sl:field-label>
-                                    <input class="input" type="text" name="requestedGenres"/>
-                                </sl:field>
-                            </sl:field-group>
-                            <sl:button type="submit" th:text="#{inbox_rule_save}">
-                                Enregistrer
-                            </sl:button>
-                        </form>
-                    </sl:collapsible-content>
-                </sl:collapsible>
-            </sl:card-content>
-        </sl:card>
-    </div>
 
     <th:block th:fragment="ruleTestResult" th:if="${ruleTest != null}">
         <sl:alert th:if="${ruleTest.matchesCurrentDocument()}">

@@ -3,6 +3,7 @@ package be.lafargue.paperwork.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import be.lafargue.paperwork.config.PaperworkProperties;
 import be.lafargue.paperwork.core.definitions.ContainsExpression;
 import be.lafargue.paperwork.core.definitions.Definitions;
 import be.lafargue.paperwork.core.definitions.Genre;
@@ -24,6 +25,7 @@ import be.lafargue.paperwork.storage.InMemoryDefinitionsStore;
 import be.lafargue.paperwork.storage.InMemoryUsageStore;
 import java.io.IOException;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -45,7 +47,21 @@ class ReviewServiceTest {
     definitionsStore = new InMemoryDefinitionsStore();
     usageStore = new InMemoryUsageStore();
     Clock clock = Clock.fixed(Instant.parse("2026-12-02T10:00:00Z"), ZoneOffset.UTC);
-    reviewService = new ReviewService(analysisStore, definitionsStore, usageStore, clock);
+    PaperworkProperties properties =
+        new PaperworkProperties(
+            "/inbox",
+            List.of(".*", "._*", "@eaDir", "#recycle", "Thumbs.db", "desktop.ini"),
+            Duration.ofSeconds(5),
+            Duration.ofSeconds(5),
+            "/archive",
+            "divers/a-classer",
+            "/data",
+            Duration.ofSeconds(5),
+            2,
+            Duration.ofSeconds(120),
+            "tesseract",
+            "fra+nld+eng");
+    reviewService = new ReviewService(analysisStore, definitionsStore, usageStore, clock, properties);
   }
 
   @Test

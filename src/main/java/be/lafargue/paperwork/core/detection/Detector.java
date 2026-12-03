@@ -7,6 +7,7 @@ import be.lafargue.paperwork.core.definitions.Genre;
 import be.lafargue.paperwork.core.definitions.Rule;
 import be.lafargue.paperwork.core.definitions.Tag;
 import be.lafargue.paperwork.core.definitions.Type;
+import be.lafargue.paperwork.core.naming.NameTemplate;
 import be.lafargue.paperwork.core.naming.PathTemplate;
 import be.lafargue.paperwork.core.naming.Slugifier;
 import be.lafargue.paperwork.core.text.ExtractedText;
@@ -159,7 +160,10 @@ public final class Detector {
         continue;
       }
       String pathPreview = PathTemplate.resolve(rule.path(), previewValues);
-      String fileNamePreview = rule.fileName() != null ? PathTemplate.resolve(rule.fileName(), previewValues) : null;
+      String fileNamePreview =
+          rule.fileName() != null
+              ? PathTemplate.resolve(rule.fileName(), previewValues)
+              : NameTemplate.defaultName(previewDate, selectedType);
       candidates.add(new RuleCandidate(rule.id(), rule.name(), pathPreview, fileNamePreview));
     }
     return candidates;

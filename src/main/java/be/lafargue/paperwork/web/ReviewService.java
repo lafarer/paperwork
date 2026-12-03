@@ -1,5 +1,6 @@
 package be.lafargue.paperwork.web;
 
+import be.lafargue.paperwork.config.PaperworkProperties;
 import be.lafargue.paperwork.core.dates.DetectedDate;
 import be.lafargue.paperwork.core.definitions.ContainsExpression;
 import be.lafargue.paperwork.core.definitions.Definitions;
@@ -14,6 +15,7 @@ import be.lafargue.paperwork.core.detection.Proposition;
 import be.lafargue.paperwork.core.detection.TagCandidate;
 import be.lafargue.paperwork.core.detection.TypeCandidate;
 import be.lafargue.paperwork.core.detection.UserChoices;
+import be.lafargue.paperwork.core.naming.NameTemplate;
 import be.lafargue.paperwork.core.naming.Slugifier;
 import be.lafargue.paperwork.core.text.ExtractedText;
 import be.lafargue.paperwork.core.text.PhraseMatcher;
@@ -50,12 +52,19 @@ public class ReviewService {
   private final DefinitionsStore definitionsStore;
   private final UsageStore usageStore;
   private final Clock clock;
+  private final PaperworkProperties properties;
 
-  public ReviewService(AnalysisStore analysisStore, DefinitionsStore definitionsStore, UsageStore usageStore, Clock clock) {
+  public ReviewService(
+      AnalysisStore analysisStore,
+      DefinitionsStore definitionsStore,
+      UsageStore usageStore,
+      Clock clock,
+      PaperworkProperties properties) {
     this.analysisStore = analysisStore;
     this.definitionsStore = definitionsStore;
     this.usageStore = usageStore;
     this.clock = clock;
+    this.properties = properties;
   }
 
   public Proposition propositionFor(String sha256) {
@@ -107,6 +116,20 @@ public class ReviewService {
   public Optional<Type> selectedTypeOf(Proposition proposition) {
     String name = proposition.selectedType();
     return name == null ? Optional.empty() : definitionsStore.current().typeByName(name);
+  }
+
+  /** The rule actually selected, if any, to prefill its "edit" dialog. */
+  public Optional<Rule> selectedRuleOf(Proposition proposition) {
+    String ruleId = proposition.selectedRuleId();
+    return ruleId == null ? Optional.empty() : definitionsStore.current().ruleById(ruleId);
+  }
+
+  /**
+   * Where the document would be archived with no rule applying: the configured fallback path and
+   * the default {@code {date}_{type}} name (architecture.md 6.4), for the review's own preview.
+   */
+  public String fallbackPreview(Proposition proposition) {
+    return properties.fallbackPath() + "/" + NameTemplate.defaultName(proposition.selectedDate(), proposition.selectedType());
   }
 
   /** The tag's name when the selection resolves to an actual tag of its genre, otherwise the free text/id as-is, for display in the review. */
@@ -368,6 +391,40 @@ public class ReviewService {
     UserChoices current = Optional.ofNullable(analysis.userChoices()).orElse(UserChoices.NONE);
     analysisStore.save(
         analysis.withUserChoices(new UserChoices(typeName, newRule.id(), current.date(), current.tagChoices())));
+
+    return propositionFor(sha256);
+  }
+
+  /** Updates an existing rule from the review's edit dialog; its id and type never change. */
+  public Proposition updateRule(
+      String sha256,
+      String ruleId,
+      String ruleName,
+      String containsInput,
+      String path,
+      String fileNameInput,
+      String preferredDateLabelInput,
+      List<String> preciseTagIds,
+      String requestedGenresInput)
+      throws IOException {
+    Definitions definitions = definitionsStore.current();
+    Rule existing = definitions.ruleById(ruleId).orElseThrow(() -> new NoSuchElementException("No rule " + ruleId));
+
+    Rule updated =
+        new Rule(
+            ruleId,
+            ruleName,
+            existing.typeId(),
+            parseContains(containsInput),
+            path,
+            blankToNull(fileNameInput),
+            blankToNull(preferredDateLabelInput),
+            preciseTagIds == null ? List.of() : preciseTagIds,
+            parseIdList(requestedGenresInput),
+            existing.active());
+    List<Rule> updatedRules = definitions.rules().stream().map(rule -> rule.id().equals(ruleId) ? updated : rule).toList();
+    definitionsStore.save(
+        new Definitions(Definitions.CURRENT_VERSION, definitions.types(), updatedRules, definitions.genres(), definitions.tags()));
 
     return propositionFor(sha256);
   }

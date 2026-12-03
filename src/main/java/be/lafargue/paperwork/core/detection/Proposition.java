@@ -3,6 +3,7 @@ package be.lafargue.paperwork.core.detection;
 import be.lafargue.paperwork.core.dates.DetectedDate;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Result of the detection: candidates found and the retained selections (architecture.md 4.1).
@@ -55,5 +56,10 @@ public record Proposition(
    */
   public boolean ready() {
     return selectedType != null && selectedRuleId != null && selectedDate != null && missingRequestedGenreNames.isEmpty();
+  }
+
+  /** The candidate behind the selected rule, if any, for its own path/file name preview in the review. */
+  public Optional<RuleCandidate> selectedRuleCandidate() {
+    return ruleCandidates.stream().filter(candidate -> candidate.id().equals(selectedRuleId)).findFirst();
   }
 }

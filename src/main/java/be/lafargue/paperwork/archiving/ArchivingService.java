@@ -12,7 +12,6 @@ import be.lafargue.paperwork.core.document.DocumentFormat;
 import be.lafargue.paperwork.core.naming.FreeName;
 import be.lafargue.paperwork.core.naming.NameTemplate;
 import be.lafargue.paperwork.core.naming.PathTemplate;
-import be.lafargue.paperwork.core.naming.Slugifier;
 import be.lafargue.paperwork.inbox.InboxFiles;
 import be.lafargue.paperwork.inbox.InboxScanner;
 import be.lafargue.paperwork.storage.Analysis;
@@ -24,7 +23,6 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -153,16 +151,11 @@ public class ArchivingService {
         selectedRule
             .map(Rule::fileName)
             .map(fileName -> PathTemplate.resolve(fileName, values))
-            .orElseGet(() -> defaultBaseName(date, typeName));
+            .orElseGet(() -> NameTemplate.defaultName(date, typeName));
     return new Target(folder, baseName, extension);
   }
 
   private record Target(String folder, String baseName, String extension) {}
-
-  private static String defaultBaseName(LocalDate date, String typeName) {
-    return NameTemplate.join(
-        Arrays.asList(Slugifier.slugify(date.toString()), typeName != null ? Slugifier.slugify(typeName) : null));
-  }
 
   /** The current proposition: the user's own choices win over a fresh detection. */
   private Proposition propositionFor(String sha256) {

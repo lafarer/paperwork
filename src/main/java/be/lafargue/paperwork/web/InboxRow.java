@@ -1,6 +1,7 @@
 package be.lafargue.paperwork.web;
 
 import be.lafargue.paperwork.core.detection.Proposition;
+import be.lafargue.paperwork.core.detection.RuleCandidate;
 import be.lafargue.paperwork.core.document.DocumentFormat;
 import be.lafargue.paperwork.inbox.InboxEntry;
 import be.lafargue.paperwork.storage.Analysis;
@@ -31,10 +32,12 @@ public record InboxRow(
     String selectedType,
     String selectedRuleId,
     List<String> selectedTagIds,
-    boolean ready) {
+    boolean ready,
+    List<RuleCandidate> ruleCandidates) {
 
   public InboxRow {
     selectedTagIds = List.copyOf(selectedTagIds);
+    ruleCandidates = List.copyOf(ruleCandidates);
   }
 
   public boolean supported() {
@@ -62,7 +65,8 @@ public record InboxRow(
         proposition.selectedType(),
         proposition.selectedRuleId(),
         List.copyOf(retainedTagIds),
-        proposition.ready());
+        proposition.ready(),
+        proposition.ruleCandidates());
   }
 
   private static String encode(String relativePath) {
