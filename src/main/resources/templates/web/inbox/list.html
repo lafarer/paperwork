@@ -63,9 +63,10 @@
         <tr>
             <th>
                 <sl:checkbox hx-trigger="change"
+                             th:checked="${allVisibleSelected}" th:indeterminate="${someVisibleSelected}"
                              th:attr="hx-post=@{/inbox/selection/select-all(filter=${filter})}"
                              hx-vals="js:{checked: event.target.checked}"
-                             hx-target="#selection-bar" hx-swap="outerHTML"/>
+                             hx-target="#inbox-list" hx-swap="outerHTML"/>
             </th>
             <sl:table-head th:text="#{inbox_column_path}">Chemin</sl:table-head>
             <sl:table-head th:text="#{inbox_column_size}">Taille</sl:table-head>
@@ -79,9 +80,9 @@
             <td>
                 <sl:checkbox th:if="${row.supported()}" hx-trigger="change"
                              th:checked="${selectedPaths.contains(row.relativePath())}"
-                             th:attr="hx-post=@{/inbox/selection/toggle}"
+                             th:attr="hx-post=@{/inbox/selection/toggle(filter=${filter})}"
                              hx-vals="js:{relativePath: this.closest('tr').dataset.path, checked: event.target.checked}"
-                             hx-target="#selection-bar" hx-swap="outerHTML"/>
+                             hx-target="#inbox-list" hx-swap="outerHTML"/>
             </td>
             <td th:text="${row.relativePath()}">document.pdf</td>
             <td th:text="${#numbers.formatInteger(row.size(), 1, 'DEFAULT')} + ' ' + #{inbox_unit_bytes}">1 024 o</td>

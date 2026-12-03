@@ -370,9 +370,14 @@ public class InboxController {
   }
 
   @PostMapping("/inbox/selection/toggle")
-  public String toggleSelection(@RequestParam String relativePath, @RequestParam boolean checked, Model model) {
+  public String toggleSelection(
+      @RequestParam String relativePath,
+      @RequestParam boolean checked,
+      @RequestParam(required = false, defaultValue = DEFAULT_FILTER) String filter,
+      Model model) {
     selectionService.toggle(relativePath, checked);
-    return selectionBar(model);
+    addRowsAndProgress(model, filter);
+    return "web/inbox/list :: list";
   }
 
   @PostMapping("/inbox/selection/select-all")
@@ -387,12 +392,8 @@ public class InboxController {
     } else {
       selectionService.deselectAll(visible);
     }
-    return selectionBar(model);
-  }
-
-  private String selectionBar(Model model) {
-    model.addAttribute("selectionCount", selectionService.size());
-    return "web/inbox/list :: selectionBar";
+    addRowsAndProgress(model, filter);
+    return "web/inbox/list :: list";
   }
 
   @GetMapping("/inbox/selection")
@@ -562,14 +563,21 @@ public class InboxController {
 
   private void addRowsAndProgress(Model model, String filter) {
     List<InboxRow> rows = rows();
+    List<InboxRow> visibleRows = rows.stream().filter(row -> matchesFilter(row, filter)).toList();
+    List<String> selectedPaths = selectionService.selected();
+    long selectableVisibleCount = visibleRows.stream().filter(InboxRow::supported).count();
+    long selectedVisibleCount =
+        visibleRows.stream().filter(InboxRow::supported).filter(row -> selectedPaths.contains(row.relativePath())).count();
     model.addAttribute("filter", filter);
-    model.addAttribute("rows", rows.stream().filter(row -> matchesFilter(row, filter)).toList());
+    model.addAttribute("rows", visibleRows);
     model.addAttribute("readyCount", rows.stream().filter(InboxRow::ready).count());
     model.addAttribute("unsupportedCount", rows.stream().filter(row -> !row.supported()).count());
     model.addAttribute("typeFilterOptions", typeFilterOptions(rows));
     model.addAttribute("ruleFilterOptions", ruleFilterOptions(rows));
     model.addAttribute("selectionCount", selectionService.size());
-    model.addAttribute("selectedPaths", selectionService.selected());
+    model.addAttribute("selectedPaths", selectedPaths);
+    model.addAttribute("allVisibleSelected", selectableVisibleCount > 0 && selectedVisibleCount == selectableVisibleCount);
+    model.addAttribute("someVisibleSelected", selectedVisibleCount > 0 && selectedVisibleCount < selectableVisibleCount);
     addProgress(model, rows);
   }
 
