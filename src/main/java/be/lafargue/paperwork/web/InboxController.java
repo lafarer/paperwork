@@ -1,6 +1,7 @@
 package be.lafargue.paperwork.web;
 
 import be.lafargue.paperwork.archiving.ArchivingService;
+import be.lafargue.paperwork.core.detection.GenreSelection;
 import be.lafargue.paperwork.core.detection.Proposition;
 import be.lafargue.paperwork.core.document.DocumentFormat;
 import be.lafargue.paperwork.extraction.ExtractionQueue;
@@ -13,6 +14,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.NoSuchFileException;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -144,6 +146,7 @@ public class InboxController {
     Proposition proposition = reviewService.chooseTag(entry.sha256(), genreId, value);
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
     model.addAttribute("proposition", proposition);
+    model.addAttribute("tagDisplayByGenreId", tagDisplayByGenreId(proposition));
     return "web/inbox/preview :: tagChoice";
   }
 
@@ -302,8 +305,19 @@ public class InboxController {
   }
 
   private void addProposition(Model model, InboxEntry entry) {
-    model.addAttribute("proposition", reviewService.propositionFor(entry.sha256()));
+    Proposition proposition = reviewService.propositionFor(entry.sha256());
+    model.addAttribute("proposition", proposition);
     model.addAttribute("activeTypeNames", reviewService.activeTypeNames());
+    model.addAttribute("tagDisplayByGenreId", tagDisplayByGenreId(proposition));
+  }
+
+  /** The name to show in each genre's tag input: the resolved tag's name, not its raw id (backlog.md tranche 10 follow-up). */
+  private Map<String, String> tagDisplayByGenreId(Proposition proposition) {
+    Map<String, String> display = new HashMap<>();
+    for (GenreSelection selection : proposition.tagSelections()) {
+      display.put(selection.genreId(), reviewService.tagDisplayValue(selection));
+    }
+    return display;
   }
 
   private void addHighlights(Model model, InboxEntry entry) {

@@ -60,23 +60,25 @@
                     <sl:collapsible-trigger variant="outline" size="sm" th:text="#{definitions_action_edit}">Modifier</sl:collapsible-trigger>
                     <sl:collapsible-content>
                         <form method="post" th:action="@{'/tags/' + ${item.row().definition().id()} + '/update'}">
-                            <sl:field>
-                                <sl:field-label th:text="#{definitions_column_name}">Nom</sl:field-label>
-                                <input class="input" type="text" name="name" required th:value="${item.row().definition().name()}"/>
-                            </sl:field>
-                            <sl:field>
-                                <sl:field-label th:text="#{tags_column_genre}">Genre</sl:field-label>
-                                <select class="input" name="genreId" required>
-                                    <option th:each="genre : ${genres}" th:value="${genre.id()}"
-                                            th:selected="${genre.id() == item.row().definition().genreId()}"
-                                            th:text="${genre.name()}">habitation</option>
-                                </select>
-                            </sl:field>
-                            <sl:field>
-                                <sl:field-label th:text="#{tags_column_search_values}">Valeurs de recherche (virgule = et)</sl:field-label>
-                                <input class="input" type="text" name="searchValues" required
-                                       th:value="${#strings.listJoin(item.row().definition().searchValues().alternatives().get(0), ', ')}"/>
-                            </sl:field>
+                            <sl:field-group>
+                                <sl:field>
+                                    <sl:field-label th:text="#{definitions_column_name}">Nom</sl:field-label>
+                                    <input class="input" type="text" name="name" required th:value="${item.row().definition().name()}"/>
+                                </sl:field>
+                                <sl:field>
+                                    <sl:field-label th:text="#{tags_column_genre}">Genre</sl:field-label>
+                                    <select class="input" name="genreId" required>
+                                        <option th:each="genre : ${genres}" th:value="${genre.id()}"
+                                                th:selected="${genre.id() == item.row().definition().genreId()}"
+                                                th:text="${genre.name()}">habitation</option>
+                                    </select>
+                                </sl:field>
+                                <sl:field>
+                                    <sl:field-label th:text="#{tags_column_search_values}">Valeurs de recherche (virgule = et)</sl:field-label>
+                                    <input class="input" type="text" name="searchValues" required
+                                           th:value="${#strings.listJoin(item.row().definition().searchValues().alternatives().get(0), ', ')}"/>
+                                </sl:field>
+                            </sl:field-group>
                             <sl:button type="submit" th:text="#{definitions_action_save}">Enregistrer</sl:button>
                         </form>
                     </sl:collapsible-content>
@@ -128,20 +130,22 @@
         <sl:collapsible-trigger th:text="#{tags_create}">Créer un tag</sl:collapsible-trigger>
         <sl:collapsible-content>
             <form method="post" th:action="@{/tags}">
-                <sl:field>
-                    <sl:field-label th:text="#{definitions_column_name}">Nom</sl:field-label>
-                    <input class="input" type="text" name="name" required/>
-                </sl:field>
-                <sl:field>
-                    <sl:field-label th:text="#{tags_column_genre}">Genre</sl:field-label>
-                    <select class="input" name="genreId" required>
-                        <option th:each="genre : ${genres}" th:value="${genre.id()}" th:text="${genre.name()}">habitation</option>
-                    </select>
-                </sl:field>
-                <sl:field>
-                    <sl:field-label th:text="#{tags_column_search_values}">Valeurs de recherche (virgule = et)</sl:field-label>
-                    <input class="input" type="text" name="searchValues" required/>
-                </sl:field>
+                <sl:field-group>
+                    <sl:field>
+                        <sl:field-label th:text="#{definitions_column_name}">Nom</sl:field-label>
+                        <input class="input" type="text" name="name" required/>
+                    </sl:field>
+                    <sl:field>
+                        <sl:field-label th:text="#{tags_column_genre}">Genre</sl:field-label>
+                        <select class="input" name="genreId" required>
+                            <option th:each="genre : ${genres}" th:value="${genre.id()}" th:text="${genre.name()}">habitation</option>
+                        </select>
+                    </sl:field>
+                    <sl:field>
+                        <sl:field-label th:text="#{tags_column_search_values}">Valeurs de recherche (virgule = et)</sl:field-label>
+                        <input class="input" type="text" name="searchValues" required/>
+                    </sl:field>
+                </sl:field-group>
                 <sl:button type="submit" th:text="#{definitions_action_save}">Enregistrer</sl:button>
             </form>
         </sl:collapsible-content>

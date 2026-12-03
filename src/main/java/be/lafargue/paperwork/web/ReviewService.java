@@ -87,6 +87,20 @@ public class ReviewService {
     return definitionsStore.current().activeGenres();
   }
 
+  /** The tag's name when the selection resolves to an actual tag of its genre, otherwise the free text/id as-is, for display in the review. */
+  public String tagDisplayValue(GenreSelection selection) {
+    String value = selection.selectedValue();
+    if (value == null) {
+      return null;
+    }
+    return definitionsStore
+        .current()
+        .tagById(value)
+        .filter(tag -> tag.genreId().equals(selection.genreId()))
+        .map(Tag::name)
+        .orElse(value);
+  }
+
   /** The name of a rule from its id, for the "par règle" filter (backlog.md tranche 9). */
   public String ruleName(String ruleId) {
     return definitionsStore.current().ruleById(ruleId).map(Rule::name).orElse(ruleId);

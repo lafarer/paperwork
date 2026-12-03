@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org"
       xmlns:sl="https://shadleaf.dev/sl"
       th:fragment="layout(title, pageTitle, breadcrumb, content)"
-      th:with="scripts=${scripts?:null}">
+      th:with="scripts=${scripts?:null}, titleActions=${titleActions?:null}">
 <head>
     <meta charset="UTF-8">
     <th:block th:replace="${title}"/>
@@ -83,7 +83,12 @@
             </sl:breadcrumb>
         </sl:site-header>
         <div class="page">
-            <h1 th:text="${pageTitle}"></h1>
+            <div class="page-title-bar">
+                <h1 th:text="${pageTitle}"></h1>
+                <div class="page-title-actions" th:if="${titleActions != null}">
+                    <th:block th:replace="${titleActions}"></th:block>
+                </div>
+            </div>
             <div th:replace="${content}"></div>
         </div>
     </sl:sidebar-inset>

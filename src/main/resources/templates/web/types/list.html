@@ -52,15 +52,17 @@
                     <sl:collapsible-trigger variant="outline" size="sm" th:text="#{definitions_action_edit}">Modifier</sl:collapsible-trigger>
                     <sl:collapsible-content>
                         <form method="post" th:action="@{'/types/' + ${item.row().definition().id()} + '/update'}">
-                            <sl:field>
-                                <sl:field-label th:text="#{definitions_column_name}">Nom</sl:field-label>
-                                <input class="input" type="text" name="name" required th:value="${item.row().definition().name()}"/>
-                            </sl:field>
-                            <sl:field>
-                                <sl:field-label th:text="#{types_column_keywords}">Mots-clés (séparés par des virgules)</sl:field-label>
-                                <input class="input" type="text" name="keywords"
-                                       th:value="${#strings.listJoin(item.row().definition().keywords(), ', ')}"/>
-                            </sl:field>
+                            <sl:field-group>
+                                <sl:field>
+                                    <sl:field-label th:text="#{definitions_column_name}">Nom</sl:field-label>
+                                    <input class="input" type="text" name="name" required th:value="${item.row().definition().name()}"/>
+                                </sl:field>
+                                <sl:field>
+                                    <sl:field-label th:text="#{types_column_keywords}">Mots-clés (séparés par des virgules)</sl:field-label>
+                                    <input class="input" type="text" name="keywords"
+                                           th:value="${#strings.listJoin(item.row().definition().keywords(), ', ')}"/>
+                                </sl:field>
+                            </sl:field-group>
                             <sl:button type="submit" th:text="#{definitions_action_save}">Enregistrer</sl:button>
                         </form>
                     </sl:collapsible-content>
@@ -112,14 +114,16 @@
         <sl:collapsible-trigger th:text="#{types_create}">Créer un type</sl:collapsible-trigger>
         <sl:collapsible-content>
             <form method="post" th:action="@{/types}">
-                <sl:field>
-                    <sl:field-label th:text="#{definitions_column_name}">Nom</sl:field-label>
-                    <input class="input" type="text" name="name" required/>
-                </sl:field>
-                <sl:field>
-                    <sl:field-label th:text="#{types_column_keywords}">Mots-clés (séparés par des virgules)</sl:field-label>
-                    <input class="input" type="text" name="keywords"/>
-                </sl:field>
+                <sl:field-group>
+                    <sl:field>
+                        <sl:field-label th:text="#{definitions_column_name}">Nom</sl:field-label>
+                        <input class="input" type="text" name="name" required/>
+                    </sl:field>
+                    <sl:field>
+                        <sl:field-label th:text="#{types_column_keywords}">Mots-clés (séparés par des virgules)</sl:field-label>
+                        <input class="input" type="text" name="keywords"/>
+                    </sl:field>
+                </sl:field-group>
                 <sl:button type="submit" th:text="#{definitions_action_save}">Enregistrer</sl:button>
             </form>
         </sl:collapsible-content>

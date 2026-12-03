@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org"
       xmlns:sl="https://shadleaf.dev/sl"
-      th:replace="~{web/layout/main :: layout(title=~{::title}, pageTitle=${row.relativePath()}, breadcrumb=~{::breadcrumb}, content=~{::main}, scripts=~{::scripts})}">
+      th:replace="~{web/layout/main :: layout(title=~{::title}, pageTitle=${row.relativePath()}, breadcrumb=~{::breadcrumb}, content=~{::main}, scripts=~{::scripts}, titleActions=~{::titleActions})}">
 <head>
     <title th:text="${row.relativePath()} + ' - ' + #{app_title}">document.pdf - Paperwork</title>
 </head>
@@ -15,7 +15,23 @@
         <sl:breadcrumb-page th:text="${row.relativePath()}">document.pdf</sl:breadcrumb-page>
     </sl:breadcrumb-item>
 </th:block>
+<th:block th:ref="titleActions">
+    <form method="post" th:if="${row.supported()}" th:action="@{/inbox/validate}">
+        <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
+        <sl:button type="submit" th:text="#{inbox_action_validate}">
+            Valider
+        </sl:button>
+    </form>
+    <form method="post" th:action="@{/inbox/delete}">
+        <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
+        <sl:button type="submit" variant="destructive" th:text="#{inbox_action_delete}">
+            Supprimer
+        </sl:button>
+    </form>
+</th:block>
 <main>
+    <div class="review-layout">
+    <div class="review-preview">
     <div class="legend" th:if="${row.supported()}">
         <label>
             <input type="checkbox" checked data-legend="type"/>
@@ -62,6 +78,20 @@
         <sl:alert-title th:text="#{inbox_unsupported(${row.unsupportedExtension()})}">
             Format non supporté
         </sl:alert-title>
+    </sl:alert>
+    </div>
+
+    <div class="review-metadata">
+    <sl:alert th:if="${dateMissing}" variant="destructive">
+        <sl:alert-description th:text="#{inbox_validate_date_missing}">La date est obligatoire.</sl:alert-description>
+    </sl:alert>
+    <sl:alert th:if="${missingGenreNames != null and !missingGenreNames.isEmpty()}" variant="destructive">
+        <sl:alert-description th:text="#{inbox_validate_missing_values(${#strings.listJoin(missingGenreNames, ', ')})}">
+            Valeur manquante : personne
+        </sl:alert-description>
+    </sl:alert>
+    <sl:alert th:if="${validateError}" variant="destructive">
+        <sl:alert-description th:text="#{validate_error}">message</sl:alert-description>
     </sl:alert>
 
     <script type="module" th:if="${row.format() != null}" th:inline="javascript">
@@ -123,48 +153,66 @@
         <sl:alert th:if="${tagError != null}" variant="destructive">
             <sl:alert-description th:text="${tagError}">message</sl:alert-description>
         </sl:alert>
-        <div th:each="selection : ${proposition.tagSelections()}" th:if="${row.supported()}">
+        <div class="tag-genre-block" th:each="selection : ${proposition.tagSelections()}" th:if="${row.supported()}">
             <form>
                 <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
                 <input type="hidden" name="genreId" th:value="${selection.genreId()}"/>
                 <sl:field>
                     <sl:field-label th:text="${selection.genreName()}">genre</sl:field-label>
-                    <input class="input" type="text" name="value"
-                           th:value="${selection.selectedValue()}"
-                           th:attr="list='tag-candidates-' + ${selection.genreId()}, hx-post=@{/inbox/choose-tag}"
-                           hx-trigger="change" hx-include="closest form"
-                           hx-target="closest #tag-section" hx-swap="outerHTML"/>
-                    <datalist th:id="'tag-candidates-' + ${selection.genreId()}">
-                        <option th:each="candidate : ${selection.candidates()}" th:value="${candidate.name()}"></option>
-                    </datalist>
+                    <sl:input-group>
+                        <sl:input-group-input type="text" name="value"
+                               th:value="${tagDisplayByGenreId.get(selection.genreId())}"
+                               th:attr="list='tag-candidates-' + ${selection.genreId()}, hx-post=@{/inbox/choose-tag}"
+                               hx-trigger="change" hx-include="closest form"
+                               hx-target="closest #tag-section" hx-swap="outerHTML"/>
+                        <datalist th:id="'tag-candidates-' + ${selection.genreId()}">
+                            <option th:each="candidate : ${selection.candidates()}" th:value="${candidate.name()}"></option>
+                        </datalist>
+                        <sl:input-group-addon align="inline-end">
+                            <sl:input-group-button type="button" size="icon-xs"
+                                    th:attr="commandfor='create-tag-' + ${selection.genreId()}, aria-label=#{inbox_tag_create}"
+                                    command="show-modal">
+                                <sl:icon name="plus"/>
+                            </sl:input-group-button>
+                        </sl:input-group-addon>
+                    </sl:input-group>
                 </sl:field>
                 <p th:if="${!selection.candidates().isEmpty()}">
                     <span th:text="#{inbox_tag_candidates}">Candidats détectés :</span>
                     <sl:badge th:each="candidate : ${selection.candidates()}" th:text="${candidate.name()}">Tag</sl:badge>
                 </p>
             </form>
-            <sl:collapsible>
-                <sl:collapsible-trigger variant="outline" size="sm" th:text="#{inbox_tag_create}">
-                    Créer un tag
-                </sl:collapsible-trigger>
-                <sl:collapsible-content>
+            <sl:dialog th:id="'create-tag-' + ${selection.genreId()}">
+                <sl:dialog-header>
+                    <sl:dialog-title th:text="#{inbox_tag_create}">Créer un tag</sl:dialog-title>
+                </sl:dialog-header>
+                <sl:dialog-body>
                     <form method="post" th:action="@{/inbox/tags}">
                         <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
                         <input type="hidden" name="genreId" th:value="${selection.genreId()}"/>
-                        <sl:field>
-                            <sl:field-label th:text="#{inbox_tag_name_label}">Nom</sl:field-label>
-                            <input class="input" type="text" name="name" required th:value="${selection.selectedValue()}"/>
-                        </sl:field>
-                        <sl:field>
-                            <sl:field-label th:text="#{inbox_tag_search_values_label}">Valeurs de recherche</sl:field-label>
-                            <input class="input" type="text" name="searchValues" required/>
-                        </sl:field>
-                        <sl:button type="submit" th:text="#{inbox_tag_save}">
-                            Enregistrer
-                        </sl:button>
+                        <sl:field-group>
+                            <sl:field>
+                                <sl:field-label th:text="#{inbox_tag_name_label}">Nom</sl:field-label>
+                                <input class="input" type="text" name="name" required th:value="${tagDisplayByGenreId.get(selection.genreId())}"/>
+                            </sl:field>
+                            <sl:field>
+                                <sl:field-label th:text="#{inbox_tag_search_values_label}">Valeurs de recherche</sl:field-label>
+                                <input class="input" type="text" name="searchValues" required/>
+                            </sl:field>
+                        </sl:field-group>
+                        <sl:dialog-footer>
+                            <sl:button type="button" variant="outline" command="close"
+                                       th:attr="commandfor='create-tag-' + ${selection.genreId()}"
+                                       th:text="#{inbox_tag_cancel}">
+                                Annuler
+                            </sl:button>
+                            <sl:button type="submit" th:text="#{inbox_tag_save}">
+                                Enregistrer
+                            </sl:button>
+                        </sl:dialog-footer>
                     </form>
-                </sl:collapsible-content>
-            </sl:collapsible>
+                </sl:dialog-body>
+            </sl:dialog>
         </div>
     </div>
 
@@ -234,44 +282,46 @@
             </sl:alert>
             <form method="post" th:action="@{/inbox/rules}">
                 <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
-                <sl:field>
-                    <sl:field-label th:text="#{inbox_rule_name_label}">Nom</sl:field-label>
-                    <input class="input" type="text" name="name" required/>
-                </sl:field>
-                <sl:field>
-                    <sl:field-label th:text="#{inbox_rule_contains_label}">Contient</sl:field-label>
-                    <input class="input" type="text" name="contains" required
-                           th:attr="hx-post=@{/inbox/rules/test}"
-                           hx-trigger="change" hx-include="closest form"
-                           hx-target="#rule-test-result" hx-swap="innerHTML"/>
-                </sl:field>
-                <div id="rule-test-result"></div>
-                <sl:field>
-                    <sl:field-label th:text="#{inbox_rule_path_label}">Chemin</sl:field-label>
-                    <input class="input" type="text" name="path" required/>
-                </sl:field>
-                <sl:field>
-                    <sl:field-label th:text="#{inbox_rule_filename_label}">Nom de fichier (facultatif)</sl:field-label>
-                    <input class="input" type="text" name="fileName"/>
-                </sl:field>
-                <sl:field>
-                    <sl:field-label th:text="#{inbox_rule_preferred_date_label}">Libellé de date préféré (facultatif)</sl:field-label>
-                    <input class="input" type="text" name="dateLabel"/>
-                </sl:field>
-                <sl:field-set>
-                    <sl:field-legend th:text="#{inbox_rule_precise_tags_label}">Tags précis</sl:field-legend>
-                    <div th:each="selection : ${proposition.tagSelections()}">
-                        <label th:each="candidate : ${selection.candidates()}"
-                               th:if="${candidate.id() == selection.selectedValue()}">
-                            <input type="checkbox" name="preciseTagIds" th:value="${candidate.id()}" checked="checked"/>
-                            <span th:text="${selection.genreName()} + ' : ' + ${candidate.name()}">genre : tag</span>
-                        </label>
-                    </div>
-                </sl:field-set>
-                <sl:field>
-                    <sl:field-label th:text="#{inbox_rule_requested_genres_label}">Genres demandés (facultatif, virgule)</sl:field-label>
-                    <input class="input" type="text" name="requestedGenres"/>
-                </sl:field>
+                <sl:field-group>
+                    <sl:field>
+                        <sl:field-label th:text="#{inbox_rule_name_label}">Nom</sl:field-label>
+                        <input class="input" type="text" name="name" required/>
+                    </sl:field>
+                    <sl:field>
+                        <sl:field-label th:text="#{inbox_rule_contains_label}">Contient</sl:field-label>
+                        <input class="input" type="text" name="contains" required
+                               th:attr="hx-post=@{/inbox/rules/test}"
+                               hx-trigger="change" hx-include="closest form"
+                               hx-target="#rule-test-result" hx-swap="innerHTML"/>
+                    </sl:field>
+                    <div id="rule-test-result"></div>
+                    <sl:field>
+                        <sl:field-label th:text="#{inbox_rule_path_label}">Chemin</sl:field-label>
+                        <input class="input" type="text" name="path" required/>
+                    </sl:field>
+                    <sl:field>
+                        <sl:field-label th:text="#{inbox_rule_filename_label}">Nom de fichier (facultatif)</sl:field-label>
+                        <input class="input" type="text" name="fileName"/>
+                    </sl:field>
+                    <sl:field>
+                        <sl:field-label th:text="#{inbox_rule_preferred_date_label}">Libellé de date préféré (facultatif)</sl:field-label>
+                        <input class="input" type="text" name="dateLabel"/>
+                    </sl:field>
+                    <sl:field-set>
+                        <sl:field-legend th:text="#{inbox_rule_precise_tags_label}">Tags précis</sl:field-legend>
+                        <div th:each="selection : ${proposition.tagSelections()}">
+                            <label th:each="candidate : ${selection.candidates()}"
+                                   th:if="${candidate.id() == selection.selectedValue()}">
+                                <input type="checkbox" name="preciseTagIds" th:value="${candidate.id()}" checked="checked"/>
+                                <span th:text="${selection.genreName()} + ' : ' + ${candidate.name()}">genre : tag</span>
+                            </label>
+                        </div>
+                    </sl:field-set>
+                    <sl:field>
+                        <sl:field-label th:text="#{inbox_rule_requested_genres_label}">Genres demandés (facultatif, virgule)</sl:field-label>
+                        <input class="input" type="text" name="requestedGenres"/>
+                    </sl:field>
+                </sl:field-group>
                 <sl:button type="submit" th:text="#{inbox_rule_save}">
                     Enregistrer
                 </sl:button>
@@ -292,30 +342,8 @@
         </sl:alert>
     </th:block>
 
-    <form method="post" th:if="${row.supported()}" th:action="@{/inbox/validate}">
-        <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
-        <sl:alert th:if="${dateMissing}" variant="destructive">
-            <sl:alert-description th:text="#{inbox_validate_date_missing}">La date est obligatoire.</sl:alert-description>
-        </sl:alert>
-        <sl:alert th:if="${missingGenreNames != null and !missingGenreNames.isEmpty()}" variant="destructive">
-            <sl:alert-description th:text="#{inbox_validate_missing_values(${#strings.listJoin(missingGenreNames, ', ')})}">
-                Valeur manquante : personne
-            </sl:alert-description>
-        </sl:alert>
-        <sl:alert th:if="${validateError}" variant="destructive">
-            <sl:alert-description th:text="#{validate_error}">message</sl:alert-description>
-        </sl:alert>
-        <sl:button type="submit" th:text="#{inbox_action_validate}">
-            Valider
-        </sl:button>
-    </form>
-
-    <form method="post" th:action="@{/inbox/delete}">
-        <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
-        <sl:button type="submit" variant="destructive" th:text="#{inbox_action_delete}">
-            Supprimer
-        </sl:button>
-    </form>
+    </div>
+    </div>
 </main>
 
 <th:block th:fragment="scripts" th:if="${row.format() != null and row.format().name() == 'PDF'}">
