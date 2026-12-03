@@ -31,25 +31,28 @@
      th:attr="hx-get=@{/inbox/list(filter=${filter})}"
      hx-target="this"
      hx-swap="outerHTML">
-    <label for="inbox-filter" th:text="#{inbox_filter_label}">Filtrer</label>
-    <sl:select id="inbox-filter" name="filter"
-               hx-get="/inbox/list" hx-target="#inbox-list" hx-swap="outerHTML" hx-trigger="change">
-        <sl:select-item value="all" th:selected="${filter == 'all'}" th:text="#{inbox_filter_all}">Tous</sl:select-item>
-        <sl:select-item value="ready" th:selected="${filter == 'ready'}"
-                        th:text="#{inbox_filter_ready(${readyCount})}">Prêts</sl:select-item>
-        <sl:select-item value="unsupported" th:selected="${filter == 'unsupported'}"
-                        th:text="#{inbox_filter_unsupported(${unsupportedCount})}">Non supportés</sl:select-item>
-        <sl:select-group th:if="${!typeFilterOptions.isEmpty()}" th:attr="label=#{inbox_filter_group_type}">
-            <sl:select-item th:each="option : ${typeFilterOptions}" th:value="${option.value()}"
-                            th:selected="${filter == option.value()}"
-                            th:text="${option.label()} + ' (' + ${option.count()} + ')'">Facture (3)</sl:select-item>
-        </sl:select-group>
-        <sl:select-group th:if="${!ruleFilterOptions.isEmpty()}" th:attr="label=#{inbox_filter_group_rule}">
-            <sl:select-item th:each="option : ${ruleFilterOptions}" th:value="${option.value()}"
-                            th:selected="${filter == option.value()}"
-                            th:text="${option.label()} + ' (' + ${option.count()} + ')'">Eau SWDE (2)</sl:select-item>
-        </sl:select-group>
-    </sl:select>
+    <div class="inbox-toolbar">
+        <label for="inbox-filter" th:text="#{inbox_filter_label}">Filtrer</label>
+        <sl:select id="inbox-filter" name="filter"
+                   hx-get="/inbox/list" hx-target="#inbox-list" hx-swap="outerHTML" hx-trigger="change">
+            <sl:select-item value="all" th:selected="${filter == 'all'}" th:text="#{inbox_filter_all}">Tous</sl:select-item>
+            <sl:select-item value="ready" th:selected="${filter == 'ready'}"
+                            th:text="#{inbox_filter_ready(${readyCount})}">Prêts</sl:select-item>
+            <sl:select-item value="unsupported" th:selected="${filter == 'unsupported'}"
+                            th:text="#{inbox_filter_unsupported(${unsupportedCount})}">Non supportés</sl:select-item>
+            <sl:select-group th:if="${!typeFilterOptions.isEmpty()}" th:attr="label=#{inbox_filter_group_type}">
+                <sl:select-item th:each="option : ${typeFilterOptions}" th:value="${option.value()}"
+                                th:selected="${filter == option.value()}"
+                                th:text="${option.label()} + ' (' + ${option.count()} + ')'">Facture (3)</sl:select-item>
+            </sl:select-group>
+            <sl:select-group th:if="${!ruleFilterOptions.isEmpty()}" th:attr="label=#{inbox_filter_group_rule}">
+                <sl:select-item th:each="option : ${ruleFilterOptions}" th:value="${option.value()}"
+                                th:selected="${filter == option.value()}"
+                                th:text="${option.label()} + ' (' + ${option.count()} + ')'">Eau SWDE (2)</sl:select-item>
+            </sl:select-group>
+        </sl:select>
+        <p id="inbox-progress" th:if="${totalCount > 0}" th:text="#{inbox_progress(${analyzedCount}, ${totalCount})}">0 sur 0 analysés</p>
+    </div>
     <sl:empty th:if="${rows.isEmpty()}">
         <sl:empty-header>
             <sl:empty-media variant="icon"><sl:icon name="inbox"/></sl:empty-media>
@@ -59,7 +62,6 @@
             </sl:empty-description>
         </sl:empty-header>
     </sl:empty>
-    <p id="inbox-progress" th:if="${totalCount > 0}" th:text="#{inbox_progress(${analyzedCount}, ${totalCount})}">0 sur 0 analysés</p>
     <sl:table th:unless="${rows.isEmpty()}">
         <thead>
         <tr>
