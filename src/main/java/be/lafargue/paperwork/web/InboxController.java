@@ -590,7 +590,12 @@ public class InboxController {
         .map(
             entry -> {
               Proposition proposition = reviewService.propositionFor(entry.sha256());
-              return InboxRow.of(entry, analysisStore.find(entry.sha256()), proposition, reviewService.retainedTagIds(proposition));
+              return InboxRow.of(
+                  entry,
+                  analysisStore.find(entry.sha256()),
+                  proposition,
+                  reviewService.retainedTagIds(proposition),
+                  reviewService.fallbackPreview(proposition));
             })
         .toList();
   }

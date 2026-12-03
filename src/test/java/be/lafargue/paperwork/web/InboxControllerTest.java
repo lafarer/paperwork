@@ -910,6 +910,7 @@ class InboxControllerTest {
         selectedRuleId,
         selectedTagIds,
         ready,
-        List.of());
+        List.of(),
+        null);
   }
 }

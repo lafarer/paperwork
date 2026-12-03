@@ -33,7 +33,8 @@ public record InboxRow(
     String selectedRuleId,
     List<String> selectedTagIds,
     boolean ready,
-    List<RuleCandidate> ruleCandidates) {
+    List<RuleCandidate> ruleCandidates,
+    String fallbackPreview) {
 
   public InboxRow {
     selectedTagIds = List.copyOf(selectedTagIds);
@@ -49,10 +50,11 @@ public record InboxRow(
   }
 
   public static InboxRow of(InboxEntry entry, Optional<Analysis> analysis) {
-    return of(entry, analysis, Proposition.NONE, Set.of());
+    return of(entry, analysis, Proposition.NONE, Set.of(), null);
   }
 
-  public static InboxRow of(InboxEntry entry, Optional<Analysis> analysis, Proposition proposition, Set<String> retainedTagIds) {
+  public static InboxRow of(
+      InboxEntry entry, Optional<Analysis> analysis, Proposition proposition, Set<String> retainedTagIds, String fallbackPreview) {
     return new InboxRow(
         entry.relativePath(),
         encode(entry.relativePath()),
@@ -66,7 +68,8 @@ public record InboxRow(
         proposition.selectedRuleId(),
         List.copyOf(retainedTagIds),
         proposition.ready(),
-        proposition.ruleCandidates());
+        proposition.ruleCandidates(),
+        fallbackPreview);
   }
 
   private static String encode(String relativePath) {
