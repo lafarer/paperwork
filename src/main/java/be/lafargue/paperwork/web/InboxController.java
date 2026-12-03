@@ -101,6 +101,15 @@ public class InboxController {
     return "web/inbox/preview";
   }
 
+  @GetMapping("/inbox/preview-refresh/{*path}")
+  public String previewRefresh(@PathVariable String path, Model model) {
+    InboxEntry entry = entryOf(stripLeadingSlash(path));
+    model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
+    addProposition(model, entry);
+    addHighlights(model, entry);
+    return "web/inbox/preview :: mainRefresh";
+  }
+
   @PostMapping("/inbox/choose-type")
   public String chooseType(@RequestParam String relativePath, @RequestParam(required = false) String type, Model model)
       throws IOException {
@@ -524,7 +533,8 @@ public class InboxController {
   }
 
   @PostMapping("/inbox/reanalyze")
-  public String reanalyze(@RequestParam String relativePath, Model model) {
+  public String reanalyze(
+      @RequestParam String relativePath, @RequestParam(required = false, defaultValue = "false") boolean refreshMain, Model model) {
     InboxEntry entry = entryOf(relativePath);
     if (entry.format() == null) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND);
@@ -532,6 +542,11 @@ public class InboxController {
     extractionQueue.reanalyze(entry.sha256(), entry.relativePath(), inboxFiles.resolve(entry.relativePath()), entry.format());
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
     addProgress(model);
+    if (refreshMain) {
+      addProposition(model, entry);
+      addHighlights(model, entry);
+      return "web/inbox/preview :: mainRefresh";
+    }
     return "web/inbox/status :: reanalyzeResponse";
   }
 

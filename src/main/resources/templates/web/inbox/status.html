@@ -7,8 +7,14 @@
   inbox list (inside a row) and the preview page, and returned as-is by POST /inbox/reanalyze so
   the click gives immediate feedback instead of waiting for the next list poll (architecture.md
   6.2, 6.3).
+
+  On the preview page, the button must refresh the whole review (proposition, highlights,
+  metadata cards all depend on the freshly extracted text), not just this badge - so it targets
+  #review-main instead of itself, and tells POST /inbox/reanalyze to answer with the fuller
+  preview :: mainRefresh fragment (refreshMain). The inbox list has no such page to refresh:
+  target/refreshMain are left null, keeping the original self-swap.
 */-->
-<span th:fragment="status" class="extraction-status">
+<span th:fragment="status(target, refreshMain)" class="extraction-status">
     <sl:badge th:if="${row.extractionStatus() != null and row.extractionStatus().name() == 'WAITING'}"
               variant="outline" th:text="#{inbox_status_waiting}">
         En cours d'analyse
@@ -23,8 +29,8 @@
         Erreur d'analyse
     </sl:badge>
     <sl:button size="sm" variant="outline" th:if="${row.canReanalyze()}"
-               hx-target="closest .extraction-status" hx-swap="outerHTML"
-               th:attr="hx-post=@{/inbox/reanalyze(relativePath=${row.relativePath()})}"
+               th:attr="hx-target=${target} ?: 'closest .extraction-status', hx-swap='outerHTML',
+                        hx-post=@{/inbox/reanalyze(relativePath=${row.relativePath()}, refreshMain=${refreshMain} ?: false)}"
                th:text="#{inbox_action_reanalyze}">
         Ré-analyser
     </sl:button>
@@ -41,7 +47,7 @@
 
 <!--/* POST /inbox/reanalyze's response: the swapped-in status (main target) plus the OOB progress refresh. */-->
 <th:block th:fragment="reanalyzeResponse">
-    <span th:replace="~{::status}"></span>
+    <span th:replace="~{::status(target=null, refreshMain=false)}"></span>
     <p th:replace="~{::progress}"></p>
 </th:block>
 </body>

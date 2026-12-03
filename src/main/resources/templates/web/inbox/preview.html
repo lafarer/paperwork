@@ -16,6 +16,9 @@
     </sl:breadcrumb-item>
 </th:block>
 <th:block th:ref="titleActions">
+    <span id="extraction-status">
+        <span th:replace="~{web/inbox/status :: status(target='#review-main', refreshMain=true)}"></span>
+    </span>
     <form method="post" th:if="${row.supported()}" th:action="@{/inbox/validate}">
         <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
         <sl:button type="submit" th:text="#{inbox_action_validate}">
@@ -29,7 +32,12 @@
         </sl:button>
     </form>
 </th:block>
-<main>
+<main id="review-main"
+      th:with="waitingRefresh=${row.extractionStatus() != null and row.extractionStatus().name() == 'WAITING'}"
+      th:attr="hx-trigger=${waitingRefresh} ? 'every 12s' : null,
+               hx-get=${waitingRefresh} ? @{'/inbox/preview-refresh/' + ${row.encodedPath()}} : null,
+               hx-target=${waitingRefresh} ? 'this' : null,
+               hx-swap=${waitingRefresh} ? 'outerHTML' : null">
     <div class="review-layout">
     <div class="review-preview">
     <div class="preview-wrapper" th:if="${row.format() != null}">
@@ -173,9 +181,9 @@
         syncHighlights();
     </script>
 
-    <span th:replace="~{web/inbox/status :: status}"></span>
-
-    <div id="rule-section" th:fragment="ruleChoice(oob)" th:attr="hx-swap-oob=${oob} ? 'true' : null">
+    <div id="rule-section" th:fragment="ruleChoice(oob)"
+         th:with="waiting=${row.extractionStatus() != null and row.extractionStatus().name() == 'WAITING'}"
+         th:attr="hx-swap-oob=${oob} ? 'true' : null">
         <sl:card>
             <sl:card-header>
                 <sl:card-title level="2" th:text="#{inbox_rule_label}">Règle</sl:card-title>
@@ -194,7 +202,7 @@
                     <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
                     <sl:field>
                         <div class="field-inline">
-                            <sl:select name="ruleId"
+                            <sl:select name="ruleId" th:disabled="${waiting}"
                                        th:attr="hx-post=@{/inbox/choose-rule}"
                                        hx-trigger="change" hx-include="closest form"
                                        hx-target="closest #rule-section" hx-swap="outerHTML">
@@ -206,11 +214,11 @@
                                     Eau SWDE
                                 </sl:select-item>
                             </sl:select>
-                            <sl:button type="button" size="icon-xs" variant="ghost" th:disabled="${selectedRuleDefinition == null}"
+                            <sl:button type="button" size="icon-xs" variant="ghost" th:disabled="${selectedRuleDefinition == null or waiting}"
                                        command="show-modal" commandfor="edit-rule" th:attr="aria-label=#{definitions_action_edit}">
                                 <sl:icon name="pencil"/>
                             </sl:button>
-                            <sl:button type="button" size="icon-xs" variant="ghost"
+                            <sl:button type="button" size="icon-xs" variant="ghost" th:disabled="${waiting}"
                                        command="show-modal" commandfor="create-rule" th:attr="aria-label=#{inbox_rule_create}">
                                 <sl:icon name="plus"/>
                             </sl:button>
@@ -346,7 +354,8 @@
         </sl:dialog>
     </div>
 
-    <div id="date-section" th:fragment="dateChoice">
+    <div id="date-section" th:fragment="dateChoice"
+         th:with="waiting=${row.extractionStatus() != null and row.extractionStatus().name() == 'WAITING'}">
         <sl:card>
             <sl:card-header>
                 <sl:card-title level="2" th:text="#{inbox_date_label}">Date</sl:card-title>
@@ -354,7 +363,7 @@
             <sl:card-content>
                 <form th:if="${row.supported() and !proposition.dateCandidates().isEmpty()}">
                     <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
-                    <sl:field-set>
+                    <sl:field-set th:disabled="${waiting}">
                         <sl:field-legend th:text="#{inbox_date_candidates_label}">Dates détectées</sl:field-legend>
                         <sl:radio-group>
                             <sl:label th:each="candidate : ${proposition.dateCandidates()}">
@@ -385,6 +394,7 @@
                     <sl:field>
                         <sl:field-label th:text="#{inbox_date_manual_label}">Autre date</sl:field-label>
                         <input class="input" type="date" name="manualDate" th:value="${proposition.selectedDate()}"
+                               th:disabled="${waiting}"
                                th:attr="hx-post=@{/inbox/choose-date}"
                                hx-trigger="change" hx-include="closest form"
                                hx-target="closest #date-section" hx-swap="outerHTML"/>
@@ -394,7 +404,8 @@
         </sl:card>
     </div>
 
-    <div id="type-section" th:fragment="typeChoice">
+    <div id="type-section" th:fragment="typeChoice"
+         th:with="waiting=${row.extractionStatus() != null and row.extractionStatus().name() == 'WAITING'}">
         <sl:card>
             <sl:card-header>
                 <sl:card-title level="2" th:text="#{inbox_type_label}">Type</sl:card-title>
@@ -406,7 +417,7 @@
                 <form th:if="${row.supported()}">
                     <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
                     <div class="field-inline">
-                        <sl:select name="type"
+                        <sl:select name="type" th:disabled="${waiting}"
                                    th:attr="hx-post=@{/inbox/choose-type}"
                                    hx-trigger="change" hx-include="closest form"
                                    hx-target="closest #type-section" hx-swap="outerHTML">
@@ -426,11 +437,11 @@
                                 </sl:select-item>
                             </sl:select-group>
                         </sl:select>
-                        <sl:button type="button" size="icon-xs" variant="ghost" th:disabled="${selectedTypeDefinition == null}"
+                        <sl:button type="button" size="icon-xs" variant="ghost" th:disabled="${selectedTypeDefinition == null or waiting}"
                                    command="show-modal" commandfor="edit-type" th:attr="aria-label=#{definitions_action_edit}">
                             <sl:icon name="pencil"/>
                         </sl:button>
-                        <sl:button type="button" size="icon-xs" variant="ghost"
+                        <sl:button type="button" size="icon-xs" variant="ghost" th:disabled="${waiting}"
                                    command="show-modal" commandfor="create-type" th:attr="aria-label=#{types_create}">
                             <sl:icon name="plus"/>
                         </sl:button>
@@ -505,7 +516,9 @@
         </sl:dialog>
     </div>
 
-    <div id="tag-section" th:fragment="tagChoice(oob)" th:attr="hx-swap-oob=${oob} ? 'true' : null">
+    <div id="tag-section" th:fragment="tagChoice(oob)"
+         th:with="waiting=${row.extractionStatus() != null and row.extractionStatus().name() == 'WAITING'}"
+         th:attr="hx-swap-oob=${oob} ? 'true' : null">
         <sl:alert th:if="${tagError != null}" variant="destructive">
             <sl:alert-description th:text="${tagError}">message</sl:alert-description>
         </sl:alert>
@@ -519,7 +532,7 @@
                     <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
                     <input type="hidden" name="genreId" th:value="${selection.genreId()}"/>
                     <div class="field-inline">
-                        <sl:select name="value"
+                        <sl:select name="value" th:disabled="${waiting}"
                                    th:attr="hx-post=@{/inbox/choose-tag}"
                                    hx-trigger="change" hx-include="closest form"
                                    hx-target="closest #tag-section" hx-swap="outerHTML">
@@ -542,12 +555,12 @@
                             </sl:select-group>
                         </sl:select>
                         <sl:button type="button" size="icon-xs" variant="ghost"
-                                   th:disabled="${selectedTagByGenreId.get(selection.genreId()) == null}"
+                                   th:disabled="${selectedTagByGenreId.get(selection.genreId()) == null or waiting}"
                                    th:attr="commandfor='edit-tag-' + ${selection.genreId()}, aria-label=#{definitions_action_edit}"
                                    command="show-modal">
                             <sl:icon name="pencil"/>
                         </sl:button>
-                        <sl:button type="button" size="icon-xs" variant="ghost"
+                        <sl:button type="button" size="icon-xs" variant="ghost" th:disabled="${waiting}"
                                    th:attr="commandfor='create-tag-' + ${selection.genreId()}, aria-label=#{inbox_tag_create}"
                                    command="show-modal">
                             <sl:icon name="plus"/>
@@ -683,6 +696,19 @@
 <th:block th:fragment="ruleChoiceResponse">
     <div th:replace="~{::ruleChoice(oob=false)}"></div>
     <div th:replace="~{::tagChoice(oob=true)}"></div>
+</th:block>
+
+<!--/*
+  Poll response while extraction is running (<main>'s own hx-trigger, see above): re-renders the
+  whole preview - proposition, highlights and metadata cards all depend on the freshly extracted
+  text - and refreshes the status/re-analyze button living in the title bar out of band, since it
+  sits outside <main>.
+*/-->
+<th:block th:fragment="mainRefresh">
+    <div th:replace="~{::main}"></div>
+    <span id="extraction-status" hx-swap-oob="true">
+        <span th:replace="~{web/inbox/status :: status(target='#review-main', refreshMain=true)}"></span>
+    </span>
 </th:block>
 
 <th:block th:fragment="scripts"></th:block>

@@ -93,7 +93,7 @@
                 <sl:badge th:if="${row.duplicate()}" variant="outline" th:text="#{inbox_duplicate}">
                     Doublon
                 </sl:badge>
-                <span th:replace="~{web/inbox/status :: status}"></span>
+                <span th:replace="~{web/inbox/status :: status(target=null, refreshMain=false)}"></span>
             </td>
             <td>
                 <span th:if="${row.ruleCandidates().size() == 1}"
