@@ -19,6 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import be.lafargue.paperwork.archiving.ArchivingService;
 import be.lafargue.paperwork.core.detection.GenreSelection;
+import be.lafargue.paperwork.core.detection.KeywordMatch;
 import be.lafargue.paperwork.core.detection.Proposition;
 import be.lafargue.paperwork.core.detection.RuleCandidate;
 import be.lafargue.paperwork.core.detection.TagCandidate;
@@ -385,7 +386,7 @@ class InboxControllerTest {
         .willReturn(
             List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
     given(reviewService.chooseType("abc123", "Facture"))
-        .willReturn(new Proposition(List.of(new TypeCandidate("Facture", 1)), "Facture"));
+        .willReturn(new Proposition(List.of(new TypeCandidate("Facture", List.of(new KeywordMatch("facture", List.of())))), "Facture"));
     given(reviewService.activeTypeNames()).willReturn(List.of("Facture"));
 
     mockMvc
@@ -515,7 +516,7 @@ class InboxControllerTest {
     given(reviewService.chooseType("abc123", "Facture"))
         .willReturn(
             new Proposition(
-                List.of(new TypeCandidate("Facture", 1)),
+                List.of(new TypeCandidate("Facture", List.of(new KeywordMatch("facture", List.of())))),
                 "Facture",
                 List.of(new RuleCandidate("eau-swde", "Eau SWDE", "divers/eau", null)),
                 "eau-swde"));

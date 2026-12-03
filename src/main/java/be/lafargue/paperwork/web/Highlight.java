@@ -8,9 +8,9 @@ import java.time.LocalDate;
  * {@code "type"}, {@code "tag"} or {@code "date"}, matching a CSS class. {@code genreId}/{@code
  * color} are set only for a {@code "tag"} highlight (its genre's own color); {@code dateValue}
  * only for a {@code "date"} highlight, read back when it is clicked. {@code candidateKey}
- * identifies which candidate badge toggles this highlight (the type's own name, or the tag's id);
- * {@code visibleByDefault} is true for the one the review already has selected, and always for a
- * date (clicking a date highlight, not a badge, is how a date gets picked).
+ * identifies which candidate badge toggles this highlight (the type's own name, the tag's id, or
+ * the date occurrence's own position); {@code visibleByDefault} is true for the one the review
+ * already has selected.
  */
 public record Highlight(
     int page, Rectangle rectangle, String kind, String genreId, String color, String candidateKey, boolean visibleByDefault, LocalDate dateValue) {
@@ -23,7 +23,7 @@ public record Highlight(
     return new Highlight(page, rectangle, "tag", genreId, color, tagId, visibleByDefault, null);
   }
 
-  public static Highlight date(int page, Rectangle rectangle, LocalDate dateValue) {
-    return new Highlight(page, rectangle, "date", null, null, null, true, dateValue);
+  public static Highlight date(int page, Rectangle rectangle, LocalDate dateValue, String candidateKey, boolean visibleByDefault) {
+    return new Highlight(page, rectangle, "date", null, null, candidateKey, visibleByDefault, dateValue);
   }
 }

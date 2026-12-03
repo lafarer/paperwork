@@ -9,6 +9,7 @@ import be.lafargue.paperwork.core.definitions.Genre;
 import be.lafargue.paperwork.core.definitions.Rule;
 import be.lafargue.paperwork.core.definitions.Tag;
 import be.lafargue.paperwork.core.definitions.Type;
+import be.lafargue.paperwork.core.detection.KeywordMatch;
 import be.lafargue.paperwork.core.detection.Proposition;
 import be.lafargue.paperwork.core.detection.TypeCandidate;
 import be.lafargue.paperwork.core.detection.UserChoices;
@@ -73,7 +74,8 @@ class ReviewServiceTest {
     Proposition proposition = reviewService.propositionFor("sha-1");
 
     assertThat(proposition.typeCandidates())
-        .containsExactly(new TypeCandidate("Facture", 1, List.of(new TextPosition(1, 2, 2))));
+        .containsExactly(
+            new TypeCandidate("Facture", List.of(new KeywordMatch("facture", List.of(new TextPosition(1, 2, 2))))));
     assertThat(proposition.selectedType()).isEqualTo("Facture");
   }
 

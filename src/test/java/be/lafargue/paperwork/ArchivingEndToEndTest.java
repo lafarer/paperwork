@@ -138,7 +138,7 @@ class ArchivingEndToEndTest {
     // The saved type choice already shows "Facture" regardless of the keyword reload; wait for
     // the freshly detected candidate badge instead, since createRule() below re-persists whatever
     // types the store currently holds and must not race ahead of the hand-edited keyword.
-    awaitUntil(() -> bodyOf("/inbox/preview/facture-swde-1.pdf").contains("Facture (1)"));
+    awaitUntil(() -> bodyOf("/inbox/preview/facture-swde-1.pdf").contains("data-candidate=\"Facture:facture\""));
 
     mockMvc
         .perform(

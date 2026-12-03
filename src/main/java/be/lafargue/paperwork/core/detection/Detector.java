@@ -71,10 +71,13 @@ public final class Detector {
     String paddedText = PhraseMatcher.pad(text.normalizedText());
     List<TypeCandidate> candidates = new ArrayList<>();
     for (Type type : activeTypes) {
-      List<String> matchedKeywords = type.keywords().stream().filter(keyword -> PhraseMatcher.matches(paddedText, keyword)).toList();
-      if (!matchedKeywords.isEmpty()) {
-        List<TextPosition> positions = matchedKeywords.stream().flatMap(keyword -> text.positionsOf(keyword).stream()).toList();
-        candidates.add(new TypeCandidate(type.name(), matchedKeywords.size(), positions));
+      List<KeywordMatch> keywordMatches =
+          type.keywords().stream()
+              .filter(keyword -> PhraseMatcher.matches(paddedText, keyword))
+              .map(keyword -> new KeywordMatch(keyword, text.positionsOf(keyword)))
+              .toList();
+      if (!keywordMatches.isEmpty()) {
+        candidates.add(new TypeCandidate(type.name(), keywordMatches));
       }
     }
     return candidates;

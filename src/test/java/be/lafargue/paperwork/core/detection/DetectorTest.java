@@ -44,7 +44,8 @@ class DetectorTest {
     Proposition proposition = Detector.detect(text, definitions, NO_CHOICE, TODAY);
 
     assertThat(proposition.typeCandidates())
-        .containsExactly(new TypeCandidate("Facture", 1, List.of(new TextPosition(1, 2, 2))));
+        .containsExactly(
+            new TypeCandidate("Facture", List.of(new KeywordMatch("facture", List.of(new TextPosition(1, 2, 2))))));
     assertThat(proposition.selectedType()).isEqualTo("Facture");
   }
 
@@ -59,12 +60,11 @@ class DetectorTest {
         .containsExactly(
             new TypeCandidate(
                 "Facture",
-                2,
                 List.of(
-                    new TextPosition(1, 0, 0),
-                    new TextPosition(1, 1, 1),
-                    new TextPosition(1, 2, 2),
-                    new TextPosition(1, 5, 5))));
+                    new KeywordMatch(
+                        "facture",
+                        List.of(new TextPosition(1, 0, 0), new TextPosition(1, 1, 1), new TextPosition(1, 2, 2))),
+                    new KeywordMatch("invoice", List.of(new TextPosition(1, 5, 5))))));
   }
 
   @Test

@@ -9,6 +9,7 @@ import be.lafargue.paperwork.core.definitions.Tag;
 import be.lafargue.paperwork.core.definitions.Type;
 import be.lafargue.paperwork.core.detection.Detector;
 import be.lafargue.paperwork.core.detection.GenreSelection;
+import be.lafargue.paperwork.core.detection.KeywordMatch;
 import be.lafargue.paperwork.core.detection.Proposition;
 import be.lafargue.paperwork.core.detection.TagCandidate;
 import be.lafargue.paperwork.core.detection.TypeCandidate;
@@ -147,9 +148,12 @@ public class ReviewService {
     List<Highlight> highlights = new ArrayList<>();
     for (TypeCandidate candidate : proposition.typeCandidates()) {
       boolean selected = candidate.name().equals(proposition.selectedType());
-      for (TextPosition position : candidate.positions()) {
-        for (Rectangle rectangle : text.rectanglesOf(position)) {
-          highlights.add(Highlight.type(position.page(), rectangle, candidate.name(), selected));
+      for (KeywordMatch match : candidate.keywordMatches()) {
+        String candidateKey = candidate.name() + ":" + match.keyword();
+        for (TextPosition position : match.positions()) {
+          for (Rectangle rectangle : text.rectanglesOf(position)) {
+            highlights.add(Highlight.type(position.page(), rectangle, candidateKey, selected));
+          }
         }
       }
     }
@@ -165,8 +169,10 @@ public class ReviewService {
       }
     }
     for (DetectedDate date : proposition.dateCandidates()) {
+      boolean selected = date.date().equals(proposition.selectedDate());
+      String candidateKey = date.position().page() + ":" + date.position().wordStart() + ":" + date.position().wordEnd();
       for (Rectangle rectangle : text.rectanglesOf(date.position())) {
-        highlights.add(Highlight.date(date.position().page(), rectangle, date.date()));
+        highlights.add(Highlight.date(date.position().page(), rectangle, date.date(), candidateKey, selected));
       }
     }
     return highlights;

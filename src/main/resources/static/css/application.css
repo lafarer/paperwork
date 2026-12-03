@@ -46,21 +46,6 @@
     }
 }
 
-.legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem;
-    align-items: center;
-    margin-block-end: 0.75rem;
-    font-size: 0.875rem;
-}
-
-.legend label {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-}
-
 .field-inline {
     display: flex;
     align-items: center;
@@ -99,13 +84,6 @@
 .candidate-badge-active {
     opacity: 1;
     box-shadow: 0 0 0 2px rgb(0 0 0 / 30%) inset;
-}
-
-.legend-swatch {
-    display: inline-block;
-    width: 0.75rem;
-    height: 0.75rem;
-    border-radius: 2px;
 }
 
 .preview-wrapper {

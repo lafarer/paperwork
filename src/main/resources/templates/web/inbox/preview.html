@@ -32,14 +32,6 @@
 <main>
     <div class="review-layout">
     <div class="review-preview">
-    <div class="legend" th:if="${row.supported()}">
-        <label>
-            <input type="checkbox" checked data-legend="date"/>
-            <span class="legend-swatch highlight-date"></span>
-            <span th:text="#{inbox_legend_dates}">Dates</span>
-        </label>
-    </div>
-
     <div class="preview-wrapper" th:if="${row.format() != null}">
         <div id="pdf-viewer"
              th:if="${row.format().name() == 'PDF'}"
@@ -100,14 +92,6 @@
             });
         });
 
-        document.querySelectorAll('.legend input[type=checkbox]').forEach((checkbox) => {
-            checkbox.addEventListener('change', () => {
-                document.querySelectorAll('.highlight-' + checkbox.dataset.legend).forEach((highlight) => {
-                    highlight.classList.toggle('highlight-hidden', !checkbox.checked);
-                });
-            });
-        });
-
         document.querySelectorAll('.candidate-badge').forEach((badge) => {
             badge.addEventListener('click', () => {
                 const selector =
@@ -162,14 +146,16 @@
                 </div>
             </sl:field>
             <div class="candidate-badges" th:if="${!proposition.typeCandidates().isEmpty()}">
-                <sl:badge th:each="candidate : ${proposition.typeCandidates()}"
-                          class="candidate-badge"
-                          th:classappend="${candidate.name() == proposition.selectedType()} ? 'candidate-badge-active' : ''"
-                          style="--badge-bg: #f59e0b"
-                          th:attr="data-kind='type', data-candidate=${candidate.name()}"
-                          th:text="${candidate.name()} + ' (' + ${candidate.matchCount()} + ')'">
-                    Facture (1)
-                </sl:badge>
+                <th:block th:each="candidate : ${proposition.typeCandidates()}">
+                    <sl:badge th:each="match : ${candidate.keywordMatches()}"
+                              class="candidate-badge"
+                              th:classappend="${candidate.name() == proposition.selectedType()} ? 'candidate-badge-active' : ''"
+                              style="--badge-bg: #f59e0b"
+                              th:attr="data-kind='type', data-candidate=${candidate.name()} + ':' + ${match.keyword()}"
+                              th:text="${match.keyword()}">
+                        facture
+                    </sl:badge>
+                </th:block>
             </div>
         </form>
         <sl:dialog th:if="${row.supported()}" id="create-type">
@@ -396,6 +382,16 @@
                 </form>
             </div>
         </sl:field-set>
+        <div class="candidate-badges" th:if="${row.supported() and !proposition.dateCandidates().isEmpty()}">
+            <sl:badge th:each="candidate : ${proposition.dateCandidates()}"
+                      class="candidate-badge"
+                      th:classappend="${candidate.date() == proposition.selectedDate()} ? 'candidate-badge-active' : ''"
+                      style="--badge-bg: #3b82f6"
+                      th:attr="data-kind='date', data-candidate=${candidate.position().page()} + ':' + ${candidate.position().wordStart()} + ':' + ${candidate.position().wordEnd()}"
+                      th:text="${candidate.matchedText()}">
+                15 octobre 2026
+            </sl:badge>
+        </div>
         <form th:if="${row.supported()}">
             <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
             <sl:field>

@@ -34,7 +34,10 @@ public final class DateRecognizer {
           int[] wordRange = line.wordRangeOf(match.start(), match.end());
           String key = match.date() + "|" + label;
           if (seen.add(key)) {
-            result.add(new DetectedDate(match.date(), label, new TextPosition(page.number(), wordRange[0], wordRange[1])));
+            String matchedText = line.text().substring(match.start(), match.end());
+            result.add(
+                new DetectedDate(
+                    match.date(), label, matchedText, new TextPosition(page.number(), wordRange[0], wordRange[1])));
           }
         }
       }
