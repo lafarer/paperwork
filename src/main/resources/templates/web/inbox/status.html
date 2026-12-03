@@ -31,20 +31,24 @@
   #review-main instead of the list, and tells POST /inbox/reanalyze to answer with the fuller
   preview :: mainRefresh fragment (refreshMain). The inbox list refreshes itself instead
   (#inbox-list, refreshMain=false) so every row's status/checkbox stays in sync.
+
+  id/oob let the preview page's title bar give the button a stable identity for its own
+  out-of-band refresh (mainRefresh), without wrapping it in an extra span: both the normal
+  render and the OOB one are this same element, just the id/oob attributes differ.
+
+  size is left to the caller: the inbox list's row actions are all size="sm" (Preview/Delete),
+  while the preview page's title actions are all the default size (Validate/Delete) - a size
+  hardcoded here would match one and mismatch the other.
 */-->
-<sl:button th:fragment="reanalyzeButton(target, refreshMain)" size="sm" variant="outline"
+<sl:button th:fragment="reanalyzeButton(target, refreshMain, id, oob, size)" th:size="${size}" variant="outline"
            th:if="${row.extractionStatus() != null}" th:disabled="${!row.canReanalyze()}"
-           th:attr="hx-target=${target}, hx-swap='outerHTML',
+           th:attr="id=${id},
+                    hx-swap-oob=${oob} ? 'true' : null,
+                    hx-target=${target}, hx-swap='outerHTML',
                     hx-post=@{/inbox/reanalyze(relativePath=${row.relativePath()}, refreshMain=${refreshMain} ?: false)}"
            th:text="#{inbox_action_reanalyze}">
     Ré-analyser
 </sl:button>
-
-<!--/* Preview page only: badge and button together, both acting on #review-main. */-->
-<th:block th:fragment="status(target, refreshMain)">
-    <span th:replace="~{::statusBadges}"></span>
-    <span th:replace="~{::reanalyzeButton(target=${target}, refreshMain=${refreshMain})}"></span>
-</th:block>
 
 <!--/*
   Out-of-band refresh of the progress line (list.html's #inbox-progress): always rendered (even

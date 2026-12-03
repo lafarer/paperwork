@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org"
       xmlns:sl="https://shadleaf.dev/sl"
-      th:replace="~{web/layout/main :: layout(title=~{::title}, pageTitle=${row.relativePath()}, breadcrumb=~{::breadcrumb}, content=~{::main}, scripts=~{::scripts}, titleActions=~{::titleActions})}">
+      th:replace="~{web/layout/main :: layout(title=~{::title}, pageTitle=${row.relativePath()}, breadcrumb=~{::breadcrumb}, content=~{::main}, scripts=~{::scripts}, titleBadge=~{::titleBadge}, titleActions=~{::titleActions})}">
 <head>
     <title th:text="${row.relativePath()} + ' - ' + #{app_title}">document.pdf - Paperwork</title>
 </head>
@@ -15,10 +15,13 @@
         <sl:breadcrumb-page th:text="${row.relativePath()}">document.pdf</sl:breadcrumb-page>
     </sl:breadcrumb-item>
 </th:block>
-<th:block th:ref="titleActions">
+<th:block th:ref="titleBadge">
     <span id="extraction-status">
-        <span th:replace="~{web/inbox/status :: status(target='#review-main', refreshMain=true)}"></span>
+        <span th:replace="~{web/inbox/status :: statusBadges}"></span>
     </span>
+</th:block>
+<th:block th:ref="titleActions">
+    <th:block th:replace="~{web/inbox/status :: reanalyzeButton(target='#review-main', refreshMain=true, id='reanalyze-action', oob=null, size=null)}"></th:block>
     <sl:button type="button" th:if="${row.supported()}"
                th:attr="hx-post=@{/inbox/validate(relativePath=${row.relativePath()})}"
                hx-target="body" hx-swap="outerHTML" hx-push-url="true"
@@ -701,14 +704,16 @@
 <!--/*
   Poll response while extraction is running (<main>'s own hx-trigger, see above): re-renders the
   whole preview - proposition, highlights and metadata cards all depend on the freshly extracted
-  text - and refreshes the status/re-analyze button living in the title bar out of band, since it
-  sits outside <main>.
+  text - and refreshes the status badge and the re-analyze button living in the title bar out of
+  band, since both sit outside <main>. Two separate OOB spans, not one shared block: the badge is
+  information, the button is an action.
 */-->
 <th:block th:fragment="mainRefresh">
     <div th:replace="~{::main}"></div>
     <span id="extraction-status" hx-swap-oob="true">
-        <span th:replace="~{web/inbox/status :: status(target='#review-main', refreshMain=true)}"></span>
+        <span th:replace="~{web/inbox/status :: statusBadges}"></span>
     </span>
+    <th:block th:replace="~{web/inbox/status :: reanalyzeButton(target='#review-main', refreshMain=true, id='reanalyze-action', oob=true, size=null)}"></th:block>
 </th:block>
 
 <th:block th:fragment="scripts"></th:block>

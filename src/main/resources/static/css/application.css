@@ -15,6 +15,13 @@
     font-weight: 600;
 }
 
+.page-title-heading {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+}
+
 .page-title-actions {
     display: flex;
     gap: 0.5rem;

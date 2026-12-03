@@ -119,7 +119,7 @@
                            th:text="#{inbox_action_preview}">
                     Prévisualiser
                 </sl:button>
-                <span th:replace="~{web/inbox/status :: reanalyzeButton(target='#inbox-list', refreshMain=false)}"></span>
+                <th:block th:replace="~{web/inbox/status :: reanalyzeButton(target='#inbox-list', refreshMain=false, id=null, oob=null, size='sm')}"></th:block>
                 <sl:button size="sm" variant="destructive"
                            th:attr="command='show-modal', commandfor=|delete-${rowStat.index}|"
                            th:text="#{inbox_action_delete}">
