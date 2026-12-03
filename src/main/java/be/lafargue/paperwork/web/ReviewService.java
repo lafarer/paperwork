@@ -30,6 +30,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -130,6 +131,29 @@ public class ReviewService {
   /** The tag ids actually retained in this proposition, for the "par tag" filter (backlog.md tranche 10). */
   public Set<String> retainedTagIds(Proposition proposition) {
     return Detector.retainedTagIds(proposition.tagSelections(), definitionsStore.current());
+  }
+
+  /**
+   * The genres the selected rule actually uses - its own requested genres, plus the genre of each
+   * of its precise tags - empty when no rule is selected (nothing narrows which genre the review
+   * asks for in that case).
+   */
+  public Set<String> requiredGenreIds(Proposition proposition) {
+    if (proposition.selectedRuleId() == null) {
+      return Set.of();
+    }
+    Definitions definitions = definitionsStore.current();
+    return definitions
+        .ruleById(proposition.selectedRuleId())
+        .map(
+            rule -> {
+              Set<String> genreIds = new HashSet<>(rule.requestedGenres());
+              for (String tagId : rule.preciseTags()) {
+                definitions.tagById(tagId).ifPresent(tag -> genreIds.add(tag.genreId()));
+              }
+              return genreIds;
+            })
+        .orElse(Set.of());
   }
 
   /**

@@ -300,11 +300,12 @@
         </sl:dialog>
     </div>
 
-    <div id="tag-section" th:fragment="tagChoice">
+    <div id="tag-section" th:fragment="tagChoice(oob)" th:attr="hx-swap-oob=${oob} ? 'true' : null">
         <sl:alert th:if="${tagError != null}" variant="destructive">
             <sl:alert-description th:text="${tagError}">message</sl:alert-description>
         </sl:alert>
-        <sl:card th:each="selection : ${proposition.tagSelections()}" th:if="${row.supported()}">
+        <sl:card th:each="selection : ${proposition.tagSelections()}"
+                 th:if="${row.supported() and (proposition.selectedRuleId() == null or requiredGenreIds.contains(selection.genreId()) or selection.selectedValue() != null)}">
             <sl:card-header>
                 <sl:card-title level="2" th:text="${selection.genreName()}">genre</sl:card-title>
             </sl:card-header>
@@ -538,23 +539,32 @@
   Type, tags and date all feed the rule candidates' own preview text (and, for type/tags, which
   rules even qualify) — see RuleCandidate.pathPreview/fileNamePreview (analyse-fonctionnelle.md
   5.3, 6.2). Each of these three choices, picked on its own, also refreshes #rule-section out of
-  band so its preview never goes stale. Kept outside <main> so it is never also pulled in whole
-  when the page itself renders (content=~{::main} would otherwise capture it a second time, the
-  way the title actions once were).
+  band so its preview never goes stale. Type and rule, in turn, can change which rule ends up
+  selected, and the genre cards shown depend on that rule's own requested genres and precise tags
+  (ReviewService.requiredGenreIds) — so choosing a type, or the rule itself, also refreshes
+  #tag-section out of band. Choosing a date never changes which rule matches, so it does not.
+  Kept outside <main> so it is never also pulled in whole when the page itself renders
+  (content=~{::main} would otherwise capture it a second time, the way the title actions once were).
 */-->
 <th:block th:fragment="typeChoiceResponse">
     <div th:replace="~{::typeChoice}"></div>
     <div th:replace="~{::ruleChoice(oob=true)}"></div>
+    <div th:replace="~{::tagChoice(oob=true)}"></div>
 </th:block>
 
 <th:block th:fragment="tagChoiceResponse">
-    <div th:replace="~{::tagChoice}"></div>
+    <div th:replace="~{::tagChoice(oob=false)}"></div>
     <div th:replace="~{::ruleChoice(oob=true)}"></div>
 </th:block>
 
 <th:block th:fragment="dateChoiceResponse">
     <div th:replace="~{::dateChoice}"></div>
     <div th:replace="~{::ruleChoice(oob=true)}"></div>
+</th:block>
+
+<th:block th:fragment="ruleChoiceResponse">
+    <div th:replace="~{::ruleChoice(oob=false)}"></div>
+    <div th:replace="~{::tagChoice(oob=true)}"></div>
 </th:block>
 
 <th:block th:fragment="scripts" th:if="${row.format() != null and row.format().name() == 'PDF'}">

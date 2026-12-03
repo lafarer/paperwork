@@ -114,6 +114,11 @@ public class InboxController {
     model.addAttribute("activeTypeNames", reviewService.activeTypeNames());
     model.addAttribute("otherActiveTypeNames", otherActiveTypeNames(proposition));
     model.addAttribute("selectedTypeDefinition", reviewService.selectedTypeOf(proposition).orElse(null));
+    model.addAttribute("tagDisplayByGenreId", tagDisplayByGenreId(proposition));
+    model.addAttribute("otherTagsByGenreId", otherTagsByGenreId(proposition));
+    model.addAttribute("selectedTagByGenreId", selectedTagByGenreId(proposition));
+    model.addAttribute("genreColorById", genreColorById());
+    model.addAttribute("requiredGenreIds", reviewService.requiredGenreIds(proposition));
     return "web/inbox/preview :: typeChoiceResponse";
   }
 
@@ -126,7 +131,12 @@ public class InboxController {
     Proposition proposition = reviewService.chooseRule(entry.sha256(), ruleId);
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
     model.addAttribute("proposition", proposition);
-    return "web/inbox/preview :: ruleChoice(oob=false)";
+    model.addAttribute("tagDisplayByGenreId", tagDisplayByGenreId(proposition));
+    model.addAttribute("otherTagsByGenreId", otherTagsByGenreId(proposition));
+    model.addAttribute("selectedTagByGenreId", selectedTagByGenreId(proposition));
+    model.addAttribute("genreColorById", genreColorById());
+    model.addAttribute("requiredGenreIds", reviewService.requiredGenreIds(proposition));
+    return "web/inbox/preview :: ruleChoiceResponse";
   }
 
   @PostMapping("/inbox/choose-date")
@@ -160,6 +170,7 @@ public class InboxController {
     model.addAttribute("otherTagsByGenreId", otherTagsByGenreId(proposition));
     model.addAttribute("selectedTagByGenreId", selectedTagByGenreId(proposition));
     model.addAttribute("genreColorById", genreColorById());
+    model.addAttribute("requiredGenreIds", reviewService.requiredGenreIds(proposition));
     return "web/inbox/preview :: tagChoiceResponse";
   }
 
@@ -395,6 +406,7 @@ public class InboxController {
     model.addAttribute("otherTagsByGenreId", otherTagsByGenreId(proposition));
     model.addAttribute("selectedTagByGenreId", selectedTagByGenreId(proposition));
     model.addAttribute("genreColorById", genreColorById());
+    model.addAttribute("requiredGenreIds", reviewService.requiredGenreIds(proposition));
   }
 
   private Map<String, String> genreColorById() {
