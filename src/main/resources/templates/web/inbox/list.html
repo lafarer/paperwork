@@ -98,7 +98,7 @@
                 <sl:badge th:if="${row.duplicate()}" variant="outline" th:text="#{inbox_duplicate}">
                     Doublon
                 </sl:badge>
-                <span th:replace="~{web/inbox/status :: status(target=null, refreshMain=false)}"></span>
+                <span th:replace="~{web/inbox/status :: statusBadges}"></span>
             </td>
             <td>
                 <sl:badge variant="secondary" th:text="#{inbox_rule_matching_count(${row.ruleCandidates().size()})}">
@@ -119,6 +119,7 @@
                            th:text="#{inbox_action_preview}">
                     Prévisualiser
                 </sl:button>
+                <span th:replace="~{web/inbox/status :: reanalyzeButton(target='#inbox-list', refreshMain=false)}"></span>
                 <sl:button size="sm" variant="destructive"
                            th:attr="command='show-modal', commandfor=|delete-${rowStat.index}|"
                            th:text="#{inbox_action_delete}">

@@ -535,20 +535,24 @@ public class InboxController {
 
   @PostMapping("/inbox/reanalyze")
   public String reanalyze(
-      @RequestParam String relativePath, @RequestParam(required = false, defaultValue = "false") boolean refreshMain, Model model) {
+      @RequestParam String relativePath,
+      @RequestParam(required = false, defaultValue = "false") boolean refreshMain,
+      @RequestParam(required = false, defaultValue = DEFAULT_FILTER) String filter,
+      Model model) {
     InboxEntry entry = entryOf(relativePath);
     if (entry.format() == null) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
     extractionQueue.reanalyze(entry.sha256(), entry.relativePath(), inboxFiles.resolve(entry.relativePath()), entry.format());
-    model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
-    addProgress(model);
     if (refreshMain) {
+      model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
+      addProgress(model);
       addProposition(model, entry);
       addHighlights(model, entry);
       return "web/inbox/preview :: mainRefresh";
     }
-    return "web/inbox/status :: reanalyzeResponse";
+    addRowsAndProgress(model, filter);
+    return "web/inbox/list :: listRefresh";
   }
 
   private void deleteOrNotFound(String relativePath) {

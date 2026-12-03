@@ -3,18 +3,10 @@
       xmlns:sl="https://shadleaf.dev/sl">
 <body>
 <!--/*
-  Extraction status badge + "re-analyze" button for one document (${row}). Shared between the
-  inbox list (inside a row) and the preview page, and returned as-is by POST /inbox/reanalyze so
-  the click gives immediate feedback instead of waiting for the next list poll (architecture.md
-  6.2, 6.3).
-
-  On the preview page, the button must refresh the whole review (proposition, highlights,
-  metadata cards all depend on the freshly extracted text), not just this badge - so it targets
-  #review-main instead of itself, and tells POST /inbox/reanalyze to answer with the fuller
-  preview :: mainRefresh fragment (refreshMain). The inbox list has no such page to refresh:
-  target/refreshMain are left null, keeping the original self-swap.
+  Extraction status badge(s) for one document (${row}). Shared between the inbox list (inside a
+  row) and the preview page.
 */-->
-<span th:fragment="status(target, refreshMain)" class="extraction-status">
+<span th:fragment="statusBadges" class="extraction-status">
     <sl:badge th:if="${row.extractionStatus() != null and row.extractionStatus().name() == 'WAITING'}"
               variant="outline" th:text="#{inbox_status_waiting}">
         En cours d'analyse
@@ -28,12 +20,29 @@
               th:text="#{inbox_status_error}">
         Erreur d'analyse
     </sl:badge>
-    <sl:button size="sm" variant="outline" th:if="${row.canReanalyze()}"
-               th:attr="hx-target=${target} ?: 'closest .extraction-status', hx-swap='outerHTML',
-                        hx-post=@{/inbox/reanalyze(relativePath=${row.relativePath()}, refreshMain=${refreshMain} ?: false)}"
-               th:text="#{inbox_action_reanalyze}">
-        Ré-analyser
-    </sl:button>
+</span>
+
+<!--/*
+  The "re-analyze" button for one document (${row}), separate from its badge so the inbox list
+  can place it with the other row actions instead of next to the status.
+
+  On the preview page, the button must refresh the whole review (proposition, highlights,
+  metadata cards all depend on the freshly extracted text), not just the badge - so it targets
+  #review-main instead of the list, and tells POST /inbox/reanalyze to answer with the fuller
+  preview :: mainRefresh fragment (refreshMain). The inbox list refreshes itself instead
+  (#inbox-list, refreshMain=false) so every row's status/checkbox stays in sync.
+*/-->
+<sl:button th:fragment="reanalyzeButton(target, refreshMain)" size="sm" variant="outline" th:if="${row.canReanalyze()}"
+           th:attr="hx-target=${target}, hx-swap='outerHTML',
+                    hx-post=@{/inbox/reanalyze(relativePath=${row.relativePath()}, refreshMain=${refreshMain} ?: false)}"
+           th:text="#{inbox_action_reanalyze}">
+    Ré-analyser
+</sl:button>
+
+<!--/* Preview page only: badge and button together, both acting on #review-main. */-->
+<span th:fragment="status(target, refreshMain)" class="extraction-status">
+    <span th:replace="~{::statusBadges}"></span>
+    <span th:replace="~{::reanalyzeButton(target=${target}, refreshMain=${refreshMain})}"></span>
 </span>
 
 <!--/*
@@ -44,11 +53,5 @@
 <p th:fragment="progress" id="inbox-progress" hx-swap-oob="true"
    th:text="${totalCount > 0} ? #{inbox_progress(${analyzedCount}, ${totalCount})} : ''">
 </p>
-
-<!--/* POST /inbox/reanalyze's response: the swapped-in status (main target) plus the OOB progress refresh. */-->
-<th:block th:fragment="reanalyzeResponse">
-    <span th:replace="~{::status(target=null, refreshMain=false)}"></span>
-    <p th:replace="~{::progress}"></p>
-</th:block>
 </body>
 </html>
