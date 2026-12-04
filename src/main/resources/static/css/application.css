@@ -198,3 +198,7 @@
     display: none;
 }
 
+#rule-test-result:empty {
+    display: none;
+}
+
