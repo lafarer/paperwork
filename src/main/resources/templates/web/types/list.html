@@ -64,6 +64,12 @@
                 </dl>
             </sl:card-content>
             <sl:card-footer border>
+                <sl:button as="a" size="sm" variant="outline"
+                           th:href="@{/inbox(filter='type:' + ${item.row().definition().name()})}"
+                           th:text="#{definitions_action_view_in_inbox}">
+                    Voir dans l'inbox
+                </sl:button>
+
                 <sl:button type="button" size="sm" variant="outline" command="show-modal"
                            th:attr="commandfor='edit-type-' + ${item.row().definition().id()}"
                            th:text="#{definitions_action_edit}">
