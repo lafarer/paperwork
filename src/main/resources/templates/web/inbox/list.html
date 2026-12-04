@@ -28,34 +28,65 @@
 <th:block th:fragment="list">
 <div id="inbox-list"
      hx-trigger="every 12s"
-     th:attr="hx-get=@{/inbox/list(filter=${filter})}"
+     th:attr="hx-get=@{/inbox/list(status=${status}, type=${type}, rule=${rule}, tags=${tags})}"
      hx-target="this"
      hx-swap="outerHTML">
     <div class="inbox-toolbar">
         <sl:checkbox hx-trigger="change"
                      th:checked="${allVisibleSelected}" th:indeterminate="${someVisibleSelected}"
-                     th:attr="hx-post=@{/inbox/selection/select-all(filter=${filter})}"
+                     th:attr="hx-post=@{/inbox/selection/select-all(status=${status}, type=${type}, rule=${rule}, tags=${tags})}"
                      hx-vals="js:{checked: event.target.checked}"
                      hx-target="#inbox-list" hx-swap="outerHTML"/>
-        <label for="inbox-filter" th:text="#{inbox_filter_label}">Filtrer</label>
-        <sl:select id="inbox-filter" name="filter"
-                   hx-get="/inbox/list" hx-target="#inbox-list" hx-swap="outerHTML" hx-trigger="change">
-            <sl:select-item value="all" th:selected="${filter == 'all'}" th:text="#{inbox_filter_all}">Tous</sl:select-item>
-            <sl:select-item value="ready" th:selected="${filter == 'ready'}"
-                            th:text="#{inbox_filter_ready(${readyCount})}">Prêts</sl:select-item>
-            <sl:select-item value="unsupported" th:selected="${filter == 'unsupported'}"
-                            th:text="#{inbox_filter_unsupported(${unsupportedCount})}">Non supportés</sl:select-item>
-            <sl:select-group th:if="${!typeFilterOptions.isEmpty()}" th:attr="label=#{inbox_filter_group_type}">
-                <sl:select-item th:each="option : ${typeFilterOptions}" th:value="${option.value()}"
-                                th:selected="${filter == option.value()}"
-                                th:text="${option.label()} + ' (' + ${option.count()} + ')'">Facture (3)</sl:select-item>
-            </sl:select-group>
-            <sl:select-group th:if="${!ruleFilterOptions.isEmpty()}" th:attr="label=#{inbox_filter_group_rule}">
-                <sl:select-item th:each="option : ${ruleFilterOptions}" th:value="${option.value()}"
-                                th:selected="${filter == option.value()}"
-                                th:text="${option.label()} + ' (' + ${option.count()} + ')'">Eau SWDE (2)</sl:select-item>
-            </sl:select-group>
-        </sl:select>
+        <div id="inbox-filters" class="inbox-filters">
+            <div class="field-inline">
+                <label for="inbox-filter-status" th:text="#{inbox_filter_status_label}">Statut</label>
+                <sl:select id="inbox-filter-status" name="status"
+                           hx-get="/inbox/list" hx-include="#inbox-filters"
+                           hx-target="#inbox-list" hx-swap="outerHTML" hx-trigger="change">
+                    <sl:select-item value="all" th:selected="${status == 'all'}" th:text="#{inbox_filter_all}">Tous</sl:select-item>
+                    <sl:select-item value="ready" th:selected="${status == 'ready'}"
+                                    th:text="#{inbox_filter_ready(${readyCount})}">Prêts</sl:select-item>
+                    <sl:select-item value="unsupported" th:selected="${status == 'unsupported'}"
+                                    th:text="#{inbox_filter_unsupported(${unsupportedCount})}">Non supportés</sl:select-item>
+                </sl:select>
+            </div>
+            <div class="field-inline">
+                <label for="inbox-filter-type" th:text="#{inbox_filter_type_label}">Type</label>
+                <sl:select id="inbox-filter-type" name="type"
+                           hx-get="/inbox/list" hx-include="#inbox-filters"
+                           hx-target="#inbox-list" hx-swap="outerHTML" hx-trigger="change">
+                    <sl:select-item value="" th:selected="${type == ''}" th:text="#{inbox_filter_type_all}">Tous les types</sl:select-item>
+                    <sl:select-item th:each="option : ${typeFilterOptions}" th:value="${option.value()}"
+                                    th:selected="${type == option.value()}"
+                                    th:text="${option.label()} + ' (' + ${option.count()} + ')'">Facture (3)</sl:select-item>
+                </sl:select>
+            </div>
+            <div class="field-inline">
+                <label for="inbox-filter-rule" th:text="#{inbox_filter_rule_label}">Règle</label>
+                <sl:select id="inbox-filter-rule" name="rule"
+                           hx-get="/inbox/list" hx-include="#inbox-filters"
+                           hx-target="#inbox-list" hx-swap="outerHTML" hx-trigger="change">
+                    <sl:select-item value="" th:selected="${rule == ''}" th:text="#{inbox_filter_rule_all}">Toutes les règles</sl:select-item>
+                    <sl:select-item th:each="option : ${ruleFilterOptions}" th:value="${option.value()}"
+                                    th:selected="${rule == option.value()}"
+                                    th:text="${option.label()} + ' (' + ${option.count()} + ')'">Eau SWDE (2)</sl:select-item>
+                </sl:select>
+            </div>
+            <div class="field-inline" th:if="${!tagFilterGroups.isEmpty()}">
+                <label for="inbox-filter-tags" th:text="#{inbox_filter_tags_label}">Tags</label>
+                <sl:combobox id="inbox-filter-tags" name="tags" multiple
+                             hx-get="/inbox/list" hx-include="#inbox-filters"
+                             hx-target="#inbox-list" hx-swap="outerHTML" hx-trigger="change">
+                    <sl:combobox-group th:each="group : ${tagFilterGroups}" th:attr="label=${group.genreName()}">
+                        <sl:combobox-item th:each="option : ${group.options()}" th:value="${option.value()}"
+                                          th:selected="${tags.contains(option.value())}"
+                                          th:text="${option.label()} + ' (' + ${option.count()} + ')'">
+                            Rue de la Paix (2)
+                        </sl:combobox-item>
+                    </sl:combobox-group>
+                </sl:combobox>
+            </div>
+        </div>
         <p id="inbox-progress" th:if="${totalCount > 0}" th:text="#{inbox_progress(${analyzedCount}, ${totalCount})}">0 sur 0 analysés</p>
     </div>
     <sl:empty th:if="${rows.isEmpty()}">
@@ -74,7 +105,7 @@
                     <div class="inbox-row-title">
                         <sl:checkbox th:if="${row.supported()}" hx-trigger="change"
                                      th:checked="${selectedPaths.contains(row.relativePath())}"
-                                     th:attr="hx-post=@{/inbox/selection/toggle(filter=${filter})}"
+                                     th:attr="hx-post=@{/inbox/selection/toggle(status=${status}, type=${type}, rule=${rule}, tags=${tags})}"
                                      hx-vals="js:{relativePath: this.closest('.inbox-row').dataset.path, checked: event.target.checked}"
                                      hx-target="#inbox-list" hx-swap="outerHTML"/>
                         <span th:text="${row.relativePath()}">document.pdf</span>

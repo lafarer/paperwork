@@ -106,7 +106,7 @@ class InboxControllerTest {
                 LocalDate.of(2026, 10, 15)));
 
     mockMvc
-        .perform(get("/inbox").param("filter", "ready"))
+        .perform(get("/inbox").param("status", "ready"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("ready.pdf")))
         .andExpect(content().string(not(containsString("notready.pdf"))));
@@ -141,7 +141,7 @@ class InboxControllerTest {
     given(reviewService.ruleName("engie")).willReturn("Electricite Engie");
 
     mockMvc
-        .perform(get("/inbox").param("filter", "rule:eau-swde"))
+        .perform(get("/inbox").param("rule", "eau-swde"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("swde.pdf")))
         .andExpect(content().string(not(containsString("engie.pdf"))));
@@ -158,7 +158,7 @@ class InboxControllerTest {
     given(reviewService.propositionFor("sha-fiche")).willReturn(new Proposition(List.of(), "Fiche de paie"));
 
     mockMvc
-        .perform(get("/inbox").param("filter", "type:Facture"))
+        .perform(get("/inbox").param("type", "Facture"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("facture.pdf")))
         .andExpect(content().string(not(containsString("fiche.pdf"))));
@@ -173,7 +173,7 @@ class InboxControllerTest {
                 new InboxEntry("photo.heic", 2048, Instant.now(), "sha-heic", null, "heic", false)));
 
     mockMvc
-        .perform(get("/inbox").param("filter", "unsupported"))
+        .perform(get("/inbox").param("status", "unsupported"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("photo.heic")))
         .andExpect(content().string(not(containsString("facture.pdf"))));
@@ -759,7 +759,7 @@ class InboxControllerTest {
                 new InboxEntry("photo.heic", 2048, Instant.now(), "sha-heic", null, "heic", false)));
 
     mockMvc
-        .perform(post("/inbox/selection/select-all").param("filter", "all").param("checked", "true"))
+        .perform(post("/inbox/selection/select-all").param("status", "all").param("checked", "true"))
         .andExpect(status().isOk());
 
     verify(selectionService).selectAll(List.of("facture.pdf"));
@@ -772,7 +772,7 @@ class InboxControllerTest {
             List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "sha-facture", DocumentFormat.PDF, null, false)));
 
     mockMvc
-        .perform(post("/inbox/selection/select-all").param("filter", "all").param("checked", "false"))
+        .perform(post("/inbox/selection/select-all").param("status", "all").param("checked", "false"))
         .andExpect(status().isOk());
 
     verify(selectionService).deselectAll(List.of("facture.pdf"));
@@ -843,37 +843,46 @@ class InboxControllerTest {
   }
 
   @Test
-  void matchesFilterDefaultsToAllWhenBlankOrUnknown() {
-    assertThat(InboxController.matchesFilter(row(false, null, null), null)).isTrue();
-    assertThat(InboxController.matchesFilter(row(false, null, null), "all")).isTrue();
+  void matchesFiltersDefaultsToAllWhenBlankOrUnknown() {
+    assertThat(InboxController.matchesFilters(row(false, null, null), null, "", "", null)).isTrue();
+    assertThat(InboxController.matchesFilters(row(false, null, null), "all", "", "", null)).isTrue();
   }
 
   @Test
-  void matchesFilterReadyOnlyKeepsReadyRows() {
-    assertThat(InboxController.matchesFilter(row(true, null, null), "ready")).isTrue();
-    assertThat(InboxController.matchesFilter(row(false, null, null), "ready")).isFalse();
+  void matchesFiltersStatusReadyOnlyKeepsReadyRows() {
+    assertThat(InboxController.matchesFilters(row(true, null, null), "ready", "", "", null)).isTrue();
+    assertThat(InboxController.matchesFilters(row(false, null, null), "ready", "", "", null)).isFalse();
   }
 
   @Test
-  void matchesFilterRuleComparesTheSelectedRuleId() {
-    assertThat(InboxController.matchesFilter(row(false, null, "eau-swde"), "rule:eau-swde"))
+  void matchesFiltersRuleComparesTheSelectedRuleId() {
+    assertThat(InboxController.matchesFilters(row(false, null, "eau-swde"), "all", "", "eau-swde", null))
         .isTrue();
-    assertThat(InboxController.matchesFilter(row(false, null, "engie"), "rule:eau-swde"))
+    assertThat(InboxController.matchesFilters(row(false, null, "engie"), "all", "", "eau-swde", null))
         .isFalse();
   }
 
   @Test
-  void matchesFilterTypeComparesTheSelectedType() {
-    assertThat(InboxController.matchesFilter(row(false, "Facture", null), "type:Facture"))
+  void matchesFiltersTypeComparesTheSelectedType() {
+    assertThat(InboxController.matchesFilters(row(false, "Facture", null), "all", "Facture", "", null))
         .isTrue();
-    assertThat(InboxController.matchesFilter(row(false, "Fiche de paie", null), "type:Facture"))
+    assertThat(InboxController.matchesFilters(row(false, "Fiche de paie", null), "all", "Facture", "", null))
         .isFalse();
   }
 
   @Test
-  void matchesFilterTagChecksTheRetainedTagIds() {
-    assertThat(InboxController.matchesFilter(rowWithTags(List.of("rue-de-la-paix")), "tag:rue-de-la-paix")).isTrue();
-    assertThat(InboxController.matchesFilter(rowWithTags(List.of("avenue-louise")), "tag:rue-de-la-paix")).isFalse();
+  void matchesFiltersTagChecksTheRetainedTagIds() {
+    assertThat(InboxController.matchesFilters(rowWithTags(List.of("rue-de-la-paix")), "all", "", "", List.of("rue-de-la-paix")))
+        .isTrue();
+    assertThat(InboxController.matchesFilters(rowWithTags(List.of("avenue-louise")), "all", "", "", List.of("rue-de-la-paix")))
+        .isFalse();
+  }
+
+  @Test
+  void matchesFiltersCombinesEveryActiveCriterionWithAnd() {
+    assertThat(InboxController.matchesFilters(row(true, "Facture", null), "ready", "Facture", "", null)).isTrue();
+    assertThat(InboxController.matchesFilters(row(true, "Fiche de paie", null), "ready", "Facture", "", null)).isFalse();
+    assertThat(InboxController.matchesFilters(row(false, "Facture", null), "ready", "Facture", "", null)).isFalse();
   }
 
   @Test
@@ -900,7 +909,7 @@ class InboxControllerTest {
     given(reviewService.retainedTagIds(ruePropositon)).willReturn(java.util.Set.of("rue-de-la-paix"));
 
     mockMvc
-        .perform(get("/inbox").param("filter", "tag:rue-de-la-paix"))
+        .perform(get("/inbox").param("tags", "rue-de-la-paix"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("rue.pdf")))
         .andExpect(content().string(not(containsString("avenue.pdf"))));

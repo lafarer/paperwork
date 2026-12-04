@@ -71,15 +71,18 @@ public class InboxController {
     this.definitionManagementService = definitionManagementService;
   }
 
-  private static final String DEFAULT_FILTER = "all";
+  private static final String DEFAULT_STATUS = "all";
 
   @GetMapping("/inbox")
   public String inbox(
-      @RequestParam(required = false, defaultValue = DEFAULT_FILTER) String filter,
+      @RequestParam(required = false, defaultValue = DEFAULT_STATUS) String status,
+      @RequestParam(required = false, defaultValue = "") String type,
+      @RequestParam(required = false, defaultValue = "") String rule,
+      @RequestParam(required = false) List<String> tags,
       @RequestParam(required = false) Integer bulkSucceeded,
       @RequestParam(required = false) Integer bulkFailed,
       Model model) {
-    addRowsAndProgress(model, filter);
+    addRowsAndProgress(model, status, type, rule, tags);
     model.addAttribute("definitionsError", reviewService.lastDefinitionsError());
     model.addAttribute("bulkSucceeded", bulkSucceeded);
     model.addAttribute("bulkFailed", bulkFailed);
@@ -87,8 +90,13 @@ public class InboxController {
   }
 
   @GetMapping("/inbox/list")
-  public String list(@RequestParam(required = false, defaultValue = DEFAULT_FILTER) String filter, Model model) {
-    addRowsAndProgress(model, filter);
+  public String list(
+      @RequestParam(required = false, defaultValue = DEFAULT_STATUS) String status,
+      @RequestParam(required = false, defaultValue = "") String type,
+      @RequestParam(required = false, defaultValue = "") String rule,
+      @RequestParam(required = false) List<String> tags,
+      Model model) {
+    addRowsAndProgress(model, status, type, rule, tags);
     return "web/inbox/list :: listRefresh";
   }
 
@@ -387,26 +395,36 @@ public class InboxController {
   public String toggleSelection(
       @RequestParam String relativePath,
       @RequestParam boolean checked,
-      @RequestParam(required = false, defaultValue = DEFAULT_FILTER) String filter,
+      @RequestParam(required = false, defaultValue = DEFAULT_STATUS) String status,
+      @RequestParam(required = false, defaultValue = "") String type,
+      @RequestParam(required = false, defaultValue = "") String rule,
+      @RequestParam(required = false) List<String> tags,
       Model model) {
     selectionService.toggle(relativePath, checked);
-    addRowsAndProgress(model, filter);
+    addRowsAndProgress(model, status, type, rule, tags);
     return "web/inbox/list :: listRefresh";
   }
 
   @PostMapping("/inbox/selection/select-all")
   public String selectAll(
-      @RequestParam(required = false, defaultValue = DEFAULT_FILTER) String filter,
+      @RequestParam(required = false, defaultValue = DEFAULT_STATUS) String status,
+      @RequestParam(required = false, defaultValue = "") String type,
+      @RequestParam(required = false, defaultValue = "") String rule,
+      @RequestParam(required = false) List<String> tags,
       @RequestParam boolean checked,
       Model model) {
     List<String> visible =
-        rows().stream().filter(row -> matchesFilter(row, filter)).filter(InboxRow::supported).map(InboxRow::relativePath).toList();
+        rows().stream()
+            .filter(row -> matchesFilters(row, status, type, rule, tags))
+            .filter(InboxRow::supported)
+            .map(InboxRow::relativePath)
+            .toList();
     if (checked) {
       selectionService.selectAll(visible);
     } else {
       selectionService.deselectAll(visible);
     }
-    addRowsAndProgress(model, filter);
+    addRowsAndProgress(model, status, type, rule, tags);
     return "web/inbox/list :: listRefresh";
   }
 
@@ -553,7 +571,10 @@ public class InboxController {
   public String reanalyze(
       @RequestParam String relativePath,
       @RequestParam(required = false, defaultValue = "false") boolean refreshMain,
-      @RequestParam(required = false, defaultValue = DEFAULT_FILTER) String filter,
+      @RequestParam(required = false, defaultValue = DEFAULT_STATUS) String status,
+      @RequestParam(required = false, defaultValue = "") String type,
+      @RequestParam(required = false, defaultValue = "") String rule,
+      @RequestParam(required = false) List<String> tags,
       Model model) {
     InboxEntry entry = entryOf(relativePath);
     if (entry.format() == null) {
@@ -567,7 +588,7 @@ public class InboxController {
       addHighlights(model, entry);
       return "web/inbox/preview :: mainRefresh";
     }
-    addRowsAndProgress(model, filter);
+    addRowsAndProgress(model, status, type, rule, tags);
     return "web/inbox/list :: listRefresh";
   }
 
@@ -581,19 +602,23 @@ public class InboxController {
     }
   }
 
-  private void addRowsAndProgress(Model model, String filter) {
+  private void addRowsAndProgress(Model model, String status, String type, String rule, List<String> tags) {
     List<InboxRow> rows = rows();
-    List<InboxRow> visibleRows = rows.stream().filter(row -> matchesFilter(row, filter)).toList();
+    List<InboxRow> visibleRows = rows.stream().filter(row -> matchesFilters(row, status, type, rule, tags)).toList();
     List<String> selectedPaths = selectionService.selected();
     long selectableVisibleCount = visibleRows.stream().filter(InboxRow::supported).count();
     long selectedVisibleCount =
         visibleRows.stream().filter(InboxRow::supported).filter(row -> selectedPaths.contains(row.relativePath())).count();
-    model.addAttribute("filter", filter);
+    model.addAttribute("status", status);
+    model.addAttribute("type", type);
+    model.addAttribute("rule", rule);
+    model.addAttribute("tags", tags == null ? List.of() : tags);
     model.addAttribute("rows", visibleRows);
     model.addAttribute("readyCount", rows.stream().filter(InboxRow::ready).count());
     model.addAttribute("unsupportedCount", rows.stream().filter(row -> !row.supported()).count());
     model.addAttribute("typeFilterOptions", typeFilterOptions(rows));
     model.addAttribute("ruleFilterOptions", ruleFilterOptions(rows));
+    model.addAttribute("tagFilterGroups", tagFilterOptions(rows));
     model.addAttribute("selectionCount", selectionService.size());
     model.addAttribute("selectedPaths", selectedPaths);
     model.addAttribute("allVisibleSelected", selectableVisibleCount > 0 && selectedVisibleCount == selectableVisibleCount);
@@ -628,40 +653,61 @@ public class InboxController {
         .toList();
   }
 
-  /** backlog.md tranche 9 : filtres "prêts", "non supportés", "par règle" (<code>rule:&lt;id&gt;</code>), "par type" (<code>type:&lt;nom&gt;</code>). */
-  static boolean matchesFilter(InboxRow row, String filter) {
-    if (filter == null || filter.isBlank() || DEFAULT_FILTER.equals(filter)) {
-      return true;
+  /**
+   * backlog.md tranche 9 : filtres "prêts", "non supportés", "par type", "par règle", "par tag",
+   * combinés en "et" (un document doit correspondre à chaque critère actif ; pour les tags,
+   * posséder au moins l'un de ceux cochés).
+   */
+  static boolean matchesFilters(InboxRow row, String status, String type, String rule, List<String> tags) {
+    if ("ready".equals(status) && !row.ready()) {
+      return false;
     }
-    if ("ready".equals(filter)) {
-      return row.ready();
+    if ("unsupported".equals(status) && row.supported()) {
+      return false;
     }
-    if ("unsupported".equals(filter)) {
-      return !row.supported();
+    if (type != null && !type.isBlank() && !type.equals(row.selectedType())) {
+      return false;
     }
-    if (filter.startsWith("rule:")) {
-      return filter.substring("rule:".length()).equals(row.selectedRuleId());
+    if (rule != null && !rule.isBlank() && !rule.equals(row.selectedRuleId())) {
+      return false;
     }
-    if (filter.startsWith("type:")) {
-      return filter.substring("type:".length()).equals(row.selectedType());
-    }
-    if (filter.startsWith("tag:")) {
-      return row.selectedTagIds().contains(filter.substring("tag:".length()));
+    if (tags != null && !tags.isEmpty() && tags.stream().noneMatch(row.selectedTagIds()::contains)) {
+      return false;
     }
     return true;
   }
 
   private List<FilterOption> typeFilterOptions(List<InboxRow> rows) {
     return countBy(rows, InboxRow::selectedType).entrySet().stream()
-        .map(entry -> new FilterOption("type:" + entry.getKey(), entry.getKey(), entry.getValue()))
+        .map(entry -> new FilterOption(entry.getKey(), entry.getKey(), entry.getValue()))
         .sorted(Comparator.comparing(FilterOption::label))
         .toList();
   }
 
   private List<FilterOption> ruleFilterOptions(List<InboxRow> rows) {
     return countBy(rows, InboxRow::selectedRuleId).entrySet().stream()
-        .map(entry -> new FilterOption("rule:" + entry.getKey(), reviewService.ruleName(entry.getKey()), entry.getValue()))
+        .map(entry -> new FilterOption(entry.getKey(), reviewService.ruleName(entry.getKey()), entry.getValue()))
         .sorted(Comparator.comparing(FilterOption::label))
+        .toList();
+  }
+
+  private List<TagFilterGroup> tagFilterOptions(List<InboxRow> rows) {
+    Map<String, Long> countByTagId =
+        rows.stream()
+            .flatMap(row -> row.selectedTagIds().stream())
+            .collect(Collectors.groupingBy(id -> id, Collectors.counting()));
+    return reviewService.allGenres().stream()
+        .map(
+            genre -> {
+              List<FilterOption> options =
+                  reviewService.activeTagsOfGenre(genre.id()).stream()
+                      .filter(tag -> countByTagId.containsKey(tag.id()))
+                      .map(tag -> new FilterOption(tag.id(), tag.name(), countByTagId.get(tag.id())))
+                      .sorted(Comparator.comparing(FilterOption::label))
+                      .toList();
+              return new TagFilterGroup(genre.name(), options);
+            })
+        .filter(group -> !group.options().isEmpty())
         .toList();
   }
 

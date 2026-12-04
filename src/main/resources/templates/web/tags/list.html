@@ -88,7 +88,7 @@
             </sl:card-content>
             <sl:card-footer border>
                 <sl:button as="a" size="sm" variant="outline"
-                           th:href="@{/inbox(filter='tag:' + ${item.definition().id()})}"
+                           th:href="@{/inbox(tags=${item.definition().id()})}"
                            th:text="#{definitions_action_view_in_inbox}">
                     Voir dans l'inbox
                 </sl:button>
