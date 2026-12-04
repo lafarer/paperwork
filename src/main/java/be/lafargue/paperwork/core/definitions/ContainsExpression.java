@@ -24,4 +24,14 @@ public record ContainsExpression(List<List<String>> alternatives) {
         .filter(allOf -> allOf.stream().allMatch(text -> PhraseMatcher.matches(paddedNormalizedText, text)))
         .findFirst();
   }
+
+  /** Every text across every alternative, for a flat display regardless of how they are grouped. */
+  public List<String> flattenedTexts() {
+    return alternatives.stream().flatMap(List::stream).toList();
+  }
+
+  /** Whether this is exactly "any of" a flat list (one text per alternative), as the simple UI toggle produces. */
+  public boolean isAnyOfSingleTexts() {
+    return alternatives.size() > 1 && alternatives.stream().allMatch(group -> group.size() == 1);
+  }
 }

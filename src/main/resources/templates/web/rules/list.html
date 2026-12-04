@@ -76,7 +76,19 @@
                                 <sl:field>
                                     <sl:field-label th:text="#{rules_column_contains}">Contient (facultatif, virgule = et)</sl:field-label>
                                     <input class="input" type="text" name="contains"
-                                           th:value="${item.definition().contains() != null} ? ${#strings.listJoin(item.definition().contains().alternatives().get(0), ', ')} : ''"/>
+                                           th:value="${item.definition().contains() != null} ? ${#strings.listJoin(item.definition().contains().flattenedTexts(), ', ')} : ''"/>
+                                    <sl:radio-group orientation="horizontal">
+                                        <sl:label>
+                                            <sl:radio-group-item name="containsMode" value="all"
+                                                                  th:checked="${item.definition().contains() == null or !item.definition().contains().isAnyOfSingleTexts()}"/>
+                                            <th:block th:text="#{contains_match_all}">All</th:block>
+                                        </sl:label>
+                                        <sl:label>
+                                            <sl:radio-group-item name="containsMode" value="any"
+                                                                  th:checked="${item.definition().contains() != null and item.definition().contains().isAnyOfSingleTexts()}"/>
+                                            <th:block th:text="#{contains_match_any}">Any</th:block>
+                                        </sl:label>
+                                    </sl:radio-group>
                                 </sl:field>
                                 <sl:field>
                                     <sl:field-label th:text="#{rules_column_path}">Chemin</sl:field-label>
@@ -154,6 +166,16 @@
                     <sl:field>
                         <sl:field-label th:text="#{rules_column_contains}">Contient (facultatif, virgule = et)</sl:field-label>
                         <input class="input" type="text" name="contains"/>
+                        <sl:radio-group orientation="horizontal">
+                            <sl:label>
+                                <sl:radio-group-item name="containsMode" value="all" checked/>
+                                <th:block th:text="#{contains_match_all}">All</th:block>
+                            </sl:label>
+                            <sl:label>
+                                <sl:radio-group-item name="containsMode" value="any"/>
+                                <th:block th:text="#{contains_match_any}">Any</th:block>
+                            </sl:label>
+                        </sl:radio-group>
                     </sl:field>
                     <sl:field>
                         <sl:field-label th:text="#{rules_column_path}">Chemin</sl:field-label>

@@ -94,6 +94,11 @@ public class ReviewService {
     return definitionsStore.current().activeTypes().stream().map(Type::name).toList();
   }
 
+  /** Every type, active or not, for the quick rule dialog's type dropdown. */
+  public List<Type> allTypes() {
+    return definitionsStore.current().types();
+  }
+
   public List<Genre> activeGenres() {
     return definitionsStore.current().activeGenres();
   }
@@ -313,13 +318,8 @@ public class ReviewService {
   }
 
   /** Whether a draft rule's "contient" condition matches this document and how many others in the inbox. */
-  public RuleTestResult testRule(String sha256, String containsInput) {
-    String typeName = propositionFor(sha256).selectedType();
-    if (typeName == null) {
-      return new RuleTestResult(false, 0);
-    }
-    ContainsExpression contains = parseOptionalContains(containsInput);
-    Definitions definitions = definitionsStore.current();
+  public RuleTestResult testRule(String sha256, String containsInput, boolean containsMatchAny) {
+    ContainsExpression contains = parseOptionalContains(containsInput, containsMatchAny);
 
     boolean matchesCurrent =
         analysisStore
@@ -328,44 +328,41 @@ public class ReviewService {
             .map(text -> contains == null || contains.matches(PhraseMatcher.pad(text.normalizedText())))
             .orElse(false);
 
+    // Without a selected type yet, there is no "other documents of the same type" group to count.
+    String typeName = propositionFor(sha256).selectedType();
     long otherMatches =
-        analysisStore.findAll().stream()
-            .filter(a -> a.status() == Analysis.Status.EXTRACTED && !a.sha256().equals(sha256))
-            .filter(a -> typeName.equals(typeNameOf(a, definitions)))
-            .filter(a -> contains == null || contains.matches(PhraseMatcher.pad(a.extractedText().normalizedText())))
-            .count();
+        typeName == null
+            ? 0
+            : analysisStore.findAll().stream()
+                .filter(a -> a.status() == Analysis.Status.EXTRACTED && !a.sha256().equals(sha256))
+                .filter(a -> typeName.equals(typeNameOf(a, definitionsStore.current())))
+                .filter(a -> contains == null || contains.matches(PhraseMatcher.pad(a.extractedText().normalizedText())))
+                .count();
 
     return new RuleTestResult(matchesCurrent, (int) otherMatches);
   }
 
-  /** Creates a rule prefilled with the document's own type, and selects it for this document. */
+  /** Creates a rule with the chosen type, prefilled with the document's own type when it has one, and selects it for this document. */
   public Proposition createRule(
       String sha256,
       String ruleName,
+      String typeId,
       String containsInput,
+      boolean containsMatchAny,
       String path,
       String fileNameInput,
       String preferredDateLabelInput,
       String requestedGenresInput)
       throws IOException {
-    String typeName = propositionFor(sha256).selectedType();
-    if (typeName == null) {
-      throw new IllegalStateException("No type selected yet");
-    }
     Definitions definitions = definitionsStore.current();
-    String typeId =
-        definitions.types().stream()
-            .filter(type -> type.name().equals(typeName))
-            .map(Type::id)
-            .findFirst()
-            .orElseThrow(() -> new IllegalStateException("Unknown type " + typeName));
+    Type type = definitions.typeById(typeId).orElseThrow(() -> new IllegalArgumentException("Unknown type " + typeId));
 
     Rule newRule =
         new Rule(
             Slugifier.slugify(ruleName),
             ruleName,
             typeId,
-            parseOptionalContains(containsInput),
+            parseOptionalContains(containsInput, containsMatchAny),
             path,
             blankToNull(fileNameInput),
             blankToNull(preferredDateLabelInput),
@@ -380,17 +377,19 @@ public class ReviewService {
     Analysis analysis = analysisOf(sha256);
     UserChoices current = Optional.ofNullable(analysis.userChoices()).orElse(UserChoices.NONE);
     analysisStore.save(
-        analysis.withUserChoices(new UserChoices(typeName, newRule.id(), current.date(), current.tagChoices())));
+        analysis.withUserChoices(new UserChoices(type.name(), newRule.id(), current.date(), current.tagChoices())));
 
     return propositionFor(sha256);
   }
 
-  /** Updates an existing rule from the review's edit dialog; its id and type never change. */
+  /** Updates an existing rule from the review's edit dialog; its type can change, and the document follows. */
   public Proposition updateRule(
       String sha256,
       String ruleId,
       String ruleName,
+      String typeId,
       String containsInput,
+      boolean containsMatchAny,
       String path,
       String fileNameInput,
       String preferredDateLabelInput,
@@ -398,13 +397,14 @@ public class ReviewService {
       throws IOException {
     Definitions definitions = definitionsStore.current();
     Rule existing = definitions.ruleById(ruleId).orElseThrow(() -> new NoSuchElementException("No rule " + ruleId));
+    Type type = definitions.typeById(typeId).orElseThrow(() -> new IllegalArgumentException("Unknown type " + typeId));
 
     Rule updated =
         new Rule(
             ruleId,
             ruleName,
-            existing.typeId(),
-            parseOptionalContains(containsInput),
+            typeId,
+            parseOptionalContains(containsInput, containsMatchAny),
             path,
             blankToNull(fileNameInput),
             blankToNull(preferredDateLabelInput),
@@ -413,6 +413,10 @@ public class ReviewService {
     List<Rule> updatedRules = definitions.rules().stream().map(rule -> rule.id().equals(ruleId) ? updated : rule).toList();
     definitionsStore.save(
         new Definitions(Definitions.CURRENT_VERSION, definitions.types(), updatedRules, definitions.genres(), definitions.tags()));
+
+    Analysis analysis = analysisOf(sha256);
+    UserChoices current = Optional.ofNullable(analysis.userChoices()).orElse(UserChoices.NONE);
+    analysisStore.save(analysis.withUserChoices(new UserChoices(type.name(), ruleId, current.date(), current.tagChoices())));
 
     return propositionFor(sha256);
   }
@@ -427,16 +431,30 @@ public class ReviewService {
   }
 
   private static ContainsExpression parseContains(String input) {
+    return new ContainsExpression(List.of(parseTexts(input)));
+  }
+
+  /**
+   * A rule's own "contains" parsing: {@code matchAny} puts every text in its own alternative
+   * ("l'un de") instead of a single one requiring them all ("tous").
+   */
+  private static ContainsExpression parseContains(String input, boolean matchAny) {
+    List<String> texts = parseTexts(input);
+    List<List<String>> alternatives = matchAny ? texts.stream().map(List::of).toList() : List.of(texts);
+    return new ContainsExpression(alternatives);
+  }
+
+  private static List<String> parseTexts(String input) {
     List<String> texts = Arrays.stream(input.split(",")).map(String::trim).filter(text -> !text.isEmpty()).toList();
     if (texts.isEmpty()) {
       throw new IllegalArgumentException("At least one text is required");
     }
-    return new ContainsExpression(List.of(texts));
+    return texts;
   }
 
   /** {@code null} when blank: a rule's "contains" is optional, unlike a tag's search values. */
-  private static ContainsExpression parseOptionalContains(String input) {
-    return input == null || input.isBlank() ? null : parseContains(input);
+  private static ContainsExpression parseOptionalContains(String input, boolean matchAny) {
+    return input == null || input.isBlank() ? null : parseContains(input, matchAny);
   }
 
   private static List<String> parseIdList(String input) {

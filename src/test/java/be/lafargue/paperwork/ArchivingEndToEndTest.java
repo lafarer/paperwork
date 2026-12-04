@@ -145,6 +145,7 @@ class ArchivingEndToEndTest {
             post("/inbox/rules")
                 .param("relativePath", "facture-swde-1.pdf")
                 .param("name", "Eau SWDE")
+                .param("typeId", "facture")
                 .param("contains", "swde")
                 .param("path", "divers/eau"))
         .andExpect(status().isOk());
@@ -209,6 +210,7 @@ class ArchivingEndToEndTest {
             post("/inbox/rules")
                 .param("relativePath", "premier-loyer.pdf")
                 .param("name", "Loyer Rue de la Paix")
+                .param("typeId", "facture")
                 .param("contains", "paix")
                 .param("path", "habitations/{habitation}")
                 .param("requestedGenres", "habitation"))

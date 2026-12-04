@@ -9,6 +9,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -672,7 +673,7 @@ class InboxControllerTest {
     given(inboxScanner.entries())
         .willReturn(
             List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
-    given(reviewService.testRule("abc123", "swde")).willReturn(new RuleTestResult(true, 2));
+    given(reviewService.testRule("abc123", "swde", false)).willReturn(new RuleTestResult(true, 2));
 
     mockMvc
         .perform(post("/inbox/rules/test").param("relativePath", "facture.pdf").param("contains", "swde"))
@@ -681,11 +682,25 @@ class InboxControllerTest {
   }
 
   @Test
+  void testRuleSkipsTheTestWhenContainsIsBlank() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
+
+    mockMvc
+        .perform(post("/inbox/rules/test").param("relativePath", "facture.pdf").param("contains", ""))
+        .andExpect(status().isOk())
+        .andExpect(content().string(not(containsString("alert"))));
+
+    verifyNoInteractions(reviewService);
+  }
+
+  @Test
   void createRuleSavesItAndRendersTheReview() throws Exception {
     given(inboxScanner.entries())
         .willReturn(
             List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
-    given(reviewService.createRule("abc123", "Eau SWDE", "swde", "divers/eau", null, null, null))
+    given(reviewService.createRule("abc123", "Eau SWDE", "facture", "swde", false, "divers/eau", null, null, null))
         .willReturn(
             new Proposition(
                 List.of(), "Facture", List.of(new RuleCandidate("eau-swde", "Eau SWDE", "divers/eau", null)), "eau-swde"));
@@ -695,6 +710,7 @@ class InboxControllerTest {
             post("/inbox/rules")
                 .param("relativePath", "facture.pdf")
                 .param("name", "Eau SWDE")
+                .param("typeId", "facture")
                 .param("contains", "swde")
                 .param("path", "divers/eau"))
         .andExpect(status().isOk())
@@ -706,19 +722,20 @@ class InboxControllerTest {
     given(inboxScanner.entries())
         .willReturn(
             List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
-    willThrow(new IllegalStateException("No type selected yet"))
+    willThrow(new IllegalArgumentException("Unknown type facture"))
         .given(reviewService)
-        .createRule("abc123", "Eau SWDE", "swde", "divers/eau", null, null, null);
+        .createRule("abc123", "Eau SWDE", "facture", "swde", false, "divers/eau", null, null, null);
 
     mockMvc
         .perform(
             post("/inbox/rules")
                 .param("relativePath", "facture.pdf")
                 .param("name", "Eau SWDE")
+                .param("typeId", "facture")
                 .param("contains", "swde")
                 .param("path", "divers/eau"))
         .andExpect(status().isOk())
-        .andExpect(content().string(containsString("No type selected yet")));
+        .andExpect(content().string(containsString("Unknown type facture")));
   }
 
   @Test

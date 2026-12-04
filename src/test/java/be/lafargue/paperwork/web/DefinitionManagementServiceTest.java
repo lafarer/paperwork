@@ -95,7 +95,7 @@ class DefinitionManagementServiceTest {
   @Test
   void rulesCitingTypeListsTheRuleNamesUsingIt() throws IOException {
     service.createType("Facture", "facture");
-    service.createRule("Eau SWDE", "facture", "swde", "divers/eau", null, null, null);
+    service.createRule("Eau SWDE", "facture", "swde", false, "divers/eau", null, null, null);
 
     assertThat(service.rulesCitingType("facture")).containsExactly("Eau SWDE");
   }
@@ -136,7 +136,7 @@ class DefinitionManagementServiceTest {
   void rulesCitingGenreListsRulesRequestingIt() throws IOException {
     service.createType("Facture", "facture");
     service.createGenre("habitation", "#22c55e");
-    service.createRule("Facture generique", "facture", "facture", "personnes/{habitation}", null, null, List.of("habitation"));
+    service.createRule("Facture generique", "facture", "facture", false, "personnes/{habitation}", null, null, List.of("habitation"));
 
     assertThat(service.rulesCitingGenre("habitation")).containsExactly("Facture generique");
   }
@@ -196,7 +196,7 @@ class DefinitionManagementServiceTest {
   void createRulePersistsEveryFieldAndRecordsCreation() throws IOException {
     service.createType("Facture", "facture");
 
-    service.createRule("Eau SWDE", "facture", "swde", "divers/eau", "{date}_eau", "Periode du", null);
+    service.createRule("Eau SWDE", "facture", "swde", false, "divers/eau", "{date}_eau", "Periode du", null);
 
     Rule created = definitionsStore.current().rules().get(0);
     assertThat(created.id()).isEqualTo("eau-swde");
@@ -211,10 +211,10 @@ class DefinitionManagementServiceTest {
   @Test
   void updateRuleChangesFieldsButKeepsIdAndActive() throws IOException {
     service.createType("Facture", "facture");
-    service.createRule("Eau SWDE", "facture", "swde", "divers/eau", null, null, null);
+    service.createRule("Eau SWDE", "facture", "swde", false, "divers/eau", null, null, null);
     service.setRuleActive("eau-swde", false);
 
-    service.updateRule("eau-swde", "Eau SWDE Wallonie", "facture", "swde, wallonie", "divers/eau", null, null, null);
+    service.updateRule("eau-swde", "Eau SWDE Wallonie", "facture", "swde, wallonie", false, "divers/eau", null, null, null);
 
     Rule updated = definitionsStore.current().ruleById("eau-swde").orElseThrow();
     assertThat(updated.name()).isEqualTo("Eau SWDE Wallonie");
@@ -224,7 +224,7 @@ class DefinitionManagementServiceTest {
   @Test
   void setRuleActiveTogglesWithoutTouchingOtherFields() throws IOException {
     service.createType("Facture", "facture");
-    service.createRule("Eau SWDE", "facture", "swde", "divers/eau", null, null, null);
+    service.createRule("Eau SWDE", "facture", "swde", false, "divers/eau", null, null, null);
 
     service.setRuleActive("eau-swde", false);
 
@@ -234,7 +234,7 @@ class DefinitionManagementServiceTest {
   @Test
   void deleteRuleRemovesItAndItsUsageStatisticsWithNoCitationCheck() throws IOException {
     service.createType("Facture", "facture");
-    service.createRule("Eau SWDE", "facture", "swde", "divers/eau", null, null, null);
+    service.createRule("Eau SWDE", "facture", "swde", false, "divers/eau", null, null, null);
 
     service.deleteRule("eau-swde");
 

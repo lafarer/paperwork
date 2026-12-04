@@ -34,13 +34,14 @@ public class RuleController {
       @RequestParam String name,
       @RequestParam String typeId,
       @RequestParam(required = false) String contains,
+      @RequestParam(defaultValue = "all") String containsMode,
       @RequestParam String path,
       @RequestParam(required = false) String fileName,
       @RequestParam(required = false) String preferredDateLabel,
       @RequestParam(required = false) List<String> requestedGenreIds,
       Model model) {
     try {
-      definitions.createRule(name, typeId, contains, path, fileName, preferredDateLabel, requestedGenreIds);
+      definitions.createRule(name, typeId, contains, "any".equals(containsMode), path, fileName, preferredDateLabel, requestedGenreIds);
     } catch (IllegalArgumentException e) {
       model.addAttribute("createError", e.getMessage());
     } catch (IOException e) {
@@ -57,13 +58,15 @@ public class RuleController {
       @RequestParam String name,
       @RequestParam String typeId,
       @RequestParam(required = false) String contains,
+      @RequestParam(defaultValue = "all") String containsMode,
       @RequestParam String path,
       @RequestParam(required = false) String fileName,
       @RequestParam(required = false) String preferredDateLabel,
       @RequestParam(required = false) List<String> requestedGenreIds,
       Model model) {
     try {
-      definitions.updateRule(id, name, typeId, contains, path, fileName, preferredDateLabel, requestedGenreIds);
+      definitions.updateRule(
+          id, name, typeId, contains, "any".equals(containsMode), path, fileName, preferredDateLabel, requestedGenreIds);
     } catch (IllegalArgumentException e) {
       model.addAttribute("updateError", e.getMessage());
     } catch (IOException e) {

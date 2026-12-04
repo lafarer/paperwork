@@ -122,6 +122,7 @@ public class InboxController {
     model.addAttribute("proposition", proposition);
     model.addAttribute("activeTypeNames", reviewService.activeTypeNames());
     model.addAttribute("otherActiveTypeNames", otherActiveTypeNames(proposition));
+    model.addAttribute("allTypes", reviewService.allTypes());
     model.addAttribute("selectedTypeDefinition", reviewService.selectedTypeOf(proposition).orElse(null));
     model.addAttribute("selectedRuleDefinition", reviewService.selectedRuleOf(proposition).orElse(null));
     model.addAttribute("fallbackPreview", reviewService.fallbackPreview(proposition));
@@ -282,9 +283,15 @@ public class InboxController {
   }
 
   @PostMapping("/inbox/rules/test")
-  public String testRule(@RequestParam String relativePath, @RequestParam(required = false) String contains, Model model) {
-    InboxEntry entry = entryOf(relativePath);
-    model.addAttribute("ruleTest", reviewService.testRule(entry.sha256(), contains));
+  public String testRule(
+      @RequestParam String relativePath,
+      @RequestParam(required = false) String contains,
+      @RequestParam(defaultValue = "all") String containsMode,
+      Model model) {
+    if (contains != null && !contains.isBlank()) {
+      InboxEntry entry = entryOf(relativePath);
+      model.addAttribute("ruleTest", reviewService.testRule(entry.sha256(), contains, "any".equals(containsMode)));
+    }
     return "web/inbox/preview :: ruleTestResult";
   }
 
@@ -292,7 +299,9 @@ public class InboxController {
   public String createRule(
       @RequestParam String relativePath,
       @RequestParam String name,
+      @RequestParam String typeId,
       @RequestParam(required = false) String contains,
+      @RequestParam(defaultValue = "all") String containsMode,
       @RequestParam String path,
       @RequestParam(required = false) String fileName,
       @RequestParam(required = false) String dateLabel,
@@ -300,7 +309,8 @@ public class InboxController {
       Model model) {
     InboxEntry entry = entryOf(relativePath);
     try {
-      reviewService.createRule(entry.sha256(), name, contains, path, fileName, dateLabel, requestedGenres);
+      reviewService.createRule(
+          entry.sha256(), name, typeId, contains, "any".equals(containsMode), path, fileName, dateLabel, requestedGenres);
     } catch (IllegalArgumentException | IllegalStateException e) {
       model.addAttribute("ruleError", e.getMessage());
     } catch (IOException e) {
@@ -318,7 +328,9 @@ public class InboxController {
       @PathVariable String id,
       @RequestParam String relativePath,
       @RequestParam String name,
+      @RequestParam String typeId,
       @RequestParam(required = false) String contains,
+      @RequestParam(defaultValue = "all") String containsMode,
       @RequestParam String path,
       @RequestParam(required = false) String fileName,
       @RequestParam(required = false) String dateLabel,
@@ -326,7 +338,8 @@ public class InboxController {
       Model model) {
     InboxEntry entry = entryOf(relativePath);
     try {
-      reviewService.updateRule(entry.sha256(), id, name, contains, path, fileName, dateLabel, requestedGenres);
+      reviewService.updateRule(
+          entry.sha256(), id, name, typeId, contains, "any".equals(containsMode), path, fileName, dateLabel, requestedGenres);
     } catch (IllegalArgumentException | IllegalStateException e) {
       model.addAttribute("ruleError", e.getMessage());
     } catch (IOException e) {
@@ -444,6 +457,7 @@ public class InboxController {
     model.addAttribute("proposition", proposition);
     model.addAttribute("activeTypeNames", reviewService.activeTypeNames());
     model.addAttribute("otherActiveTypeNames", otherActiveTypeNames(proposition));
+    model.addAttribute("allTypes", reviewService.allTypes());
     model.addAttribute("selectedTypeDefinition", reviewService.selectedTypeOf(proposition).orElse(null));
     model.addAttribute("selectedRuleDefinition", reviewService.selectedRuleOf(proposition).orElse(null));
     model.addAttribute("fallbackPreview", reviewService.fallbackPreview(proposition));

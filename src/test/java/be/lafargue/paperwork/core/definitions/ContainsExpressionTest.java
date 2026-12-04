@@ -44,6 +44,23 @@ class ContainsExpressionTest {
     assertThat(expression.matchingAlternative(pad("facture totalenergies"))).isEqualTo(Optional.empty());
   }
 
+  @Test
+  void flattenedTextsReturnsEveryTextRegardlessOfGrouping() {
+    assertThat(new ContainsExpression(List.of(List.of("engie"), List.of("electrabel"))).flattenedTexts())
+        .containsExactly("engie", "electrabel");
+    assertThat(new ContainsExpression(List.of(List.of("engie", "borne de recharge"))).flattenedTexts())
+        .containsExactly("engie", "borne de recharge");
+  }
+
+  @Test
+  void isAnyOfSingleTextsOnlyWhenEveryAlternativeHasExactlyOneText() {
+    assertThat(new ContainsExpression(List.of(List.of("engie"), List.of("electrabel"))).isAnyOfSingleTexts()).isTrue();
+    assertThat(new ContainsExpression(List.of(List.of("engie"))).isAnyOfSingleTexts()).isFalse();
+    assertThat(new ContainsExpression(List.of(List.of("engie", "borne de recharge"))).isAnyOfSingleTexts()).isFalse();
+    assertThat(new ContainsExpression(List.of(List.of("engie", "borne de recharge"), List.of("electrabel"))).isAnyOfSingleTexts())
+        .isFalse();
+  }
+
   private static String pad(String normalizedText) {
     return PhraseMatcher.pad(normalizedText);
   }

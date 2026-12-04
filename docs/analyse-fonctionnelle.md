@@ -87,6 +87,11 @@ Une liste d'alternatives (« l'un de »). Chaque alternative est une liste de te
 > l'un de : [« engie »], [« electrabel »]
 > tous : [« engie », « borne de recharge »]
 
+Dans la review et la page de gestion, un choix simple « tous »/« l'un de » s'applique à toute la
+liste de textes saisie (virgule-séparée) : soit une seule alternative qui les exige tous, soit une
+alternative par texte. Le mélange des deux (plusieurs alternatives, chacune avec plusieurs textes)
+reste possible mais seulement en modifiant le fichier YAML à la main.
+
 Pour l'instant, ni « ne contient pas » ni expressions régulières (voir 13).
 
 ### 3.6 Normalisation du texte

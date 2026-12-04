@@ -204,6 +204,7 @@ public class DefinitionManagementService {
       String name,
       String typeId,
       String containsInput,
+      boolean containsMatchAny,
       String path,
       String fileName,
       String preferredDateLabel,
@@ -219,7 +220,7 @@ public class DefinitionManagementService {
             id,
             name,
             typeId,
-            parseOptionalContains(containsInput),
+            parseOptionalContains(containsInput, containsMatchAny),
             path,
             blankToNull(fileName),
             blankToNull(preferredDateLabel),
@@ -236,6 +237,7 @@ public class DefinitionManagementService {
       String name,
       String typeId,
       String containsInput,
+      boolean containsMatchAny,
       String path,
       String fileName,
       String preferredDateLabel,
@@ -250,7 +252,7 @@ public class DefinitionManagementService {
             id,
             name,
             typeId,
-            parseOptionalContains(containsInput),
+            parseOptionalContains(containsInput, containsMatchAny),
             path,
             blankToNull(fileName),
             blankToNull(preferredDateLabel),
@@ -339,16 +341,30 @@ public class DefinitionManagementService {
   }
 
   private static ContainsExpression parseContains(String input) {
+    return new ContainsExpression(List.of(parseTexts(input)));
+  }
+
+  /**
+   * A rule's own "contains" parsing: {@code matchAny} puts every text in its own alternative
+   * ("l'un de") instead of a single one requiring them all ("tous").
+   */
+  private static ContainsExpression parseContains(String input, boolean matchAny) {
+    List<String> texts = parseTexts(input);
+    List<List<String>> alternatives = matchAny ? texts.stream().map(List::of).toList() : List.of(texts);
+    return new ContainsExpression(alternatives);
+  }
+
+  private static List<String> parseTexts(String input) {
     List<String> texts = Arrays.stream(input.split(",")).map(String::trim).filter(text -> !text.isEmpty()).toList();
     if (texts.isEmpty()) {
       throw new IllegalArgumentException("At least one text is required");
     }
-    return new ContainsExpression(List.of(texts));
+    return texts;
   }
 
   /** {@code null} when blank: a rule's "contains" is optional, unlike a tag's search values. */
-  private static ContainsExpression parseOptionalContains(String input) {
-    return input == null || input.isBlank() ? null : parseContains(input);
+  private static ContainsExpression parseOptionalContains(String input, boolean matchAny) {
+    return input == null || input.isBlank() ? null : parseContains(input, matchAny);
   }
 
   private static List<String> parseList(String input) {
