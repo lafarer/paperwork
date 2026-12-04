@@ -64,30 +64,29 @@
                 </dl>
             </sl:card-content>
             <sl:card-footer border>
-                <sl:button as="a" size="sm" variant="outline"
+                <sl:button as="a" size="icon-sm" variant="outline"
                            th:href="@{/inbox(type=${item.row().definition().name()})}"
-                           th:text="#{definitions_action_view_in_inbox}">
-                    Voir dans l'inbox
+                           th:attr="aria-label=#{definitions_action_view_in_inbox}, title=#{definitions_action_view_in_inbox}">
+                    <sl:icon name="inbox"/>
                 </sl:button>
 
-                <sl:button type="button" size="sm" variant="outline" command="show-modal"
-                           th:attr="commandfor='edit-type-' + ${item.row().definition().id()}"
-                           th:text="#{definitions_action_edit}">
-                    Modifier
+                <sl:button type="button" size="icon-sm" variant="outline" command="show-modal"
+                           th:attr="commandfor='edit-type-' + ${item.row().definition().id()}, aria-label=#{definitions_action_edit}, title=#{definitions_action_edit}">
+                    <sl:icon name="pencil"/>
                 </sl:button>
 
                 <form method="post" th:action="@{'/types/' + ${item.row().definition().id()} + '/active'}">
                     <input type="hidden" name="active" th:value="${!item.row().definition().active()}"/>
-                    <sl:button size="sm" variant="outline" type="submit"
-                               th:text="${item.row().definition().active()} ? #{definitions_action_deactivate} : #{definitions_action_reactivate}">
-                        Désactiver
+                    <sl:button size="icon-sm" variant="outline" type="submit"
+                               th:attr="aria-label=${item.row().definition().active()} ? #{definitions_action_deactivate} : #{definitions_action_reactivate},
+                                        title=${item.row().definition().active()} ? #{definitions_action_deactivate} : #{definitions_action_reactivate}">
+                        <sl:icon th:attr="name=${item.row().definition().active()} ? 'power-off' : 'power'"/>
                     </sl:button>
                 </form>
 
-                <sl:button size="sm" variant="destructive"
-                           th:attr="command='show-modal', commandfor=|delete-type-${rowStat.index}|"
-                           th:text="#{definitions_action_delete}">
-                    Supprimer
+                <sl:button size="icon-sm" variant="destructive"
+                           th:attr="command='show-modal', commandfor=|delete-type-${rowStat.index}|, aria-label=#{definitions_action_delete}, title=#{definitions_action_delete}">
+                    <sl:icon name="trash-2"/>
                 </sl:button>
             </sl:card-footer>
 
