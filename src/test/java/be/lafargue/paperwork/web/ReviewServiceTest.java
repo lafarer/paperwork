@@ -439,7 +439,7 @@ class ReviewServiceTest {
         new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture"), true))));
     analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now()));
 
-    reviewService.createRule("sha-1", "Eau SWDE", "facture", "swde", false, "divers/eau", null, null, "personne, habitation");
+    reviewService.createRule("sha-1", "Eau SWDE", "facture", "swde", false, "divers/eau", null, null, List.of("personne", "habitation"));
 
     Rule created = definitionsStore.current().rules().get(0);
     assertThat(created.requestedGenres()).containsExactly("personne", "habitation");

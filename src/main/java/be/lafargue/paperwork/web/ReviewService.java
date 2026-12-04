@@ -103,6 +103,11 @@ public class ReviewService {
     return definitionsStore.current().activeGenres();
   }
 
+  /** Every genre, active or not, for the quick rule dialog's requested-genres combobox. */
+  public List<Genre> allGenres() {
+    return definitionsStore.current().genres();
+  }
+
   /** The active tags of one genre, for the "autres tags" group of the review's select (backlog.md tranche 10 follow-up). */
   public List<Tag> activeTagsOfGenre(String genreId) {
     return definitionsStore.current().activeTags().stream().filter(tag -> tag.genreId().equals(genreId)).toList();
@@ -352,7 +357,7 @@ public class ReviewService {
       String path,
       String fileNameInput,
       String preferredDateLabelInput,
-      String requestedGenresInput)
+      List<String> requestedGenreIds)
       throws IOException {
     Definitions definitions = definitionsStore.current();
     Type type = definitions.typeById(typeId).orElseThrow(() -> new IllegalArgumentException("Unknown type " + typeId));
@@ -366,7 +371,7 @@ public class ReviewService {
             path,
             blankToNull(fileNameInput),
             blankToNull(preferredDateLabelInput),
-            parseIdList(requestedGenresInput),
+            requestedGenreIds == null ? List.of() : requestedGenreIds,
             true);
     List<Rule> updatedRules = new ArrayList<>(definitions.rules());
     updatedRules.add(newRule);
@@ -393,7 +398,7 @@ public class ReviewService {
       String path,
       String fileNameInput,
       String preferredDateLabelInput,
-      String requestedGenresInput)
+      List<String> requestedGenreIds)
       throws IOException {
     Definitions definitions = definitionsStore.current();
     Rule existing = definitions.ruleById(ruleId).orElseThrow(() -> new NoSuchElementException("No rule " + ruleId));
@@ -408,7 +413,7 @@ public class ReviewService {
             path,
             blankToNull(fileNameInput),
             blankToNull(preferredDateLabelInput),
-            parseIdList(requestedGenresInput),
+            requestedGenreIds == null ? List.of() : requestedGenreIds,
             existing.active());
     List<Rule> updatedRules = definitions.rules().stream().map(rule -> rule.id().equals(ruleId) ? updated : rule).toList();
     definitionsStore.save(

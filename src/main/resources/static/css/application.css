@@ -202,3 +202,18 @@
     display: none;
 }
 
+.contains-row {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.contains-row .select {
+    flex: 0 0 auto;
+    width: auto;
+}
+
+.contains-row .input {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+

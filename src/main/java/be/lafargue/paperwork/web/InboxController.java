@@ -123,6 +123,7 @@ public class InboxController {
     model.addAttribute("activeTypeNames", reviewService.activeTypeNames());
     model.addAttribute("otherActiveTypeNames", otherActiveTypeNames(proposition));
     model.addAttribute("allTypes", reviewService.allTypes());
+    model.addAttribute("allGenres", reviewService.allGenres());
     model.addAttribute("selectedTypeDefinition", reviewService.selectedTypeOf(proposition).orElse(null));
     model.addAttribute("selectedRuleDefinition", reviewService.selectedRuleOf(proposition).orElse(null));
     model.addAttribute("fallbackPreview", reviewService.fallbackPreview(proposition));
@@ -305,7 +306,7 @@ public class InboxController {
       @RequestParam String path,
       @RequestParam(required = false) String fileName,
       @RequestParam(required = false) String dateLabel,
-      @RequestParam(required = false) String requestedGenres,
+      @RequestParam(required = false) List<String> requestedGenres,
       Model model) {
     InboxEntry entry = entryOf(relativePath);
     try {
@@ -334,7 +335,7 @@ public class InboxController {
       @RequestParam String path,
       @RequestParam(required = false) String fileName,
       @RequestParam(required = false) String dateLabel,
-      @RequestParam(required = false) String requestedGenres,
+      @RequestParam(required = false) List<String> requestedGenres,
       Model model) {
     InboxEntry entry = entryOf(relativePath);
     try {
@@ -458,6 +459,7 @@ public class InboxController {
     model.addAttribute("activeTypeNames", reviewService.activeTypeNames());
     model.addAttribute("otherActiveTypeNames", otherActiveTypeNames(proposition));
     model.addAttribute("allTypes", reviewService.allTypes());
+    model.addAttribute("allGenres", reviewService.allGenres());
     model.addAttribute("selectedTypeDefinition", reviewService.selectedTypeOf(proposition).orElse(null));
     model.addAttribute("selectedRuleDefinition", reviewService.selectedRuleOf(proposition).orElse(null));
     model.addAttribute("fallbackPreview", reviewService.fallbackPreview(proposition));
