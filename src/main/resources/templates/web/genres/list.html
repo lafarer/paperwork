@@ -47,8 +47,8 @@
                 <span th:style="'display:inline-block;width:1em;height:1em;border-radius:50%;background-color:' + ${item.row().definition().color()}"></span>
                 <span th:text="${item.row().definition().color()}">#22c55e</span>
             </td>
-            <td th:text="${item.row().createdAt() != null ? item.row().createdAt() : '—'}">—</td>
-            <td th:text="${item.row().lastUsedAt() != null ? item.row().lastUsedAt() : '—'}">—</td>
+            <td th:text="${item.row().createdAtDisplay()}">—</td>
+            <td th:text="${item.row().lastUsedAtDisplay()}">—</td>
             <td th:text="${item.row().useCount()}">0</td>
             <td>
                 <sl:collapsible>

@@ -46,8 +46,8 @@
             </td>
             <td th:text="${genreNameById.get(item.definition().genreId())}">habitation</td>
             <td th:text="${#strings.listJoin(item.definition().searchValues().flattenedTexts(), ', ')}">rue de la paix, bruxelles</td>
-            <td th:text="${item.createdAt() != null ? item.createdAt() : '—'}">—</td>
-            <td th:text="${item.lastUsedAt() != null ? item.lastUsedAt() : '—'}">—</td>
+            <td th:text="${item.createdAtDisplay()}">—</td>
+            <td th:text="${item.lastUsedAtDisplay()}">—</td>
             <td th:text="${item.useCount()}">0</td>
             <td>
                 <sl:button as="a" size="sm" variant="outline"

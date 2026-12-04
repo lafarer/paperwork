@@ -1,6 +1,8 @@
 package be.lafargue.paperwork.web;
 
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 
 /**
  * One definition (type, genre, tag or rule) joined with its usage statistics
@@ -10,7 +12,18 @@ import java.time.Instant;
  */
 public record DefinitionRow<T>(T definition, Instant createdAt, Instant lastUsedAt, int useCount) {
 
+  private static final DateTimeFormatter DISPLAY_FORMAT =
+      DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(ZoneId.systemDefault());
+
   public boolean neverUsed() {
     return useCount == 0;
+  }
+
+  public String createdAtDisplay() {
+    return createdAt == null ? "—" : DISPLAY_FORMAT.format(createdAt);
+  }
+
+  public String lastUsedAtDisplay() {
+    return lastUsedAt == null ? "—" : DISPLAY_FORMAT.format(lastUsedAt);
   }
 }

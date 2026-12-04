@@ -46,8 +46,8 @@
             </td>
             <td th:text="${typeNameById.get(item.definition().typeId())}">Facture</td>
             <td th:text="${item.definition().path()}">divers/eau</td>
-            <td th:text="${item.createdAt() != null ? item.createdAt() : '—'}">—</td>
-            <td th:text="${item.lastUsedAt() != null ? item.lastUsedAt() : '—'}">—</td>
+            <td th:text="${item.createdAtDisplay()}">—</td>
+            <td th:text="${item.lastUsedAtDisplay()}">—</td>
             <td th:text="${item.useCount()}">0</td>
             <td>
                 <sl:button as="a" size="sm" variant="outline"
