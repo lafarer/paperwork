@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org"
       xmlns:sl="https://shadleaf.dev/sl"
-      th:replace="~{web/layout/main :: layout(title=~{::title}, pageTitle=#{rules_title}, breadcrumb=~{::breadcrumb}, content=~{::main})}">
+      th:replace="~{web/layout/main :: layout(title=~{::title}, pageTitle=#{rules_title}, breadcrumb=~{::breadcrumb}, content=~{::main}, titleActions=~{::titleActions})}">
 <head>
     <title th:text="#{app_title}">Paperwork</title>
 </head>
@@ -11,6 +11,59 @@
         <sl:breadcrumb-page th:text="#{rules_title}">Règles</sl:breadcrumb-page>
     </sl:breadcrumb-item>
 </th:block>
+<th:block th:ref="titleActions">
+    <sl:button command="show-modal" commandfor="create-rule" th:text="#{rules_create}">Créer une règle</sl:button>
+</th:block>
+
+<sl:field-group th:fragment="ruleFields(name, typeId, containsText, containsMatchAny, path, fileName, preferredDateLabel, requestedGenreIds)">
+    <sl:field>
+        <sl:field-label th:text="#{definitions_column_name}">Nom</sl:field-label>
+        <input class="input" type="text" name="name" required th:value="${name}"/>
+    </sl:field>
+    <sl:field>
+        <sl:field-label th:text="#{rules_column_type}">Type</sl:field-label>
+        <select class="input" name="typeId" required>
+            <option th:each="type : ${types}" th:value="${type.id()}"
+                    th:selected="${type.id() == typeId}"
+                    th:text="${type.name()}">Facture</option>
+        </select>
+    </sl:field>
+    <sl:field>
+        <sl:field-label th:text="#{rules_column_contains}">Contient (facultatif, virgule = et)</sl:field-label>
+        <input class="input" type="text" name="contains" th:value="${containsText}"/>
+        <sl:radio-group orientation="horizontal">
+            <sl:label>
+                <sl:radio-group-item name="containsMode" value="all" th:checked="${!containsMatchAny}"/>
+                <th:block th:text="#{contains_match_all}">All</th:block>
+            </sl:label>
+            <sl:label>
+                <sl:radio-group-item name="containsMode" value="any" th:checked="${containsMatchAny}"/>
+                <th:block th:text="#{contains_match_any}">Any</th:block>
+            </sl:label>
+        </sl:radio-group>
+    </sl:field>
+    <sl:field>
+        <sl:field-label th:text="#{rules_column_path}">Chemin</sl:field-label>
+        <input class="input" type="text" name="path" required th:value="${path}"/>
+    </sl:field>
+    <sl:field>
+        <sl:field-label th:text="#{rules_filename_label}">Nom de fichier (facultatif)</sl:field-label>
+        <input class="input" type="text" name="fileName" th:value="${fileName}"/>
+    </sl:field>
+    <sl:field>
+        <sl:field-label th:text="#{rules_preferred_date_label}">Libellé de date préféré (facultatif)</sl:field-label>
+        <input class="input" type="text" name="preferredDateLabel" th:value="${preferredDateLabel}"/>
+    </sl:field>
+    <sl:field-set>
+        <sl:field-legend th:text="#{rules_requested_genres_label}">Genres demandés</sl:field-legend>
+        <label th:each="genre : ${genres}">
+            <input type="checkbox" name="requestedGenreIds" th:value="${genre.id()}"
+                   th:checked="${requestedGenreIds != null and requestedGenreIds.contains(genre.id())}"/>
+            <span th:text="${genre.name()}">habitation</span>
+        </label>
+    </sl:field-set>
+</sl:field-group>
+
 <main>
     <sl:alert th:if="${createError != null}" variant="destructive">
         <sl:alert-description th:text="${createError}">message</sl:alert-description>
@@ -25,96 +78,45 @@
         </sl:empty-header>
     </sl:empty>
 
-    <sl:table th:unless="${rows.isEmpty()}">
-        <thead>
-        <tr>
-            <sl:table-head th:text="#{definitions_column_name}">Nom</sl:table-head>
-            <sl:table-head th:text="#{rules_column_type}">Type</sl:table-head>
-            <sl:table-head th:text="#{rules_column_path}">Chemin</sl:table-head>
-            <sl:table-head th:text="#{definitions_column_created}">Créé le</sl:table-head>
-            <sl:table-head th:text="#{definitions_column_last_used}">Dernière utilisation</sl:table-head>
-            <sl:table-head th:text="#{definitions_column_use_count}">Utilisations</sl:table-head>
-            <th></th>
-        </tr>
-        </thead>
-        <tbody>
-        <tr th:each="item, rowStat : ${rows}">
-            <td>
-                <span th:text="${item.definition().name()}">Eau SWDE</span>
-                <sl:badge th:unless="${item.definition().active()}" variant="secondary" th:text="#{definitions_inactive}">Inactif</sl:badge>
-                <sl:badge th:if="${item.neverUsed()}" variant="outline" th:text="#{definitions_never_used}">Jamais utilisé</sl:badge>
-            </td>
-            <td th:text="${typeNameById.get(item.definition().typeId())}">Facture</td>
-            <td th:text="${item.definition().path()}">divers/eau</td>
-            <td th:text="${item.createdAtDisplay()}">—</td>
-            <td th:text="${item.lastUsedAtDisplay()}">—</td>
-            <td th:text="${item.useCount()}">0</td>
-            <td>
+    <div class="definitions-grid" th:unless="${rows.isEmpty()}">
+        <sl:card th:each="item, rowStat : ${rows}" size="sm">
+            <sl:card-header border>
+                <sl:card-title level="3">
+                    <span th:text="${item.definition().name()}">Eau SWDE</span>
+                    <sl:badge th:unless="${item.definition().active()}" variant="secondary" th:text="#{definitions_inactive}">Inactif</sl:badge>
+                    <sl:badge th:if="${item.neverUsed()}" variant="outline" th:text="#{definitions_never_used}">Jamais utilisé</sl:badge>
+                </sl:card-title>
+            </sl:card-header>
+            <sl:card-content>
+                <p>
+                    <strong th:text="#{rules_column_type}">Type</strong>
+                    <span th:text="${typeNameById.get(item.definition().typeId())}">Facture</span>
+                </p>
+                <p>
+                    <strong th:text="#{rules_column_path}">Chemin</strong>
+                    <span th:text="${item.definition().path()}">divers/eau</span>
+                </p>
+                <dl class="definition-card-stats">
+                    <dt th:text="#{definitions_column_created}">Créé le</dt>
+                    <dd th:text="${item.createdAtDisplay()}">—</dd>
+                    <dt th:text="#{definitions_column_last_used}">Dernière utilisation</dt>
+                    <dd th:text="${item.lastUsedAtDisplay()}">—</dd>
+                    <dt th:text="#{definitions_column_use_count}">Utilisations</dt>
+                    <dd th:text="${item.useCount()}">0</dd>
+                </dl>
+            </sl:card-content>
+            <sl:card-footer border>
                 <sl:button as="a" size="sm" variant="outline"
                            th:href="@{/inbox(filter='rule:' + ${item.definition().id()})}"
                            th:text="#{definitions_action_view_in_inbox}">
                     Voir dans l'inbox
                 </sl:button>
 
-                <sl:collapsible>
-                    <sl:collapsible-trigger variant="outline" size="sm" th:text="#{definitions_action_edit}">Modifier</sl:collapsible-trigger>
-                    <sl:collapsible-content>
-                        <form method="post" th:action="@{'/rules/' + ${item.definition().id()} + '/update'}">
-                            <sl:field-group>
-                                <sl:field>
-                                    <sl:field-label th:text="#{definitions_column_name}">Nom</sl:field-label>
-                                    <input class="input" type="text" name="name" required th:value="${item.definition().name()}"/>
-                                </sl:field>
-                                <sl:field>
-                                    <sl:field-label th:text="#{rules_column_type}">Type</sl:field-label>
-                                    <select class="input" name="typeId" required>
-                                        <option th:each="type : ${types}" th:value="${type.id()}"
-                                                th:selected="${type.id() == item.definition().typeId()}"
-                                                th:text="${type.name()}">Facture</option>
-                                    </select>
-                                </sl:field>
-                                <sl:field>
-                                    <sl:field-label th:text="#{rules_column_contains}">Contient (facultatif, virgule = et)</sl:field-label>
-                                    <input class="input" type="text" name="contains"
-                                           th:value="${item.definition().contains() != null} ? ${#strings.listJoin(item.definition().contains().flattenedTexts(), ', ')} : ''"/>
-                                    <sl:radio-group orientation="horizontal">
-                                        <sl:label>
-                                            <sl:radio-group-item name="containsMode" value="all"
-                                                                  th:checked="${item.definition().contains() == null or !item.definition().contains().isAnyOfSingleTexts()}"/>
-                                            <th:block th:text="#{contains_match_all}">All</th:block>
-                                        </sl:label>
-                                        <sl:label>
-                                            <sl:radio-group-item name="containsMode" value="any"
-                                                                  th:checked="${item.definition().contains() != null and item.definition().contains().isAnyOfSingleTexts()}"/>
-                                            <th:block th:text="#{contains_match_any}">Any</th:block>
-                                        </sl:label>
-                                    </sl:radio-group>
-                                </sl:field>
-                                <sl:field>
-                                    <sl:field-label th:text="#{rules_column_path}">Chemin</sl:field-label>
-                                    <input class="input" type="text" name="path" required th:value="${item.definition().path()}"/>
-                                </sl:field>
-                                <sl:field>
-                                    <sl:field-label th:text="#{rules_filename_label}">Nom de fichier (facultatif)</sl:field-label>
-                                    <input class="input" type="text" name="fileName" th:value="${item.definition().fileName()}"/>
-                                </sl:field>
-                                <sl:field>
-                                    <sl:field-label th:text="#{rules_preferred_date_label}">Libellé de date préféré (facultatif)</sl:field-label>
-                                    <input class="input" type="text" name="preferredDateLabel" th:value="${item.definition().preferredDateLabel()}"/>
-                                </sl:field>
-                                <sl:field-set>
-                                    <sl:field-legend th:text="#{rules_requested_genres_label}">Genres demandés</sl:field-legend>
-                                    <label th:each="genre : ${genres}">
-                                        <input type="checkbox" name="requestedGenreIds" th:value="${genre.id()}"
-                                               th:checked="${item.definition().requestedGenres().contains(genre.id())}"/>
-                                        <span th:text="${genre.name()}">habitation</span>
-                                    </label>
-                                </sl:field-set>
-                            </sl:field-group>
-                            <sl:button type="submit" th:text="#{definitions_action_save}">Enregistrer</sl:button>
-                        </form>
-                    </sl:collapsible-content>
-                </sl:collapsible>
+                <sl:button type="button" size="sm" variant="outline" command="show-modal"
+                           th:attr="commandfor='edit-rule-' + ${item.definition().id()}"
+                           th:text="#{definitions_action_edit}">
+                    Modifier
+                </sl:button>
 
                 <form method="post" th:action="@{'/rules/' + ${item.definition().id()} + '/active'}">
                     <input type="hidden" name="active" th:value="${!item.definition().active()}"/>
@@ -129,78 +131,73 @@
                            th:text="#{definitions_action_delete}">
                     Supprimer
                 </sl:button>
-                <sl:alert-dialog th:id="|delete-rule-${rowStat.index}|" size="sm">
-                    <sl:alert-dialog-header>
-                        <sl:alert-dialog-title th:text="${item.definition().name()}">Eau SWDE</sl:alert-dialog-title>
-                        <sl:alert-dialog-description th:text="#{definitions_delete_confirm}">
-                            Supprimer cette définition ?
-                        </sl:alert-dialog-description>
-                    </sl:alert-dialog-header>
-                    <sl:alert-dialog-footer>
-                        <sl:alert-dialog-cancel/>
-                        <form method="post" th:action="@{'/rules/' + ${item.definition().id()} + '/delete'}">
-                            <sl:button variant="destructive" type="submit" th:text="#{definitions_action_delete}">Supprimer</sl:button>
-                        </form>
-                    </sl:alert-dialog-footer>
-                </sl:alert-dialog>
-            </td>
-        </tr>
-        </tbody>
-    </sl:table>
+            </sl:card-footer>
 
-    <sl:collapsible>
-        <sl:collapsible-trigger th:text="#{rules_create}">Créer une règle</sl:collapsible-trigger>
-        <sl:collapsible-content>
-            <form method="post" th:action="@{/rules}">
-                <sl:field-group>
-                    <sl:field>
-                        <sl:field-label th:text="#{definitions_column_name}">Nom</sl:field-label>
-                        <input class="input" type="text" name="name" required/>
-                    </sl:field>
-                    <sl:field>
-                        <sl:field-label th:text="#{rules_column_type}">Type</sl:field-label>
-                        <select class="input" name="typeId" required>
-                            <option th:each="type : ${types}" th:value="${type.id()}" th:text="${type.name()}">Facture</option>
-                        </select>
-                    </sl:field>
-                    <sl:field>
-                        <sl:field-label th:text="#{rules_column_contains}">Contient (facultatif, virgule = et)</sl:field-label>
-                        <input class="input" type="text" name="contains"/>
-                        <sl:radio-group orientation="horizontal">
-                            <sl:label>
-                                <sl:radio-group-item name="containsMode" value="all" checked/>
-                                <th:block th:text="#{contains_match_all}">All</th:block>
-                            </sl:label>
-                            <sl:label>
-                                <sl:radio-group-item name="containsMode" value="any"/>
-                                <th:block th:text="#{contains_match_any}">Any</th:block>
-                            </sl:label>
-                        </sl:radio-group>
-                    </sl:field>
-                    <sl:field>
-                        <sl:field-label th:text="#{rules_column_path}">Chemin</sl:field-label>
-                        <input class="input" type="text" name="path" required/>
-                    </sl:field>
-                    <sl:field>
-                        <sl:field-label th:text="#{rules_filename_label}">Nom de fichier (facultatif)</sl:field-label>
-                        <input class="input" type="text" name="fileName"/>
-                    </sl:field>
-                    <sl:field>
-                        <sl:field-label th:text="#{rules_preferred_date_label}">Libellé de date préféré (facultatif)</sl:field-label>
-                        <input class="input" type="text" name="preferredDateLabel"/>
-                    </sl:field>
-                    <sl:field-set>
-                        <sl:field-legend th:text="#{rules_requested_genres_label}">Genres demandés</sl:field-legend>
-                        <label th:each="genre : ${genres}">
-                            <input type="checkbox" name="requestedGenreIds" th:value="${genre.id()}"/>
-                            <span th:text="${genre.name()}">habitation</span>
-                        </label>
-                    </sl:field-set>
-                </sl:field-group>
-                <sl:button type="submit" th:text="#{definitions_action_save}">Enregistrer</sl:button>
+            <sl:dialog th:id="'edit-rule-' + ${item.definition().id()}">
+                <sl:dialog-header>
+                    <sl:dialog-title th:text="#{definitions_action_edit}">Modifier</sl:dialog-title>
+                </sl:dialog-header>
+                <sl:dialog-body>
+                    <form th:id="'edit-rule-form-' + ${item.definition().id()}" method="post"
+                          th:action="@{'/rules/' + ${item.definition().id()} + '/update'}">
+                        <div th:replace="~{::ruleFields(
+                                 name=${item.definition().name()},
+                                 typeId=${item.definition().typeId()},
+                                 containsText=${item.definition().contains() != null} ? ${#strings.listJoin(item.definition().contains().flattenedTexts(), ', ')} : '',
+                                 containsMatchAny=${item.definition().contains() != null and item.definition().contains().isAnyOfSingleTexts()},
+                                 path=${item.definition().path()},
+                                 fileName=${item.definition().fileName()},
+                                 preferredDateLabel=${item.definition().preferredDateLabel()},
+                                 requestedGenreIds=${item.definition().requestedGenres()})}"></div>
+                    </form>
+                </sl:dialog-body>
+                <sl:dialog-footer>
+                    <sl:button type="button" variant="outline" command="close"
+                               th:attr="commandfor='edit-rule-' + ${item.definition().id()}"
+                               th:text="#{inbox_tag_cancel}">
+                        Annuler
+                    </sl:button>
+                    <sl:button type="submit" th:attr="form='edit-rule-form-' + ${item.definition().id()}" th:text="#{definitions_action_save}">
+                        Enregistrer
+                    </sl:button>
+                </sl:dialog-footer>
+            </sl:dialog>
+
+            <sl:alert-dialog th:id="|delete-rule-${rowStat.index}|" size="sm">
+                <sl:alert-dialog-header>
+                    <sl:alert-dialog-title th:text="${item.definition().name()}">Eau SWDE</sl:alert-dialog-title>
+                    <sl:alert-dialog-description th:text="#{definitions_delete_confirm}">
+                        Supprimer cette définition ?
+                    </sl:alert-dialog-description>
+                </sl:alert-dialog-header>
+                <sl:alert-dialog-footer>
+                    <sl:alert-dialog-cancel/>
+                    <form method="post" th:action="@{'/rules/' + ${item.definition().id()} + '/delete'}">
+                        <sl:button variant="destructive" type="submit" th:text="#{definitions_action_delete}">Supprimer</sl:button>
+                    </form>
+                </sl:alert-dialog-footer>
+            </sl:alert-dialog>
+        </sl:card>
+    </div>
+
+    <sl:dialog id="create-rule">
+        <sl:dialog-header>
+            <sl:dialog-title th:text="#{rules_create}">Créer une règle</sl:dialog-title>
+        </sl:dialog-header>
+        <sl:dialog-body>
+            <form id="create-rule-form" method="post" th:action="@{/rules}">
+                <div th:replace="~{::ruleFields(
+                         name='', typeId='', containsText='', containsMatchAny=false,
+                         path='', fileName='', preferredDateLabel='', requestedGenreIds=${null})}"></div>
             </form>
-        </sl:collapsible-content>
-    </sl:collapsible>
+        </sl:dialog-body>
+        <sl:dialog-footer>
+            <sl:button type="button" variant="outline" command="close" commandfor="create-rule" th:text="#{inbox_tag_cancel}">
+                Annuler
+            </sl:button>
+            <sl:button type="submit" form="create-rule-form" th:text="#{definitions_action_save}">Enregistrer</sl:button>
+        </sl:dialog-footer>
+    </sl:dialog>
 </main>
 </body>
 </html>
