@@ -651,11 +651,18 @@
                         <sl:field-group>
                             <sl:field>
                                 <sl:field-label th:text="#{inbox_tag_name_label}">Nom</sl:field-label>
-                                <input class="input" type="text" name="name" required/>
+                                <input class="input" type="text" name="name" required th:attr="placeholder=#{inbox_tag_name_placeholder}"/>
                             </sl:field>
                             <sl:field>
-                                <sl:field-label th:text="#{inbox_tag_search_values_label}">Valeurs de recherche</sl:field-label>
-                                <input class="input" type="text" name="searchValues" required/>
+                                <sl:field-label th:text="#{inbox_tag_search_values_label}">Valeurs de recherche (virgule = et)</sl:field-label>
+                                <div class="contains-row">
+                                    <sl:select name="searchValuesMode" th:attr="aria-label=#{contains_mode_label}">
+                                        <sl:select-item value="all" selected th:text="#{contains_match_all}">All</sl:select-item>
+                                        <sl:select-item value="any" th:text="#{contains_match_any}">Any</sl:select-item>
+                                    </sl:select>
+                                    <input class="input" type="text" name="searchValues" required
+                                           th:attr="placeholder=#{inbox_tag_search_values_placeholder}"/>
+                                </div>
                             </sl:field>
                         </sl:field-group>
                     </form>
@@ -684,12 +691,24 @@
                             <sl:field>
                                 <sl:field-label th:text="#{inbox_tag_name_label}">Nom</sl:field-label>
                                 <input class="input" type="text" name="name" required
-                                       th:value="${selectedTagByGenreId.get(selection.genreId()).name()}"/>
+                                       th:value="${selectedTagByGenreId.get(selection.genreId()).name()}"
+                                       th:attr="placeholder=#{inbox_tag_name_placeholder}"/>
                             </sl:field>
                             <sl:field>
-                                <sl:field-label th:text="#{inbox_tag_search_values_label}">Valeurs de recherche</sl:field-label>
-                                <input class="input" type="text" name="searchValues" required
-                                       th:value="${#strings.listJoin(selectedTagByGenreId.get(selection.genreId()).searchValues().alternatives().get(0), ', ')}"/>
+                                <sl:field-label th:text="#{inbox_tag_search_values_label}">Valeurs de recherche (virgule = et)</sl:field-label>
+                                <div class="contains-row">
+                                    <sl:select name="searchValuesMode" th:attr="aria-label=#{contains_mode_label}">
+                                        <sl:select-item value="all"
+                                                         th:selected="${!selectedTagByGenreId.get(selection.genreId()).searchValues().isAnyOfSingleTexts()}"
+                                                         th:text="#{contains_match_all}">All</sl:select-item>
+                                        <sl:select-item value="any"
+                                                         th:selected="${selectedTagByGenreId.get(selection.genreId()).searchValues().isAnyOfSingleTexts()}"
+                                                         th:text="#{contains_match_any}">Any</sl:select-item>
+                                    </sl:select>
+                                    <input class="input" type="text" name="searchValues" required
+                                           th:value="${#strings.listJoin(selectedTagByGenreId.get(selection.genreId()).searchValues().flattenedTexts(), ', ')}"
+                                           th:attr="placeholder=#{inbox_tag_search_values_placeholder}"/>
+                                </div>
                             </sl:field>
                         </sl:field-group>
                     </form>

@@ -126,8 +126,8 @@ class DefinitionManagementServiceTest {
   void tagNamesOfGenreListsOnlyTagsOfThatGenre() throws IOException {
     service.createGenre("habitation", "#22c55e");
     service.createGenre("vehicule", "#f97316");
-    service.createTag("Rue de la Paix", "habitation", "rue de la paix");
-    service.createTag("Kia EV6", "vehicule", "kia ev6");
+    service.createTag("Rue de la Paix", "habitation", "rue de la paix", false);
+    service.createTag("Kia EV6", "vehicule", "kia ev6", false);
 
     assertThat(service.tagNamesOfGenre("habitation")).containsExactly("Rue de la Paix");
   }
@@ -155,7 +155,7 @@ class DefinitionManagementServiceTest {
 
   @Test
   void createTagRequiresAKnownGenre() {
-    assertThatThrownBy(() -> service.createTag("Rue de la Paix", "inconnu", "rue de la paix"))
+    assertThatThrownBy(() -> service.createTag("Rue de la Paix", "inconnu", "rue de la paix", false))
         .isInstanceOf(IllegalArgumentException.class);
   }
 
@@ -163,7 +163,7 @@ class DefinitionManagementServiceTest {
   void createTagParsesACommaSeparatedListAsOneAndGroup() throws IOException {
     service.createGenre("habitation", "#22c55e");
 
-    service.createTag("Rue de la Paix", "habitation", "rue de la paix, bruxelles");
+    service.createTag("Rue de la Paix", "habitation", "rue de la paix, bruxelles", false);
 
     Tag created = definitionsStore.current().tags().get(0);
     assertThat(created.searchValues()).isEqualTo(new ContainsExpression(List.of(List.of("rue de la paix", "bruxelles"))));
@@ -171,18 +171,28 @@ class DefinitionManagementServiceTest {
   }
 
   @Test
+  void createTagParsesACommaSeparatedListAsSeparateAlternativesInAnyMode() throws IOException {
+    service.createGenre("personne", "#22c55e");
+
+    service.createTag("Eric", "personne", "eric, e. lafargue", true);
+
+    Tag created = definitionsStore.current().tags().get(0);
+    assertThat(created.searchValues()).isEqualTo(new ContainsExpression(List.of(List.of("eric"), List.of("e. lafargue"))));
+  }
+
+  @Test
   void updateTagRejectsAnUnknownGenre() throws IOException {
     service.createGenre("habitation", "#22c55e");
-    service.createTag("Rue de la Paix", "habitation", "rue de la paix");
+    service.createTag("Rue de la Paix", "habitation", "rue de la paix", false);
 
-    assertThatThrownBy(() -> service.updateTag("rue-de-la-paix", "Rue de la Paix", "inconnu", "rue de la paix"))
+    assertThatThrownBy(() -> service.updateTag("rue-de-la-paix", "Rue de la Paix", "inconnu", "rue de la paix", false))
         .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
   void deleteTagRemovesItAndItsUsageStatistics() throws IOException {
     service.createGenre("habitation", "#22c55e");
-    service.createTag("Rue de la Paix", "habitation", "rue de la paix");
+    service.createTag("Rue de la Paix", "habitation", "rue de la paix", false);
 
     service.deleteTag("rue-de-la-paix");
 

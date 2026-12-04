@@ -301,12 +301,15 @@ public class ReviewService {
   }
 
   /** Creates a tag for the given genre from the value typed in the review, and selects it. */
-  public Proposition createTag(String sha256, String genreId, String tagName, String searchValuesInput) throws IOException {
+  public Proposition createTag(
+      String sha256, String genreId, String tagName, String searchValuesInput, boolean searchValuesMatchAny)
+      throws IOException {
     Definitions definitions = definitionsStore.current();
     if (definitions.genreById(genreId).isEmpty()) {
       throw new IllegalStateException("Unknown genre " + genreId);
     }
-    Tag newTag = new Tag(Slugifier.slugify(tagName), tagName, genreId, parseContains(searchValuesInput), true);
+    Tag newTag =
+        new Tag(Slugifier.slugify(tagName), tagName, genreId, parseContains(searchValuesInput, searchValuesMatchAny), true);
     List<Tag> updatedTags = new ArrayList<>(definitions.tags());
     updatedTags.add(newTag);
     definitionsStore.save(
@@ -433,10 +436,6 @@ public class ReviewService {
   private String typeNameOf(Analysis analysis, Definitions definitions) {
     UserChoices choices = Optional.ofNullable(analysis.userChoices()).orElse(UserChoices.NONE);
     return Detector.detect(analysis.extractedText(), definitions, choices, LocalDate.now(clock)).selectedType();
-  }
-
-  private static ContainsExpression parseContains(String input) {
-    return new ContainsExpression(List.of(parseTexts(input)));
   }
 
   /**

@@ -31,9 +31,13 @@ public class TagController {
 
   @PostMapping("/tags")
   public String create(
-      @RequestParam String name, @RequestParam String genreId, @RequestParam String searchValues, Model model) {
+      @RequestParam String name,
+      @RequestParam String genreId,
+      @RequestParam String searchValues,
+      @RequestParam(defaultValue = "all") String searchValuesMode,
+      Model model) {
     try {
-      definitions.createTag(name, genreId, searchValues);
+      definitions.createTag(name, genreId, searchValues, "any".equals(searchValuesMode));
     } catch (IllegalArgumentException e) {
       model.addAttribute("createError", e.getMessage());
     } catch (IOException e) {
@@ -50,9 +54,10 @@ public class TagController {
       @RequestParam String name,
       @RequestParam String genreId,
       @RequestParam String searchValues,
+      @RequestParam(defaultValue = "all") String searchValuesMode,
       Model model) {
     try {
-      definitions.updateTag(id, name, genreId, searchValues);
+      definitions.updateTag(id, name, genreId, searchValues, "any".equals(searchValuesMode));
     } catch (IllegalArgumentException e) {
       model.addAttribute("updateError", e.getMessage());
     } catch (IOException e) {

@@ -414,7 +414,7 @@ class ReviewServiceTest {
             Definitions.CURRENT_VERSION, List.of(), List.of(), List.of(new Genre("habitation", "habitation", "#22c55e", true)), List.of()));
     analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture sans rapport"), Instant.now()));
 
-    reviewService.createTag("sha-1", "habitation", "Rue de la Paix", "rue de la paix, bruxelles");
+    reviewService.createTag("sha-1", "habitation", "Rue de la Paix", "rue de la paix, bruxelles", false);
 
     Tag created = definitionsStore.current().tags().get(0);
     assertThat(created.id()).isEqualTo("rue-de-la-paix");
@@ -426,10 +426,23 @@ class ReviewServiceTest {
   }
 
   @Test
+  void createTagParsesACommaSeparatedSearchValuesAsSeparateAlternativesInAnyMode() throws IOException {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION, List.of(), List.of(), List.of(new Genre("personne", "personne", "#22c55e", true)), List.of()));
+    analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture sans rapport"), Instant.now()));
+
+    reviewService.createTag("sha-1", "personne", "Eric", "eric, e. lafargue", true);
+
+    Tag created = definitionsStore.current().tags().get(0);
+    assertThat(created.searchValues().alternatives()).containsExactly(List.of("eric"), List.of("e. lafargue"));
+  }
+
+  @Test
   void createTagOfAnUnknownGenreFails() {
     analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture sans rapport"), Instant.now()));
 
-    assertThatThrownBy(() -> reviewService.createTag("sha-1", "inconnu", "Rue de la Paix", "rue de la paix"))
+    assertThatThrownBy(() -> reviewService.createTag("sha-1", "inconnu", "Rue de la Paix", "rue de la paix", false))
         .isInstanceOf(IllegalStateException.class);
   }
 

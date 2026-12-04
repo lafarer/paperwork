@@ -45,7 +45,7 @@
                 <sl:badge th:if="${item.neverUsed()}" variant="outline" th:text="#{definitions_never_used}">Jamais utilisé</sl:badge>
             </td>
             <td th:text="${genreNameById.get(item.definition().genreId())}">habitation</td>
-            <td th:text="${#strings.listJoin(item.definition().searchValues().alternatives().get(0), ', ')}">rue de la paix, bruxelles</td>
+            <td th:text="${#strings.listJoin(item.definition().searchValues().flattenedTexts(), ', ')}">rue de la paix, bruxelles</td>
             <td th:text="${item.createdAt() != null ? item.createdAt() : '—'}">—</td>
             <td th:text="${item.lastUsedAt() != null ? item.lastUsedAt() : '—'}">—</td>
             <td th:text="${item.useCount()}">0</td>
@@ -76,7 +76,20 @@
                                 <sl:field>
                                     <sl:field-label th:text="#{tags_column_search_values}">Valeurs de recherche (virgule = et)</sl:field-label>
                                     <input class="input" type="text" name="searchValues" required
-                                           th:value="${#strings.listJoin(item.definition().searchValues().alternatives().get(0), ', ')}"/>
+                                           th:value="${#strings.listJoin(item.definition().searchValues().flattenedTexts(), ', ')}"
+                                           th:attr="placeholder=#{tags_column_search_values_placeholder}"/>
+                                    <sl:radio-group orientation="horizontal">
+                                        <sl:label>
+                                            <sl:radio-group-item name="searchValuesMode" value="all"
+                                                                  th:checked="${!item.definition().searchValues().isAnyOfSingleTexts()}"/>
+                                            <th:block th:text="#{contains_match_all}">All</th:block>
+                                        </sl:label>
+                                        <sl:label>
+                                            <sl:radio-group-item name="searchValuesMode" value="any"
+                                                                  th:checked="${item.definition().searchValues().isAnyOfSingleTexts()}"/>
+                                            <th:block th:text="#{contains_match_any}">Any</th:block>
+                                        </sl:label>
+                                    </sl:radio-group>
                                 </sl:field>
                             </sl:field-group>
                             <sl:button type="submit" th:text="#{definitions_action_save}">Enregistrer</sl:button>
@@ -133,7 +146,18 @@
                     </sl:field>
                     <sl:field>
                         <sl:field-label th:text="#{tags_column_search_values}">Valeurs de recherche (virgule = et)</sl:field-label>
-                        <input class="input" type="text" name="searchValues" required/>
+                        <input class="input" type="text" name="searchValues" required
+                               th:attr="placeholder=#{tags_column_search_values_placeholder}"/>
+                        <sl:radio-group orientation="horizontal">
+                            <sl:label>
+                                <sl:radio-group-item name="searchValuesMode" value="all" checked/>
+                                <th:block th:text="#{contains_match_all}">All</th:block>
+                            </sl:label>
+                            <sl:label>
+                                <sl:radio-group-item name="searchValuesMode" value="any"/>
+                                <th:block th:text="#{contains_match_any}">Any</th:block>
+                            </sl:label>
+                        </sl:radio-group>
                     </sl:field>
                 </sl:field-group>
                 <sl:button type="submit" th:text="#{definitions_action_save}">Enregistrer</sl:button>

@@ -149,25 +149,27 @@ public class DefinitionManagementService {
     return rowsOf(definitionsStore.current().tags(), Tag::id);
   }
 
-  public void createTag(String name, String genreId, String searchValuesInput) throws IOException {
+  public void createTag(String name, String genreId, String searchValuesInput, boolean searchValuesMatchAny)
+      throws IOException {
     Definitions definitions = definitionsStore.current();
     if (definitions.genreById(genreId).isEmpty()) {
       throw new IllegalArgumentException("Unknown genre " + genreId);
     }
     String id = freshId(name, definitions.tags().stream().map(Tag::id).toList());
-    Tag newTag = new Tag(id, name, genreId, parseContains(searchValuesInput), true);
+    Tag newTag = new Tag(id, name, genreId, parseContains(searchValuesInput, searchValuesMatchAny), true);
     List<Tag> updated = new ArrayList<>(definitions.tags());
     updated.add(newTag);
     saveTags(definitions, updated);
     usageStore.recordCreation(id, Instant.now(clock));
   }
 
-  public void updateTag(String id, String name, String genreId, String searchValuesInput) throws IOException {
+  public void updateTag(String id, String name, String genreId, String searchValuesInput, boolean searchValuesMatchAny)
+      throws IOException {
     Tag existing = tagOf(id);
     if (definitionsStore.current().genreById(genreId).isEmpty()) {
       throw new IllegalArgumentException("Unknown genre " + genreId);
     }
-    replaceTag(new Tag(id, name, genreId, parseContains(searchValuesInput), existing.active()));
+    replaceTag(new Tag(id, name, genreId, parseContains(searchValuesInput, searchValuesMatchAny), existing.active()));
   }
 
   public void setTagActive(String id, boolean active) throws IOException {
@@ -338,10 +340,6 @@ public class DefinitionManagementService {
       suffix++;
     }
     return candidate;
-  }
-
-  private static ContainsExpression parseContains(String input) {
-    return new ContainsExpression(List.of(parseTexts(input)));
   }
 
   /**

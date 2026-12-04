@@ -243,10 +243,11 @@ public class InboxController {
       @RequestParam String genreId,
       @RequestParam String name,
       @RequestParam String searchValues,
+      @RequestParam(defaultValue = "all") String searchValuesMode,
       Model model) {
     InboxEntry entry = entryOf(relativePath);
     try {
-      reviewService.createTag(entry.sha256(), genreId, name, searchValues);
+      reviewService.createTag(entry.sha256(), genreId, name, searchValues, "any".equals(searchValuesMode));
     } catch (IllegalArgumentException | IllegalStateException e) {
       model.addAttribute("tagError", e.getMessage());
     } catch (IOException e) {
@@ -266,10 +267,11 @@ public class InboxController {
       @RequestParam String genreId,
       @RequestParam String name,
       @RequestParam String searchValues,
+      @RequestParam(defaultValue = "all") String searchValuesMode,
       Model model) {
     InboxEntry entry = entryOf(relativePath);
     try {
-      definitionManagementService.updateTag(id, name, genreId, searchValues);
+      definitionManagementService.updateTag(id, name, genreId, searchValues, "any".equals(searchValuesMode));
       reviewService.chooseTag(entry.sha256(), genreId, name);
     } catch (IllegalArgumentException | IllegalStateException e) {
       model.addAttribute("tagError", e.getMessage());

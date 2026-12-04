@@ -645,7 +645,7 @@ class InboxControllerTest {
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("facture.pdf")));
 
-    verify(reviewService).createTag("abc123", "habitation", "Rue de la Paix", "rue de la paix, bruxelles");
+    verify(reviewService).createTag("abc123", "habitation", "Rue de la Paix", "rue de la paix, bruxelles", false);
   }
 
   @Test
@@ -655,7 +655,7 @@ class InboxControllerTest {
             List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
     willThrow(new IllegalStateException("Unknown genre inconnu"))
         .given(reviewService)
-        .createTag("abc123", "inconnu", "Rue de la Paix", "rue de la paix");
+        .createTag("abc123", "inconnu", "Rue de la Paix", "rue de la paix", false);
 
     mockMvc
         .perform(
