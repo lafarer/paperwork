@@ -2,7 +2,9 @@ package be.lafargue.paperwork.web;
 
 import be.lafargue.paperwork.archiving.ArchivingService;
 import be.lafargue.paperwork.core.definitions.Genre;
+import be.lafargue.paperwork.core.definitions.Rule;
 import be.lafargue.paperwork.core.definitions.Tag;
+import be.lafargue.paperwork.core.definitions.Type;
 import be.lafargue.paperwork.core.detection.GenreSelection;
 import be.lafargue.paperwork.core.detection.Proposition;
 import be.lafargue.paperwork.core.detection.TagCandidate;
@@ -14,6 +16,7 @@ import be.lafargue.paperwork.inbox.InboxFiles;
 import be.lafargue.paperwork.inbox.InboxScanner;
 import be.lafargue.paperwork.storage.Analysis;
 import be.lafargue.paperwork.storage.AnalysisStore;
+import jakarta.validation.Valid;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.NoSuchFileException;
@@ -32,8 +35,10 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -132,8 +137,9 @@ public class InboxController {
     model.addAttribute("otherActiveTypeNames", otherActiveTypeNames(proposition));
     model.addAttribute("allTypes", reviewService.allTypes());
     model.addAttribute("allGenres", reviewService.allGenres());
-    model.addAttribute("selectedTypeDefinition", reviewService.selectedTypeOf(proposition).orElse(null));
-    model.addAttribute("selectedRuleDefinition", reviewService.selectedRuleOf(proposition).orElse(null));
+    addTypeForms(model, reviewService.selectedTypeOf(proposition).orElse(null));
+    addRuleForms(model, reviewService.selectedRuleOf(proposition).orElse(null), reviewService.selectedTypeOf(proposition).orElse(null));
+    addTagForms(model, proposition);
     model.addAttribute("fallbackPreview", reviewService.fallbackPreview(proposition));
     model.addAttribute("tagDisplayByGenreId", tagDisplayByGenreId(proposition));
     model.addAttribute("otherTagsByGenreId", otherTagsByGenreId(proposition));
@@ -152,7 +158,8 @@ public class InboxController {
     Proposition proposition = reviewService.chooseRule(entry.sha256(), ruleId);
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
     model.addAttribute("proposition", proposition);
-    model.addAttribute("selectedRuleDefinition", reviewService.selectedRuleOf(proposition).orElse(null));
+    addRuleForms(model, reviewService.selectedRuleOf(proposition).orElse(null), reviewService.selectedTypeOf(proposition).orElse(null));
+    addTagForms(model, proposition);
     model.addAttribute("fallbackPreview", reviewService.fallbackPreview(proposition));
     model.addAttribute("tagDisplayByGenreId", tagDisplayByGenreId(proposition));
     model.addAttribute("otherTagsByGenreId", otherTagsByGenreId(proposition));
@@ -176,7 +183,8 @@ public class InboxController {
     Proposition proposition = reviewService.chooseDate(entry.sha256(), resolved);
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
     model.addAttribute("proposition", proposition);
-    model.addAttribute("selectedRuleDefinition", reviewService.selectedRuleOf(proposition).orElse(null));
+    addRuleForms(model, reviewService.selectedRuleOf(proposition).orElse(null), reviewService.selectedTypeOf(proposition).orElse(null));
+    addTagForms(model, proposition);
     model.addAttribute("fallbackPreview", reviewService.fallbackPreview(proposition));
     return "web/inbox/preview :: dateChoiceResponse";
   }
@@ -191,7 +199,8 @@ public class InboxController {
     Proposition proposition = reviewService.chooseTag(entry.sha256(), genreId, value);
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
     model.addAttribute("proposition", proposition);
-    model.addAttribute("selectedRuleDefinition", reviewService.selectedRuleOf(proposition).orElse(null));
+    addRuleForms(model, reviewService.selectedRuleOf(proposition).orElse(null), reviewService.selectedTypeOf(proposition).orElse(null));
+    addTagForms(model, proposition);
     model.addAttribute("fallbackPreview", reviewService.fallbackPreview(proposition));
     model.addAttribute("tagDisplayByGenreId", tagDisplayByGenreId(proposition));
     model.addAttribute("otherTagsByGenreId", otherTagsByGenreId(proposition));
@@ -204,40 +213,71 @@ public class InboxController {
   @PostMapping("/inbox/types")
   public String createType(
       @RequestParam String relativePath,
-      @RequestParam String name,
-      @RequestParam(required = false) String keywords,
+      @Valid @ModelAttribute("createTypeForm") TypeForm createTypeForm,
+      BindingResult bindingResult,
       Model model) {
     InboxEntry entry = entryOf(relativePath);
-    try {
-      reviewService.createType(entry.sha256(), name, keywords);
-    } catch (IllegalArgumentException | IllegalStateException e) {
-      model.addAttribute("typeError", e.getMessage());
-    } catch (IOException e) {
-      log.warn("Could not save the new type for {}", relativePath, e);
-      model.addAttribute("typeError", "Could not save the type, please try again.");
+    if (bindingResult.hasErrors()) {
+      model.addAttribute("createTypeDialogOpen", true);
+    } else {
+      try {
+        reviewService.createType(entry.sha256(), createTypeForm.name(), createTypeForm.keywords());
+      } catch (IllegalArgumentException | IllegalStateException e) {
+        model.addAttribute("typeError", e.getMessage());
+        model.addAttribute("createTypeDialogOpen", true);
+      } catch (IOException e) {
+        log.warn("Could not save the new type for {}", relativePath, e);
+        model.addAttribute("typeError", "Could not save the type, please try again.");
+        model.addAttribute("createTypeDialogOpen", true);
+      }
     }
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
     addProposition(model, entry);
     addHighlights(model, entry);
     return "web/inbox/preview";
+  }
+
+  @PostMapping("/inbox/types/validate")
+  public String validateCreateType(@Valid @ModelAttribute("createTypeForm") TypeForm createTypeForm, BindingResult bindingResult) {
+    return "web/inbox/preview :: createTypeFormFields";
+  }
+
+  /**
+   * The create-type dialog's reset, fetched when it closes (see its hx-trigger="close" in
+   * typeChoice): a pristine, unvalidated form, so that closing the dialog after a failed save
+   * and reopening it does not show that failed attempt's values and errors again (the dialog is
+   * a static element the "+" button just reopens, with no request of its own - without this,
+   * whatever was last rendered into it stays until the next one).
+   */
+  @GetMapping("/inbox/types/new")
+  public String freshCreateTypeForm(@RequestParam String relativePath, Model model) {
+    model.addAttribute("createTypeForm", new TypeForm("", ""));
+    model.addAttribute("relativePath", relativePath);
+    return "web/inbox/preview :: createTypeFormFields";
   }
 
   @PostMapping("/inbox/types/{id}/update")
   public String updateType(
       @PathVariable String id,
       @RequestParam String relativePath,
-      @RequestParam String name,
-      @RequestParam(required = false) String keywords,
+      @Valid @ModelAttribute("editTypeForm") TypeForm editTypeForm,
+      BindingResult bindingResult,
       Model model) {
     InboxEntry entry = entryOf(relativePath);
-    try {
-      definitionManagementService.updateType(id, name, keywords);
-      reviewService.chooseType(entry.sha256(), name);
-    } catch (IllegalArgumentException | IllegalStateException e) {
-      model.addAttribute("typeError", e.getMessage());
-    } catch (IOException e) {
-      log.warn("Could not update the type {}", id, e);
-      model.addAttribute("typeError", "Could not save the type, please try again.");
+    if (bindingResult.hasErrors()) {
+      model.addAttribute("editTypeDialogOpen", true);
+    } else {
+      try {
+        definitionManagementService.updateType(id, editTypeForm.name(), editTypeForm.keywords());
+        reviewService.chooseType(entry.sha256(), editTypeForm.name());
+      } catch (IllegalArgumentException | IllegalStateException e) {
+        model.addAttribute("typeError", e.getMessage());
+        model.addAttribute("editTypeDialogOpen", true);
+      } catch (IOException e) {
+        log.warn("Could not update the type {}", id, e);
+        model.addAttribute("typeError", "Could not save the type, please try again.");
+        model.addAttribute("editTypeDialogOpen", true);
+      }
     }
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
     addProposition(model, entry);
@@ -245,27 +285,83 @@ public class InboxController {
     return "web/inbox/preview";
   }
 
+  @PostMapping("/inbox/types/{id}/validate")
+  public String validateEditType(
+      @PathVariable String id, @Valid @ModelAttribute("editTypeForm") TypeForm editTypeForm, BindingResult bindingResult, Model model) {
+    model.addAttribute("editTypeId", id);
+    return "web/inbox/preview :: editTypeFormFields";
+  }
+
+  /** The edit-type dialog's reset, fetched when it closes: back to the type's current (persisted) values, see freshCreateTypeForm. */
+  @GetMapping("/inbox/types/{id}/new")
+  public String freshEditTypeForm(@PathVariable String id, @RequestParam String relativePath, Model model) {
+    InboxEntry entry = entryOf(relativePath);
+    Proposition proposition = reviewService.propositionFor(entry.sha256());
+    Type selectedType = reviewService.selectedTypeOf(proposition).orElse(null);
+    model.addAttribute(
+        "editTypeForm", selectedType == null ? null : new TypeForm(selectedType.name(), String.join(", ", selectedType.keywords())));
+    model.addAttribute("editTypeId", id);
+    model.addAttribute("relativePath", relativePath);
+    return "web/inbox/preview :: editTypeFormFields";
+  }
+
   @PostMapping("/inbox/tags")
   public String createTag(
       @RequestParam String relativePath,
       @RequestParam String genreId,
-      @RequestParam String name,
-      @RequestParam String searchValues,
+      @Valid @ModelAttribute("tagForm") TagForm tagForm,
+      BindingResult bindingResult,
       @RequestParam(defaultValue = "all") String searchValuesMode,
       Model model) {
     InboxEntry entry = entryOf(relativePath);
-    try {
-      reviewService.createTag(entry.sha256(), genreId, name, searchValues, "any".equals(searchValuesMode));
-    } catch (IllegalArgumentException | IllegalStateException e) {
-      model.addAttribute("tagError", e.getMessage());
-    } catch (IOException e) {
-      log.warn("Could not save the new tag for {}", relativePath, e);
-      model.addAttribute("tagError", "Could not save the tag, please try again.");
+    if (bindingResult.hasErrors()) {
+      putTagForm(model, "createTagForm_" + genreId, tagForm, bindingResult);
+      model.addAttribute("createTagDialogOpen_" + genreId, true);
+    } else {
+      try {
+        reviewService.createTag(entry.sha256(), genreId, tagForm.name(), tagForm.searchValues(), "any".equals(searchValuesMode));
+      } catch (IllegalArgumentException | IllegalStateException e) {
+        model.addAttribute("tagError", e.getMessage());
+        putTagForm(model, "createTagForm_" + genreId, tagForm, null);
+        model.addAttribute("createTagDialogOpen_" + genreId, true);
+      } catch (IOException e) {
+        log.warn("Could not save the new tag for {}", relativePath, e);
+        model.addAttribute("tagError", "Could not save the tag, please try again.");
+        putTagForm(model, "createTagForm_" + genreId, tagForm, null);
+        model.addAttribute("createTagDialogOpen_" + genreId, true);
+      }
     }
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
     addProposition(model, entry);
     addHighlights(model, entry);
     return "web/inbox/preview";
+  }
+
+  @PostMapping("/inbox/tags/validate")
+  public String validateCreateTag(
+      @RequestParam String genreId, @Valid @ModelAttribute("tagForm") TagForm tagForm, BindingResult bindingResult, Model model) {
+    putTagForm(model, "createTagForm_" + genreId, tagForm, bindingResult);
+    model.addAttribute("tagFormAttrName", "createTagForm_" + genreId);
+    model.addAttribute("tagFormIdPrefix", "create-tag-" + genreId);
+    model.addAttribute("tagFormActionUrl", "/inbox/tags");
+    model.addAttribute("tagFormValidateUrl", "/inbox/tags/validate?genreId=" + genreId);
+    model.addAttribute("tagFormSearchValuesMatchAny", false);
+    model.addAttribute("genreId", genreId);
+    return "web/inbox/preview :: tagDialogFormFields";
+  }
+
+  /** The create-tag dialog's reset for this genre, fetched when it closes: see TypeController's equivalent for why. */
+  @GetMapping("/inbox/tags/new")
+  public String freshCreateTagForm(@RequestParam String relativePath, @RequestParam String genreId, Model model) {
+    model.addAttribute("createTagForm_" + genreId, new TagForm("", ""));
+    model.addAttribute("tagFormAttrName", "createTagForm_" + genreId);
+    model.addAttribute("tagFormIdPrefix", "create-tag-" + genreId);
+    model.addAttribute("tagFormActionUrl", "/inbox/tags");
+    model.addAttribute("tagFormValidateUrl", "/inbox/tags/validate?genreId=" + genreId);
+    model.addAttribute("tagFormSearchValuesMatchAny", false);
+    model.addAttribute("relativePath", relativePath);
+    model.addAttribute("genreId", genreId);
+    return "web/inbox/preview :: tagDialogFormFields";
   }
 
   @PostMapping("/inbox/tags/{id}/update")
@@ -273,24 +369,91 @@ public class InboxController {
       @PathVariable String id,
       @RequestParam String relativePath,
       @RequestParam String genreId,
-      @RequestParam String name,
-      @RequestParam String searchValues,
+      @Valid @ModelAttribute("tagForm") TagForm tagForm,
+      BindingResult bindingResult,
       @RequestParam(defaultValue = "all") String searchValuesMode,
       Model model) {
     InboxEntry entry = entryOf(relativePath);
-    try {
-      definitionManagementService.updateTag(id, name, genreId, searchValues, "any".equals(searchValuesMode));
-      reviewService.chooseTag(entry.sha256(), genreId, name);
-    } catch (IllegalArgumentException | IllegalStateException e) {
-      model.addAttribute("tagError", e.getMessage());
-    } catch (IOException e) {
-      log.warn("Could not update the tag {}", id, e);
-      model.addAttribute("tagError", "Could not save the tag, please try again.");
+    if (bindingResult.hasErrors()) {
+      putTagForm(model, "editTagForm_" + genreId, tagForm, bindingResult);
+      model.addAttribute("editTagDialogOpen_" + genreId, true);
+    } else {
+      try {
+        definitionManagementService.updateTag(id, tagForm.name(), genreId, tagForm.searchValues(), "any".equals(searchValuesMode));
+        reviewService.chooseTag(entry.sha256(), genreId, tagForm.name());
+      } catch (IllegalArgumentException | IllegalStateException e) {
+        model.addAttribute("tagError", e.getMessage());
+        putTagForm(model, "editTagForm_" + genreId, tagForm, null);
+        model.addAttribute("editTagDialogOpen_" + genreId, true);
+      } catch (IOException e) {
+        log.warn("Could not update the tag {}", id, e);
+        model.addAttribute("tagError", "Could not save the tag, please try again.");
+        putTagForm(model, "editTagForm_" + genreId, tagForm, null);
+        model.addAttribute("editTagDialogOpen_" + genreId, true);
+      }
     }
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
     addProposition(model, entry);
     addHighlights(model, entry);
     return "web/inbox/preview";
+  }
+
+  @PostMapping("/inbox/tags/{id}/validate")
+  public String validateEditTag(
+      @PathVariable String id,
+      @RequestParam String genreId,
+      @Valid @ModelAttribute("tagForm") TagForm tagForm,
+      BindingResult bindingResult,
+      Model model) {
+    putTagForm(model, "editTagForm_" + genreId, tagForm, bindingResult);
+    model.addAttribute("tagFormAttrName", "editTagForm_" + genreId);
+    model.addAttribute("tagFormIdPrefix", "edit-tag-" + genreId);
+    model.addAttribute("tagFormActionUrl", "/inbox/tags/" + id + "/update");
+    model.addAttribute("tagFormValidateUrl", "/inbox/tags/" + id + "/validate?genreId=" + genreId);
+    model.addAttribute("tagFormSearchValuesMatchAny", false);
+    model.addAttribute("genreId", genreId);
+    return "web/inbox/preview :: tagDialogFormFields";
+  }
+
+  /** The edit-tag dialog's reset for this genre, fetched when it closes: back to the tag's current (persisted) values. */
+  @GetMapping("/inbox/tags/{id}/new")
+  public String freshEditTagForm(
+      @PathVariable String id, @RequestParam String relativePath, @RequestParam String genreId, Model model) {
+    InboxEntry entry = entryOf(relativePath);
+    Proposition proposition = reviewService.propositionFor(entry.sha256());
+    Tag selectedTag =
+        proposition.tagSelections().stream()
+            .filter(selection -> selection.genreId().equals(genreId))
+            .findFirst()
+            .flatMap(reviewService::selectedTagOf)
+            .orElse(null);
+    model.addAttribute(
+        "editTagForm_" + genreId,
+        selectedTag == null ? null : new TagForm(selectedTag.name(), String.join(", ", selectedTag.searchValues().flattenedTexts())));
+    model.addAttribute("tagFormAttrName", "editTagForm_" + genreId);
+    model.addAttribute("tagFormIdPrefix", "edit-tag-" + genreId);
+    model.addAttribute("tagFormActionUrl", "/inbox/tags/" + id + "/update");
+    model.addAttribute("tagFormValidateUrl", "/inbox/tags/" + id + "/validate?genreId=" + genreId);
+    model.addAttribute(
+        "tagFormSearchValuesMatchAny", selectedTag != null && selectedTag.searchValues().isAnyOfSingleTexts());
+    model.addAttribute("relativePath", relativePath);
+    model.addAttribute("genreId", genreId);
+    return "web/inbox/preview :: tagDialogFormFields";
+  }
+
+  /**
+   * Registers tagForm under the given dynamic attribute name, with its BindingResult (if any)
+   * under the matching "org.springframework.validation.BindingResult.&lt;name&gt;" key: th:object
+   * can then reference that name directly (via Thymeleaf preprocessing, see the tagDialogFormFields
+   * fragment) and have th:field's error lookup find it, exactly as if it had been the real
+   * @ModelAttribute name from the start - which it cannot be, since genreId is only known at
+   * request time and @ModelAttribute's name is not.
+   */
+  private void putTagForm(Model model, String attrName, TagForm tagForm, BindingResult bindingResult) {
+    model.addAttribute(attrName, tagForm);
+    if (bindingResult != null) {
+      model.addAttribute(BindingResult.MODEL_KEY_PREFIX + attrName, bindingResult);
+    }
   }
 
   @PostMapping("/inbox/rules/test")
@@ -309,24 +472,37 @@ public class InboxController {
   @PostMapping("/inbox/rules")
   public String createRule(
       @RequestParam String relativePath,
-      @RequestParam String name,
-      @RequestParam String typeId,
+      @Valid @ModelAttribute("createRuleForm") RuleForm createRuleForm,
+      BindingResult bindingResult,
       @RequestParam(required = false) String contains,
       @RequestParam(defaultValue = "all") String containsMode,
-      @RequestParam String path,
       @RequestParam(required = false) String fileName,
       @RequestParam(required = false) String preferredDateLabel,
       @RequestParam(required = false) List<String> requestedGenreIds,
       Model model) {
     InboxEntry entry = entryOf(relativePath);
-    try {
-      reviewService.createRule(
-          entry.sha256(), name, typeId, contains, "any".equals(containsMode), path, fileName, preferredDateLabel, requestedGenreIds);
-    } catch (IllegalArgumentException | IllegalStateException e) {
-      model.addAttribute("ruleError", e.getMessage());
-    } catch (IOException e) {
-      log.warn("Could not save the new rule for {}", relativePath, e);
-      model.addAttribute("ruleError", "Could not save the rule, please try again.");
+    if (bindingResult.hasErrors()) {
+      model.addAttribute("createRuleDialogOpen", true);
+    } else {
+      try {
+        reviewService.createRule(
+            entry.sha256(),
+            createRuleForm.name(),
+            createRuleForm.typeId(),
+            contains,
+            "any".equals(containsMode),
+            createRuleForm.path(),
+            fileName,
+            preferredDateLabel,
+            requestedGenreIds);
+      } catch (IllegalArgumentException | IllegalStateException e) {
+        model.addAttribute("ruleError", e.getMessage());
+        model.addAttribute("createRuleDialogOpen", true);
+      } catch (IOException e) {
+        log.warn("Could not save the new rule for {}", relativePath, e);
+        model.addAttribute("ruleError", "Could not save the rule, please try again.");
+        model.addAttribute("createRuleDialogOpen", true);
+      }
     }
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
     addProposition(model, entry);
@@ -334,33 +510,92 @@ public class InboxController {
     return "web/inbox/preview";
   }
 
+  @PostMapping("/inbox/rules/validate")
+  public String validateCreateRule(@Valid @ModelAttribute("createRuleForm") RuleForm createRuleForm, BindingResult bindingResult, Model model) {
+    model.addAttribute("allTypes", reviewService.allTypes());
+    model.addAttribute("allGenres", reviewService.allGenres());
+    return "web/inbox/preview :: createRuleFormFields";
+  }
+
+  /** The create-rule dialog's reset, fetched when it closes: see TypeController's equivalent for why. */
+  @GetMapping("/inbox/rules/new")
+  public String freshCreateRuleForm(@RequestParam String relativePath, Model model) {
+    InboxEntry entry = entryOf(relativePath);
+    Proposition proposition = reviewService.propositionFor(entry.sha256());
+    Type selectedType = reviewService.selectedTypeOf(proposition).orElse(null);
+    model.addAttribute("createRuleForm", new RuleForm("", selectedType == null ? "" : selectedType.id(), ""));
+    model.addAttribute("relativePath", relativePath);
+    model.addAttribute("allTypes", reviewService.allTypes());
+    model.addAttribute("allGenres", reviewService.allGenres());
+    return "web/inbox/preview :: createRuleFormFields";
+  }
+
   @PostMapping("/inbox/rules/{id}/update")
   public String updateRule(
       @PathVariable String id,
       @RequestParam String relativePath,
-      @RequestParam String name,
-      @RequestParam String typeId,
+      @Valid @ModelAttribute("editRuleForm") RuleForm editRuleForm,
+      BindingResult bindingResult,
       @RequestParam(required = false) String contains,
       @RequestParam(defaultValue = "all") String containsMode,
-      @RequestParam String path,
       @RequestParam(required = false) String fileName,
       @RequestParam(required = false) String preferredDateLabel,
       @RequestParam(required = false) List<String> requestedGenreIds,
       Model model) {
     InboxEntry entry = entryOf(relativePath);
-    try {
-      reviewService.updateRule(
-          entry.sha256(), id, name, typeId, contains, "any".equals(containsMode), path, fileName, preferredDateLabel, requestedGenreIds);
-    } catch (IllegalArgumentException | IllegalStateException e) {
-      model.addAttribute("ruleError", e.getMessage());
-    } catch (IOException e) {
-      log.warn("Could not update the rule {}", id, e);
-      model.addAttribute("ruleError", "Could not save the rule, please try again.");
+    if (bindingResult.hasErrors()) {
+      model.addAttribute("editRuleDialogOpen", true);
+    } else {
+      try {
+        reviewService.updateRule(
+            entry.sha256(),
+            id,
+            editRuleForm.name(),
+            editRuleForm.typeId(),
+            contains,
+            "any".equals(containsMode),
+            editRuleForm.path(),
+            fileName,
+            preferredDateLabel,
+            requestedGenreIds);
+      } catch (IllegalArgumentException | IllegalStateException e) {
+        model.addAttribute("ruleError", e.getMessage());
+        model.addAttribute("editRuleDialogOpen", true);
+      } catch (IOException e) {
+        log.warn("Could not update the rule {}", id, e);
+        model.addAttribute("ruleError", "Could not save the rule, please try again.");
+        model.addAttribute("editRuleDialogOpen", true);
+      }
     }
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
     addProposition(model, entry);
     addHighlights(model, entry);
     return "web/inbox/preview";
+  }
+
+  @PostMapping("/inbox/rules/{id}/validate")
+  public String validateEditRule(
+      @PathVariable String id, @Valid @ModelAttribute("editRuleForm") RuleForm editRuleForm, BindingResult bindingResult, Model model) {
+    model.addAttribute("editRuleId", id);
+    model.addAttribute("allTypes", reviewService.allTypes());
+    model.addAttribute("allGenres", reviewService.allGenres());
+    return "web/inbox/preview :: editRuleFormFields";
+  }
+
+  /** The edit-rule dialog's reset, fetched when it closes: back to the rule's current (persisted) values. */
+  @GetMapping("/inbox/rules/{id}/new")
+  public String freshEditRuleForm(@PathVariable String id, @RequestParam String relativePath, Model model) {
+    InboxEntry entry = entryOf(relativePath);
+    Proposition proposition = reviewService.propositionFor(entry.sha256());
+    Rule selectedRule = reviewService.selectedRuleOf(proposition).orElse(null);
+    model.addAttribute(
+        "editRuleForm", selectedRule == null ? null : new RuleForm(selectedRule.name(), selectedRule.typeId(), selectedRule.path()));
+    model.addAttribute("editRuleId", id);
+    model.addAttribute("relativePath", relativePath);
+    model.addAttribute("allTypes", reviewService.allTypes());
+    model.addAttribute("allGenres", reviewService.allGenres());
+    model.addAttribute("selectedRuleDefinition", selectedRule);
+    return "web/inbox/preview :: editRuleFormFields";
   }
 
   @PostMapping("/inbox/validate")
@@ -480,14 +715,87 @@ public class InboxController {
     model.addAttribute("otherActiveTypeNames", otherActiveTypeNames(proposition));
     model.addAttribute("allTypes", reviewService.allTypes());
     model.addAttribute("allGenres", reviewService.allGenres());
-    model.addAttribute("selectedTypeDefinition", reviewService.selectedTypeOf(proposition).orElse(null));
-    model.addAttribute("selectedRuleDefinition", reviewService.selectedRuleOf(proposition).orElse(null));
+    addTypeForms(model, reviewService.selectedTypeOf(proposition).orElse(null));
+    addRuleForms(model, reviewService.selectedRuleOf(proposition).orElse(null), reviewService.selectedTypeOf(proposition).orElse(null));
+    addTagForms(model, proposition);
     model.addAttribute("fallbackPreview", reviewService.fallbackPreview(proposition));
     model.addAttribute("tagDisplayByGenreId", tagDisplayByGenreId(proposition));
     model.addAttribute("otherTagsByGenreId", otherTagsByGenreId(proposition));
     model.addAttribute("selectedTagByGenreId", selectedTagByGenreId(proposition));
     model.addAttribute("genreColorById", genreColorById());
     model.addAttribute("requiredGenreIds", reviewService.requiredGenreIds(proposition));
+  }
+
+  /**
+   * The selected rule, and the create/edit-rule dialog forms for the review's quick dialogs (only
+   * name, typeId and path - see RuleForm). Skips createRuleForm/editRuleForm/*DialogOpen if
+   * already bound by a POST, same reasoning as addTypeForms.
+   */
+  private void addRuleForms(Model model, Rule selectedRule, Type selectedType) {
+    model.addAttribute("selectedRuleDefinition", selectedRule);
+    if (!model.containsAttribute("createRuleForm")) {
+      model.addAttribute("createRuleForm", new RuleForm("", selectedType == null ? "" : selectedType.id(), ""));
+    }
+    if (!model.containsAttribute("editRuleForm")) {
+      model.addAttribute(
+          "editRuleForm", selectedRule == null ? null : new RuleForm(selectedRule.name(), selectedRule.typeId(), selectedRule.path()));
+    }
+    if (!model.containsAttribute("createRuleDialogOpen")) {
+      model.addAttribute("createRuleDialogOpen", false);
+    }
+    if (!model.containsAttribute("editRuleDialogOpen")) {
+      model.addAttribute("editRuleDialogOpen", false);
+    }
+  }
+
+  /**
+   * The create/edit-tag dialog forms for the review's quick dialogs, one per genre card (the
+   * dynamic attribute names - createTagForm_&lt;genreId&gt; and friends - are why: see putTagForm).
+   * Skips a genre's attributes if already bound by a POST for that same genre.
+   */
+  private void addTagForms(Model model, Proposition proposition) {
+    for (GenreSelection selection : proposition.tagSelections()) {
+      String genreId = selection.genreId();
+      if (!model.containsAttribute("createTagForm_" + genreId)) {
+        model.addAttribute("createTagForm_" + genreId, new TagForm("", ""));
+      }
+      if (!model.containsAttribute("createTagDialogOpen_" + genreId)) {
+        model.addAttribute("createTagDialogOpen_" + genreId, false);
+      }
+      if (!model.containsAttribute("editTagForm_" + genreId)) {
+        Tag selectedTag = reviewService.selectedTagOf(selection).orElse(null);
+        model.addAttribute(
+            "editTagForm_" + genreId,
+            selectedTag == null ? null : new TagForm(selectedTag.name(), String.join(", ", selectedTag.searchValues().flattenedTexts())));
+      }
+      if (!model.containsAttribute("editTagDialogOpen_" + genreId)) {
+        model.addAttribute("editTagDialogOpen_" + genreId, false);
+      }
+    }
+  }
+
+  /**
+   * The selected type, and the create/edit-type dialog forms for the review's quick dialogs. Skips
+   * createTypeForm/editTypeForm/createTypeDialogOpen/editTypeDialogOpen if already bound by a POST
+   * to /inbox/types(/validate) or /inbox/types/{id}/(update|validate): overwriting them here would
+   * discard the user's in-progress input, its validation errors, and (for *DialogOpen) the signal
+   * to reopen the dialog that failed.
+   */
+  private void addTypeForms(Model model, Type selectedType) {
+    model.addAttribute("selectedTypeDefinition", selectedType);
+    if (!model.containsAttribute("createTypeForm")) {
+      model.addAttribute("createTypeForm", new TypeForm("", ""));
+    }
+    if (!model.containsAttribute("editTypeForm")) {
+      model.addAttribute(
+          "editTypeForm", selectedType == null ? null : new TypeForm(selectedType.name(), String.join(", ", selectedType.keywords())));
+    }
+    if (!model.containsAttribute("createTypeDialogOpen")) {
+      model.addAttribute("createTypeDialogOpen", false);
+    }
+    if (!model.containsAttribute("editTypeDialogOpen")) {
+      model.addAttribute("editTypeDialogOpen", false);
+    }
   }
 
   private Map<String, String> genreColorById() {

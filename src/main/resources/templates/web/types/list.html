@@ -15,18 +15,6 @@
     <sl:button command="show-modal" commandfor="create-type" th:text="#{types_create}">Créer un type</sl:button>
 </th:block>
 
-<sl:field-group th:fragment="typeFields(name, keywordsText)">
-    <sl:field>
-        <sl:field-label th:text="#{definitions_column_name}">Nom</sl:field-label>
-        <input class="input" type="text" name="name" required th:value="${name}" th:attr="placeholder=#{types_name_placeholder}"/>
-    </sl:field>
-    <sl:field>
-        <sl:field-label th:text="#{types_column_keywords}">Mots-clés</sl:field-label>
-        <input class="input" type="text" name="keywords" th:value="${keywordsText}" th:attr="placeholder=#{types_keywords_placeholder}"/>
-        <sl:field-description th:text="#{types_keywords_description}">Séparés par des virgules, l'un d'eux suffit.</sl:field-description>
-    </sl:field>
-</sl:field-group>
-
 <main>
     <sl:alert th:if="${createError != null}" variant="destructive">
         <sl:alert-description th:text="${createError}">message</sl:alert-description>
@@ -102,7 +90,7 @@
                 <sl:dialog-body>
                     <form th:id="'edit-type-form-' + ${item.row().definition().id()}" method="post"
                           th:action="@{'/types/' + ${item.row().definition().id()} + '/update'}">
-                        <div th:replace="~{::typeFields(name=${item.row().definition().name()}, keywordsText=${#strings.listJoin(item.row().definition().keywords(), ', ')})}"></div>
+                        <div th:replace="~{web/types/fields :: typeFields(name=${item.row().definition().name()}, keywordsText=${#strings.listJoin(item.row().definition().keywords(), ', ')})}"></div>
                     </form>
                 </sl:dialog-body>
                 <sl:dialog-footer>
@@ -154,7 +142,7 @@
         </sl:dialog-header>
         <sl:dialog-body>
             <form id="create-type-form" method="post" th:action="@{/types}">
-                <div th:replace="~{::typeFields(name='', keywordsText='')}"></div>
+                <div th:replace="~{web/types/fields :: typeFields(name='', keywordsText='')}"></div>
             </form>
         </sl:dialog-body>
         <sl:dialog-footer>

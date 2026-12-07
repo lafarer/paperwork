@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sl="https://shadleaf.dev/sl">
+<body>
+<!--/*
+  Shared between the review's quick create/edit-tag dialog (web/inbox/preview.html) and the
+  /tags admin page (web/tags/list.html): same 3 fields either way. genres is null from the
+  review, where the genre is fixed by which card opened the dialog (a hidden "genreId" input
+  outside this fragment carries it) and showing a selector would be redundant; the admin page
+  passes the genre list so the user can pick one.
+*/-->
+<sl:field-group th:fragment="tagFields(name, genreId, searchValuesText, searchValuesMatchAny, genres)">
+    <sl:field>
+        <sl:field-label th:text="#{definitions_column_name}">Nom</sl:field-label>
+        <input class="input" type="text" name="name" required th:value="${name}" th:attr="placeholder=#{tags_name_placeholder}"/>
+    </sl:field>
+    <sl:field th:if="${genres != null}">
+        <sl:field-label th:text="#{tags_column_genre}">Genre</sl:field-label>
+        <sl:select name="genreId" required>
+            <sl:select-item th:each="genre : ${genres}" th:value="${genre.id()}"
+                            th:selected="${genre.id() == genreId}"
+                            th:text="${genre.name()}">habitation</sl:select-item>
+        </sl:select>
+    </sl:field>
+    <sl:field>
+        <sl:field-label th:text="#{tags_column_search_values}">Mots-clés</sl:field-label>
+        <div class="contains-row">
+            <sl:select name="searchValuesMode" th:attr="aria-label=#{contains_mode_label}">
+                <sl:select-item value="all" th:selected="${!searchValuesMatchAny}" th:text="#{contains_match_all}">All</sl:select-item>
+                <sl:select-item value="any" th:selected="${searchValuesMatchAny}" th:text="#{contains_match_any}">Any</sl:select-item>
+            </sl:select>
+            <input class="input" type="text" name="searchValues" required th:value="${searchValuesText}"
+                   th:attr="placeholder=#{tags_column_search_values_placeholder}"/>
+        </div>
+        <sl:field-description th:text="#{tags_column_search_values_description}">Séparés par des virgules.</sl:field-description>
+    </sl:field>
+</sl:field-group>
+
+<!--/*
+  Validation-as-you-type for the review's quick create/edit-tag dialog only, same pattern as
+  web/types/fields.html's typeFormFields - see its comment for why th:object must be an
+  ancestor sl:form's, and why idPrefix disambiguates ids. genreId is not part of TagForm here -
+  it stays a plain hidden input, fixed by which genre's card opened the dialog.
+  searchValues is NOT bound via th:field, unlike name: a sl:field wraps exactly one control (the
+  one th:field "claims" - shadleaf wires the id/aria/error onto whichever control asks for them
+  first, and leaves siblings with none of it), but this field genuinely needs two, the mode
+  select and the value input, same as ruleFormFields' "contains" row. So no live-as-you-type here
+  - the error (from the very same BindingResult) is shown by hand with #fields instead, same
+  message, just not refreshed on every keystroke.
+*/-->
+<sl:field-group th:fragment="tagFormFields(idPrefix, searchValuesMatchAny)">
+    <sl:field th:field="*{name}" th:attr="for=${idPrefix} + '-name'">
+        <sl:field-label th:text="#{definitions_column_name}">Nom</sl:field-label>
+        <sl:input th:attr="placeholder=#{tags_name_placeholder}"/>
+        <sl:field-error/>
+    </sl:field>
+    <sl:field th:attr="for=${idPrefix} + '-search-values', data-invalid=${#fields.hasErrors('searchValues')} ? 'true' : null">
+        <sl:field-label th:text="#{tags_column_search_values}">Mots-clés</sl:field-label>
+        <div class="contains-row">
+            <sl:select name="searchValuesMode" th:id="${idPrefix} + '-search-values-mode'" th:attr="aria-label=#{contains_mode_label}">
+                <sl:select-item value="all" th:selected="${!searchValuesMatchAny}" th:text="#{contains_match_all}">All</sl:select-item>
+                <sl:select-item value="any" th:selected="${searchValuesMatchAny}" th:text="#{contains_match_any}">Any</sl:select-item>
+            </sl:select>
+            <input class="input" type="text" name="searchValues" th:value="*{searchValues}"
+                   th:id="${idPrefix} + '-search-values'"
+                   th:attr="aria-invalid=${#fields.hasErrors('searchValues')} ? 'true' : null,
+                            aria-describedby=${idPrefix} + '-search-values-description' + (${#fields.hasErrors('searchValues')} ? ' ' + ${idPrefix} + '-search-values-error' : ''),
+                            placeholder=#{tags_column_search_values_placeholder}"/>
+        </div>
+        <sl:field-description th:attr="id=${idPrefix} + '-search-values-description'" th:text="#{tags_column_search_values_description}">
+            Séparés par des virgules.
+        </sl:field-description>
+        <div th:if="${#fields.hasErrors('searchValues')}" class="field-error" th:attr="id=${idPrefix} + '-search-values-error'"
+             th:text="${#fields.errors('searchValues')[0]}">message
+        </div>
+    </sl:field>
+</sl:field-group>
+</body>
+</html>

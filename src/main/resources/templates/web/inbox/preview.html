@@ -270,20 +270,22 @@
                 </div>
             </sl:card-content>
         </sl:card>
-        <sl:dialog th:if="${row.supported()}" id="create-rule">
+        <sl:dialog th:if="${row.supported()}" id="create-rule" th:open="${createRuleDialogOpen}"
+                   th:attr="hx-get=@{/inbox/rules/new(relativePath=${row.relativePath()})}"
+                   hx-trigger="close" hx-target="#create-rule-form" hx-swap="outerHTML">
             <sl:dialog-header>
                 <sl:dialog-title th:text="#{inbox_rule_create}">Créer une règle</sl:dialog-title>
             </sl:dialog-header>
             <sl:dialog-body>
-                <form id="create-rule-form" method="post" th:action="@{/inbox/rules}">
+                <sl:form id="create-rule-form" th:object="${createRuleForm}" method="post" th:action="@{/inbox/rules}"
+                         th:validate="@{/inbox/rules/validate}">
                     <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
-                    <div th:replace="~{web/rules/fields :: ruleFields(
-                             name='',
-                             typeId=${selectedTypeDefinition != null} ? ${selectedTypeDefinition.id()} : '',
+                    <div th:replace="~{web/rules/fields :: ruleFormFields(
+                             idPrefix='create-rule',
                              containsText='', containsMatchAny=false,
-                             path='', fileName='', preferredDateLabel='', requestedGenreIds=${null},
+                             fileName='', preferredDateLabel='', requestedGenreIds=${null},
                              types=${allTypes}, genres=${allGenres}, liveTestUrl=@{/inbox/rules/test})}"></div>
-                </form>
+                </sl:form>
             </sl:dialog-body>
             <sl:dialog-footer>
                 <sl:button type="button" variant="outline" command="close" commandfor="create-rule" th:text="#{inbox_tag_cancel}">
@@ -294,24 +296,26 @@
                 </sl:button>
             </sl:dialog-footer>
         </sl:dialog>
-        <sl:dialog th:if="${row.supported() and selectedRuleDefinition != null}" id="edit-rule">
+        <sl:dialog th:if="${row.supported() and selectedRuleDefinition != null}" id="edit-rule" th:open="${editRuleDialogOpen}"
+                   th:attr="hx-get=@{'/inbox/rules/' + ${selectedRuleDefinition.id()} + '/new'(relativePath=${row.relativePath()})}"
+                   hx-trigger="close" hx-target="#edit-rule-form" hx-swap="outerHTML">
             <sl:dialog-header>
                 <sl:dialog-title th:text="#{definitions_action_edit}">Modifier</sl:dialog-title>
             </sl:dialog-header>
             <sl:dialog-body>
-                <form id="edit-rule-form" method="post" th:action="@{'/inbox/rules/' + ${selectedRuleDefinition.id()} + '/update'}">
+                <sl:form id="edit-rule-form" th:object="${editRuleForm}" method="post"
+                         th:action="@{'/inbox/rules/' + ${selectedRuleDefinition.id()} + '/update'}"
+                         th:validate="@{'/inbox/rules/' + ${selectedRuleDefinition.id()} + '/validate'}">
                     <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
-                    <div th:replace="~{web/rules/fields :: ruleFields(
-                             name=${selectedRuleDefinition.name()},
-                             typeId=${selectedRuleDefinition.typeId()},
+                    <div th:replace="~{web/rules/fields :: ruleFormFields(
+                             idPrefix='edit-rule',
                              containsText=${selectedRuleDefinition.contains() != null} ? ${#strings.listJoin(selectedRuleDefinition.contains().flattenedTexts(), ', ')} : '',
                              containsMatchAny=${selectedRuleDefinition.contains() != null and selectedRuleDefinition.contains().isAnyOfSingleTexts()},
-                             path=${selectedRuleDefinition.path()},
                              fileName=${selectedRuleDefinition.fileName()},
                              preferredDateLabel=${selectedRuleDefinition.preferredDateLabel()},
                              requestedGenreIds=${selectedRuleDefinition.requestedGenres()},
                              types=${allTypes}, genres=${allGenres}, liveTestUrl=@{/inbox/rules/test})}"></div>
-                </form>
+                </sl:form>
             </sl:dialog-body>
             <sl:dialog-footer>
                 <sl:button type="button" variant="outline" command="close" commandfor="edit-rule" th:text="#{inbox_tag_cancel}">
@@ -432,24 +436,18 @@
                 </form>
             </sl:card-content>
         </sl:card>
-        <sl:dialog th:if="${row.supported()}" id="create-type">
+        <sl:dialog th:if="${row.supported()}" id="create-type" th:open="${createTypeDialogOpen}"
+                   th:attr="hx-get=@{/inbox/types/new(relativePath=${row.relativePath()})}"
+                   hx-trigger="close" hx-target="#create-type-form" hx-swap="outerHTML">
             <sl:dialog-header>
                 <sl:dialog-title th:text="#{types_create}">Créer un type</sl:dialog-title>
             </sl:dialog-header>
             <sl:dialog-body>
-                <form id="create-type-form" method="post" th:action="@{/inbox/types}">
+                <sl:form id="create-type-form" th:object="${createTypeForm}" method="post" th:action="@{/inbox/types}"
+                         th:validate="@{/inbox/types/validate}">
                     <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
-                    <sl:field-group>
-                        <sl:field>
-                            <sl:field-label th:text="#{definitions_column_name}">Nom</sl:field-label>
-                            <input class="input" type="text" name="name" required/>
-                        </sl:field>
-                        <sl:field>
-                            <sl:field-label th:text="#{types_column_keywords}">Mots-clés</sl:field-label>
-                            <input class="input" type="text" name="keywords"/>
-                        </sl:field>
-                    </sl:field-group>
-                </form>
+                    <div th:replace="~{web/types/fields :: typeFormFields('create-type')}"></div>
+                </sl:form>
             </sl:dialog-body>
             <sl:dialog-footer>
                 <sl:button type="button" variant="outline" command="close" commandfor="create-type" th:text="#{inbox_tag_cancel}">
@@ -458,25 +456,19 @@
                 <sl:button type="submit" form="create-type-form" th:text="#{definitions_action_save}">Enregistrer</sl:button>
             </sl:dialog-footer>
         </sl:dialog>
-        <sl:dialog th:if="${row.supported() and selectedTypeDefinition != null}" id="edit-type">
+        <sl:dialog th:if="${row.supported() and selectedTypeDefinition != null}" id="edit-type" th:open="${editTypeDialogOpen}"
+                   th:attr="hx-get=@{'/inbox/types/' + ${selectedTypeDefinition.id()} + '/new'(relativePath=${row.relativePath()})}"
+                   hx-trigger="close" hx-target="#edit-type-form" hx-swap="outerHTML">
             <sl:dialog-header>
                 <sl:dialog-title th:text="#{definitions_action_edit}">Modifier</sl:dialog-title>
             </sl:dialog-header>
             <sl:dialog-body>
-                <form id="edit-type-form" method="post" th:action="@{'/inbox/types/' + ${selectedTypeDefinition.id()} + '/update'}">
+                <sl:form id="edit-type-form" th:object="${editTypeForm}" method="post"
+                         th:action="@{'/inbox/types/' + ${selectedTypeDefinition.id()} + '/update'}"
+                         th:validate="@{'/inbox/types/' + ${selectedTypeDefinition.id()} + '/validate'}">
                     <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
-                    <sl:field-group>
-                        <sl:field>
-                            <sl:field-label th:text="#{definitions_column_name}">Nom</sl:field-label>
-                            <input class="input" type="text" name="name" required th:value="${selectedTypeDefinition.name()}"/>
-                        </sl:field>
-                        <sl:field>
-                            <sl:field-label th:text="#{types_column_keywords}">Mots-clés</sl:field-label>
-                            <input class="input" type="text" name="keywords"
-                                   th:value="${#strings.listJoin(selectedTypeDefinition.keywords(), ', ')}"/>
-                        </sl:field>
-                    </sl:field-group>
-                </form>
+                    <div th:replace="~{web/types/fields :: typeFormFields('edit-type')}"></div>
+                </sl:form>
             </sl:dialog-body>
             <sl:dialog-footer>
                 <sl:button type="button" variant="outline" command="close" commandfor="edit-type" th:text="#{inbox_tag_cancel}">
@@ -551,32 +543,26 @@
             </sl:card-content>
         </sl:card>
         <th:block th:each="selection : ${proposition.tagSelections()}" th:if="${row.supported()}">
-            <sl:dialog th:id="'create-tag-' + ${selection.genreId()}">
+            <sl:dialog th:id="'create-tag-' + ${selection.genreId()}"
+                       th:open="${__${'createTagDialogOpen_' + selection.genreId()}__}"
+                       th:attr="hx-get=@{/inbox/tags/new(relativePath=${row.relativePath()}, genreId=${selection.genreId()})},
+                                hx-target='#create-tag-form-' + ${selection.genreId()}"
+                       hx-trigger="close" hx-swap="outerHTML">
                 <sl:dialog-header>
                     <sl:dialog-title th:text="#{inbox_tag_create}">Créer un tag</sl:dialog-title>
                 </sl:dialog-header>
                 <sl:dialog-body>
-                    <form th:id="'create-tag-form-' + ${selection.genreId()}" method="post" th:action="@{/inbox/tags}">
+                    <sl:form th:id="'create-tag-form-' + ${selection.genreId()}"
+                             th:object="${__${'createTagForm_' + selection.genreId()}__}"
+                             method="post" th:action="@{/inbox/tags}"
+                             th:validate="@{/inbox/tags/validate}">
+                        <!--/* th:validate has no genreId query param on purpose: hx-include="closest form" already
+                               sends this hidden input, and adding it to the URL too makes the controller see two
+                               values for "genreId" ("g,g"), which breaks the dynamic attribute name it builds. */-->
                         <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
                         <input type="hidden" name="genreId" th:value="${selection.genreId()}"/>
-                        <sl:field-group>
-                            <sl:field>
-                                <sl:field-label th:text="#{inbox_tag_name_label}">Nom</sl:field-label>
-                                <input class="input" type="text" name="name" required th:attr="placeholder=#{inbox_tag_name_placeholder}"/>
-                            </sl:field>
-                            <sl:field>
-                                <sl:field-label th:text="#{inbox_tag_search_values_label}">Valeurs de recherche (virgule = et)</sl:field-label>
-                                <div class="contains-row">
-                                    <sl:select name="searchValuesMode" th:attr="aria-label=#{contains_mode_label}">
-                                        <sl:select-item value="all" selected th:text="#{contains_match_all}">All</sl:select-item>
-                                        <sl:select-item value="any" th:text="#{contains_match_any}">Any</sl:select-item>
-                                    </sl:select>
-                                    <input class="input" type="text" name="searchValues" required
-                                           th:attr="placeholder=#{inbox_tag_search_values_placeholder}"/>
-                                </div>
-                            </sl:field>
-                        </sl:field-group>
-                    </form>
+                        <div th:replace="~{web/tags/fields :: tagFormFields('create-tag-' + ${selection.genreId()}, false)}"></div>
+                    </sl:form>
                 </sl:dialog-body>
                 <sl:dialog-footer>
                     <sl:button type="button" variant="outline" command="close"
@@ -589,40 +575,26 @@
                     </sl:button>
                 </sl:dialog-footer>
             </sl:dialog>
-            <sl:dialog th:if="${selectedTagByGenreId.get(selection.genreId()) != null}" th:id="'edit-tag-' + ${selection.genreId()}">
+            <sl:dialog th:if="${selectedTagByGenreId.get(selection.genreId()) != null}" th:id="'edit-tag-' + ${selection.genreId()}"
+                       th:open="${__${'editTagDialogOpen_' + selection.genreId()}__}"
+                       th:attr="hx-get=@{'/inbox/tags/' + ${selectedTagByGenreId.get(selection.genreId()).id()} + '/new'(relativePath=${row.relativePath()}, genreId=${selection.genreId()})},
+                                hx-target='#edit-tag-form-' + ${selection.genreId()}"
+                       hx-trigger="close" hx-swap="outerHTML">
                 <sl:dialog-header>
                     <sl:dialog-title th:text="#{definitions_action_edit}">Modifier</sl:dialog-title>
                 </sl:dialog-header>
                 <sl:dialog-body>
-                    <form th:id="'edit-tag-form-' + ${selection.genreId()}" method="post"
-                          th:action="@{'/inbox/tags/' + ${selectedTagByGenreId.get(selection.genreId()).id()} + '/update'}">
+                    <sl:form th:id="'edit-tag-form-' + ${selection.genreId()}"
+                             th:object="${__${'editTagForm_' + selection.genreId()}__}"
+                             method="post"
+                             th:action="@{'/inbox/tags/' + ${selectedTagByGenreId.get(selection.genreId()).id()} + '/update'}"
+                             th:validate="@{'/inbox/tags/' + ${selectedTagByGenreId.get(selection.genreId()).id()} + '/validate'}">
                         <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
                         <input type="hidden" name="genreId" th:value="${selection.genreId()}"/>
-                        <sl:field-group>
-                            <sl:field>
-                                <sl:field-label th:text="#{inbox_tag_name_label}">Nom</sl:field-label>
-                                <input class="input" type="text" name="name" required
-                                       th:value="${selectedTagByGenreId.get(selection.genreId()).name()}"
-                                       th:attr="placeholder=#{inbox_tag_name_placeholder}"/>
-                            </sl:field>
-                            <sl:field>
-                                <sl:field-label th:text="#{inbox_tag_search_values_label}">Valeurs de recherche (virgule = et)</sl:field-label>
-                                <div class="contains-row">
-                                    <sl:select name="searchValuesMode" th:attr="aria-label=#{contains_mode_label}">
-                                        <sl:select-item value="all"
-                                                         th:selected="${!selectedTagByGenreId.get(selection.genreId()).searchValues().isAnyOfSingleTexts()}"
-                                                         th:text="#{contains_match_all}">All</sl:select-item>
-                                        <sl:select-item value="any"
-                                                         th:selected="${selectedTagByGenreId.get(selection.genreId()).searchValues().isAnyOfSingleTexts()}"
-                                                         th:text="#{contains_match_any}">Any</sl:select-item>
-                                    </sl:select>
-                                    <input class="input" type="text" name="searchValues" required
-                                           th:value="${#strings.listJoin(selectedTagByGenreId.get(selection.genreId()).searchValues().flattenedTexts(), ', ')}"
-                                           th:attr="placeholder=#{inbox_tag_search_values_placeholder}"/>
-                                </div>
-                            </sl:field>
-                        </sl:field-group>
-                    </form>
+                        <div th:replace="~{web/tags/fields :: tagFormFields(
+                                'edit-tag-' + ${selection.genreId()},
+                                ${selectedTagByGenreId.get(selection.genreId()).searchValues().isAnyOfSingleTexts()})}"></div>
+                    </sl:form>
                 </sl:dialog-body>
                 <sl:dialog-footer>
                     <sl:button type="button" variant="outline" command="close"
@@ -686,6 +658,95 @@
 <th:block th:fragment="ruleChoiceResponse">
     <div th:replace="~{::ruleChoice(oob=false)}"></div>
     <div th:replace="~{::tagChoice(oob=true)}"></div>
+</th:block>
+
+<!--/*
+  Rendered by /inbox/types/validate, /inbox/types/{id}/validate (the create/edit-type dialog's
+  validate-as-you-type, see the sl:form in typeChoice above) and /inbox/types(/{id})/new (the
+  dialog's own reset to a pristine, unvalidated state whenever it closes - command="close",
+  Escape or a click outside all fire the native <dialog> "close" event, which is what the dialog's
+  own hx-trigger="close" in typeChoice listens for; a plain click handler on the Cancel button
+  alone would miss Escape and the backdrop click). th:object must name a real model attribute
+  (createTypeForm/editTypeForm) for th:field's error lookup to work, see web/types/fields.html's
+  comment. The wrapper must be an sl:form with the same id, action and th:validate URL as the real
+  dialog's: sl:field only emits its live-validate wiring (data-validate-field, the
+  hx-post/hx-trigger/hx-select on its control) when an ancestor sl:form set th:validate - a plain
+  div leaves it out entirely, which breaks hx-select on the *next* keystroke (nothing to select,
+  so htmx morphs the field away to nothing) and kills the wiring for every edit after the first;
+  and the id is what both the Save button's form="..." and the dialog's own hx-target="#..."
+  re-attach to after an outerHTML swap. Kept outside <main> for the same reason as
+  typeChoiceResponse and friends above: it must not also render
+  inline wherever typeChoice itself renders.
+*/-->
+<th:block th:fragment="createTypeFormFields">
+    <sl:form id="create-type-form" th:object="${createTypeForm}" method="post" th:action="@{/inbox/types}"
+             th:validate="@{/inbox/types/validate}">
+        <input type="hidden" name="relativePath" th:value="${relativePath}"/>
+        <div th:replace="~{web/types/fields :: typeFormFields('create-type')}"></div>
+    </sl:form>
+</th:block>
+
+<th:block th:fragment="editTypeFormFields">
+    <sl:form th:if="${editTypeForm != null}" id="edit-type-form" th:object="${editTypeForm}" method="post"
+             th:action="@{'/inbox/types/' + ${editTypeId} + '/update'}"
+             th:validate="@{'/inbox/types/' + ${editTypeId} + '/validate'}">
+        <input type="hidden" name="relativePath" th:value="${relativePath}"/>
+        <div th:replace="~{web/types/fields :: typeFormFields('edit-type')}"></div>
+    </sl:form>
+</th:block>
+
+<!--/*
+  Same as createTypeFormFields/editTypeFormFields above, for the create/edit-rule dialog. types
+  and genres must always be real lists (never null) since ruleFormFields iterates them
+  unconditionally for the type select and the genres combobox, even on a /validate response that
+  only ends up keeping one other field.
+*/-->
+<th:block th:fragment="createRuleFormFields">
+    <sl:form id="create-rule-form" th:object="${createRuleForm}" method="post" th:action="@{/inbox/rules}"
+             th:validate="@{/inbox/rules/validate}">
+        <input type="hidden" name="relativePath" th:value="${relativePath}"/>
+        <div th:replace="~{web/rules/fields :: ruleFormFields(
+                 idPrefix='create-rule',
+                 containsText='', containsMatchAny=false,
+                 fileName='', preferredDateLabel='', requestedGenreIds=${null},
+                 types=${allTypes}, genres=${allGenres}, liveTestUrl=@{/inbox/rules/test})}"></div>
+    </sl:form>
+</th:block>
+
+<th:block th:fragment="editRuleFormFields">
+    <sl:form th:if="${editRuleForm != null}" id="edit-rule-form" th:object="${editRuleForm}" method="post"
+             th:action="@{'/inbox/rules/' + ${editRuleId} + '/update'}"
+             th:validate="@{'/inbox/rules/' + ${editRuleId} + '/validate'}">
+        <input type="hidden" name="relativePath" th:value="${relativePath}"/>
+        <div th:replace="~{web/rules/fields :: ruleFormFields(
+                 idPrefix='edit-rule',
+                 containsText=${selectedRuleDefinition != null and selectedRuleDefinition.contains() != null} ? ${#strings.listJoin(selectedRuleDefinition.contains().flattenedTexts(), ', ')} : '',
+                 containsMatchAny=${selectedRuleDefinition != null and selectedRuleDefinition.contains() != null and selectedRuleDefinition.contains().isAnyOfSingleTexts()},
+                 fileName=${selectedRuleDefinition != null ? selectedRuleDefinition.fileName() : ''},
+                 preferredDateLabel=${selectedRuleDefinition != null ? selectedRuleDefinition.preferredDateLabel() : ''},
+                 requestedGenreIds=${selectedRuleDefinition != null ? selectedRuleDefinition.requestedGenres() : null},
+                 types=${allTypes}, genres=${allGenres}, liveTestUrl=@{/inbox/rules/test})}"></div>
+    </sl:form>
+</th:block>
+
+<!--/*
+  Same as createTypeFormFields/editTypeFormFields above, for the create/edit-tag dialogs - but one
+  genre's dialog at a time, not one singular attribute, since several genre cards (and so several
+  independent create/edit-tag forms) can be on the page at once. tagFormAttrName/tagFormIdPrefix/
+  tagFormActionUrl/tagFormValidateUrl/tagFormSearchValuesMatchAny/genreId/relativePath are set by
+  the controller per request (see InboxController's putTagForm and the /inbox/tags... endpoints);
+  th:object below resolves tagFormAttrName through Thymeleaf's preprocessing (__${...}__), which
+  text-substitutes it into a plain ${theActualAttrName} *before* parsing - the only way th:field's
+  error lookup can find a dynamically-named attribute, since it needs a literal reference, not an
+  alias (same underlying constraint as typeFormFields, just solved differently because there is no
+  fixed name to give these forms up front).
+*/-->
+<th:block th:fragment="tagDialogFormFields">
+    <sl:form th:object="${__${tagFormAttrName}__}" method="post" th:action="${tagFormActionUrl}" th:validate="${tagFormValidateUrl}">
+        <input type="hidden" name="relativePath" th:value="${relativePath}"/>
+        <input type="hidden" name="genreId" th:value="${genreId}"/>
+        <div th:replace="~{web/tags/fields :: tagFormFields(${tagFormIdPrefix}, ${tagFormSearchValuesMatchAny})}"></div>
+    </sl:form>
 </th:block>
 
 <!--/*

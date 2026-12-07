@@ -15,33 +15,6 @@
     <sl:button command="show-modal" commandfor="create-tag" th:text="#{tags_create}">Créer un tag</sl:button>
 </th:block>
 
-<sl:field-group th:fragment="tagFields(name, genreId, searchValuesText, searchValuesMatchAny)">
-    <sl:field>
-        <sl:field-label th:text="#{definitions_column_name}">Nom</sl:field-label>
-        <input class="input" type="text" name="name" required th:value="${name}" th:attr="placeholder=#{tags_name_placeholder}"/>
-    </sl:field>
-    <sl:field>
-        <sl:field-label th:text="#{tags_column_genre}">Genre</sl:field-label>
-        <sl:select name="genreId" required>
-            <sl:select-item th:each="genre : ${genres}" th:value="${genre.id()}"
-                            th:selected="${genre.id() == genreId}"
-                            th:text="${genre.name()}">habitation</sl:select-item>
-        </sl:select>
-    </sl:field>
-    <sl:field>
-        <sl:field-label th:text="#{tags_column_search_values}">Mots-clés</sl:field-label>
-        <div class="contains-row">
-            <sl:select name="searchValuesMode" th:attr="aria-label=#{contains_mode_label}">
-                <sl:select-item value="all" th:selected="${!searchValuesMatchAny}" th:text="#{contains_match_all}">All</sl:select-item>
-                <sl:select-item value="any" th:selected="${searchValuesMatchAny}" th:text="#{contains_match_any}">Any</sl:select-item>
-            </sl:select>
-            <input class="input" type="text" name="searchValues" required th:value="${searchValuesText}"
-                   th:attr="placeholder=#{tags_column_search_values_placeholder}"/>
-        </div>
-        <sl:field-description th:text="#{tags_column_search_values_description}">Séparés par des virgules.</sl:field-description>
-    </sl:field>
-</sl:field-group>
-
 <main>
     <sl:alert th:if="${createError != null}" variant="destructive">
         <sl:alert-description th:text="${createError}">message</sl:alert-description>
@@ -121,7 +94,7 @@
                 <sl:dialog-body>
                     <form th:id="'edit-tag-form-' + ${item.definition().id()}" method="post"
                           th:action="@{'/tags/' + ${item.definition().id()} + '/update'}">
-                        <div th:replace="~{::tagFields(name=${item.definition().name()}, genreId=${item.definition().genreId()}, searchValuesText=${#strings.listJoin(item.definition().searchValues().flattenedTexts(), ', ')}, searchValuesMatchAny=${item.definition().searchValues().isAnyOfSingleTexts()})}"></div>
+                        <div th:replace="~{web/tags/fields :: tagFields(name=${item.definition().name()}, genreId=${item.definition().genreId()}, searchValuesText=${#strings.listJoin(item.definition().searchValues().flattenedTexts(), ', ')}, searchValuesMatchAny=${item.definition().searchValues().isAnyOfSingleTexts()}, genres=${genres})}"></div>
                     </form>
                 </sl:dialog-body>
                 <sl:dialog-footer>
@@ -162,7 +135,7 @@
         </sl:dialog-header>
         <sl:dialog-body>
             <form id="create-tag-form" method="post" th:action="@{/tags}">
-                <div th:replace="~{::tagFields(name='', genreId='', searchValuesText='', searchValuesMatchAny=false)}"></div>
+                <div th:replace="~{web/tags/fields :: tagFields(name='', genreId='', searchValuesText='', searchValuesMatchAny=false, genres=${genres})}"></div>
             </form>
         </sl:dialog-body>
         <sl:dialog-footer>
