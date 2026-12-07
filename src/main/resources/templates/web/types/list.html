@@ -18,11 +18,12 @@
 <sl:field-group th:fragment="typeFields(name, keywordsText)">
     <sl:field>
         <sl:field-label th:text="#{definitions_column_name}">Nom</sl:field-label>
-        <input class="input" type="text" name="name" required th:value="${name}"/>
+        <input class="input" type="text" name="name" required th:value="${name}" th:attr="placeholder=#{types_name_placeholder}"/>
     </sl:field>
     <sl:field>
-        <sl:field-label th:text="#{types_column_keywords}">Mots-clés (séparés par des virgules)</sl:field-label>
-        <input class="input" type="text" name="keywords" th:value="${keywordsText}"/>
+        <sl:field-label th:text="#{types_column_keywords}">Mots-clés</sl:field-label>
+        <input class="input" type="text" name="keywords" th:value="${keywordsText}" th:attr="placeholder=#{types_keywords_placeholder}"/>
+        <sl:field-description th:text="#{types_keywords_description}">Séparés par des virgules, l'un d'eux suffit.</sl:field-description>
     </sl:field>
 </sl:field-group>
 
@@ -41,7 +42,8 @@
     </sl:empty>
 
     <div class="definitions-grid" th:unless="${rows.isEmpty()}">
-        <sl:card th:each="item, rowStat : ${rows}" size="sm">
+        <sl:card th:each="item, rowStat : ${rows}" size="sm"
+                 th:with="inboxCount=${typeCountsInInbox.get(item.row().definition().name()) ?: 0}">
             <sl:card-header border>
                 <sl:card-title level="3">
                     <span th:text="${item.row().definition().name()}">Facture</span>
@@ -61,11 +63,14 @@
                     <dd th:text="${item.row().lastUsedAtDisplay()}">—</dd>
                     <dt th:text="#{definitions_column_use_count}">Utilisations</dt>
                     <dd th:text="${item.row().useCount()}">0</dd>
+                    <dt th:text="#{definitions_column_inbox_count}">Dans l'inbox</dt>
+                    <dd th:text="${inboxCount}">0</dd>
                 </dl>
             </sl:card-content>
             <sl:card-footer border>
                 <sl:button as="a" size="icon-sm" variant="outline"
                            th:href="@{/inbox(type=${item.row().definition().name()})}"
+                           th:disabled="${inboxCount == 0}"
                            th:attr="aria-label=#{definitions_action_view_in_inbox}, title=#{definitions_action_view_in_inbox}">
                     <sl:icon name="inbox"/>
                 </sl:button>
@@ -112,11 +117,15 @@
                 </sl:dialog-footer>
             </sl:dialog>
 
-            <sl:alert-dialog th:id="|delete-type-${rowStat.index}|" size="sm">
+            <sl:alert-dialog th:id="|delete-type-${rowStat.index}|">
                 <sl:alert-dialog-header>
                     <sl:alert-dialog-title th:text="${item.row().definition().name()}">Facture</sl:alert-dialog-title>
                     <sl:alert-dialog-description th:unless="${item.cited()}" th:text="#{definitions_delete_confirm}">
                         Supprimer cette définition ?
+                    </sl:alert-dialog-description>
+                    <sl:alert-dialog-description th:if="${!item.cited() and inboxCount > 0}"
+                                                  th:text="#{types_delete_in_inbox(${inboxCount})}">
+                        Utilisé par des documents de l'inbox.
                     </sl:alert-dialog-description>
                     <sl:alert-dialog-description th:if="${item.cited()}"
                                                   th:text="#{types_delete_cited(${#strings.listJoin(item.citingRuleNames(), ', ')})}">

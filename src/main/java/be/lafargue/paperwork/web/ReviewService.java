@@ -38,6 +38,7 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 /**
@@ -164,6 +165,32 @@ public class ReviewService {
   /** The tag ids actually retained in this proposition, for the "par tag" filter (backlog.md tranche 10). */
   public Set<String> retainedTagIds(Proposition proposition) {
     return Detector.retainedTagIds(proposition.tagSelections(), definitionsStore.current());
+  }
+
+  /**
+   * How many documents in the inbox currently have each type name selected, to disable a "view in
+   * inbox" link (and show its count) rather than send the user to an empty filter.
+   */
+  public Map<String, Long> typeCountsInInbox() {
+    return analysisStore.findAll().stream()
+        .map(a -> propositionFor(a.sha256()).selectedType())
+        .filter(name -> name != null)
+        .collect(Collectors.groupingBy(name -> name, Collectors.counting()));
+  }
+
+  /** Same as {@link #typeCountsInInbox()}, by rule id. */
+  public Map<String, Long> ruleCountsInInbox() {
+    return analysisStore.findAll().stream()
+        .map(a -> propositionFor(a.sha256()).selectedRuleId())
+        .filter(id -> id != null)
+        .collect(Collectors.groupingBy(id -> id, Collectors.counting()));
+  }
+
+  /** Same as {@link #typeCountsInInbox()}, by retained tag id. */
+  public Map<String, Long> tagCountsInInbox() {
+    return analysisStore.findAll().stream()
+        .flatMap(a -> retainedTagIds(propositionFor(a.sha256())).stream())
+        .collect(Collectors.groupingBy(id -> id, Collectors.counting()));
   }
 
   /**

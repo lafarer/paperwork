@@ -18,9 +18,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 public class RuleController {
 
   private final DefinitionManagementService definitions;
+  private final ReviewService reviewService;
 
-  public RuleController(DefinitionManagementService definitions) {
+  public RuleController(DefinitionManagementService definitions, ReviewService reviewService) {
     this.definitions = definitions;
+    this.reviewService = reviewService;
   }
 
   @GetMapping("/rules")
@@ -105,5 +107,6 @@ public class RuleController {
     model.addAttribute("genres", definitions.allGenres());
     model.addAttribute(
         "typeNameById", definitions.allTypes().stream().collect(Collectors.toMap(Type::id, Type::name)));
+    model.addAttribute("ruleCountsInInbox", reviewService.ruleCountsInInbox());
   }
 }

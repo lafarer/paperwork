@@ -315,13 +315,13 @@ public class InboxController {
       @RequestParam(defaultValue = "all") String containsMode,
       @RequestParam String path,
       @RequestParam(required = false) String fileName,
-      @RequestParam(required = false) String dateLabel,
-      @RequestParam(required = false) List<String> requestedGenres,
+      @RequestParam(required = false) String preferredDateLabel,
+      @RequestParam(required = false) List<String> requestedGenreIds,
       Model model) {
     InboxEntry entry = entryOf(relativePath);
     try {
       reviewService.createRule(
-          entry.sha256(), name, typeId, contains, "any".equals(containsMode), path, fileName, dateLabel, requestedGenres);
+          entry.sha256(), name, typeId, contains, "any".equals(containsMode), path, fileName, preferredDateLabel, requestedGenreIds);
     } catch (IllegalArgumentException | IllegalStateException e) {
       model.addAttribute("ruleError", e.getMessage());
     } catch (IOException e) {
@@ -344,13 +344,13 @@ public class InboxController {
       @RequestParam(defaultValue = "all") String containsMode,
       @RequestParam String path,
       @RequestParam(required = false) String fileName,
-      @RequestParam(required = false) String dateLabel,
-      @RequestParam(required = false) List<String> requestedGenres,
+      @RequestParam(required = false) String preferredDateLabel,
+      @RequestParam(required = false) List<String> requestedGenreIds,
       Model model) {
     InboxEntry entry = entryOf(relativePath);
     try {
       reviewService.updateRule(
-          entry.sha256(), id, name, typeId, contains, "any".equals(containsMode), path, fileName, dateLabel, requestedGenres);
+          entry.sha256(), id, name, typeId, contains, "any".equals(containsMode), path, fileName, preferredDateLabel, requestedGenreIds);
     } catch (IllegalArgumentException | IllegalStateException e) {
       model.addAttribute("ruleError", e.getMessage());
     } catch (IOException e) {

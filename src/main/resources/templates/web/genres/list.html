@@ -18,7 +18,7 @@
 <sl:field-group th:fragment="genreFields(name, color)">
     <sl:field>
         <sl:field-label th:text="#{definitions_column_name}">Nom</sl:field-label>
-        <input class="input" type="text" name="name" required th:value="${name}"/>
+        <input class="input" type="text" name="name" required th:value="${name}" th:attr="placeholder=#{genres_name_placeholder}"/>
     </sl:field>
     <sl:field>
         <sl:field-label th:text="#{genres_column_color}">Couleur</sl:field-label>
@@ -106,7 +106,7 @@
                 </sl:dialog-footer>
             </sl:dialog>
 
-            <sl:alert-dialog th:id="|delete-genre-${rowStat.index}|" size="sm">
+            <sl:alert-dialog th:id="|delete-genre-${rowStat.index}|">
                 <sl:alert-dialog-header>
                     <sl:alert-dialog-title th:text="${item.row().definition().name()}">habitation</sl:alert-dialog-title>
                     <sl:alert-dialog-description th:unless="${item.cited()}" th:text="#{definitions_delete_confirm}">

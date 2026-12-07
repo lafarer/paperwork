@@ -277,56 +277,12 @@
             <sl:dialog-body>
                 <form id="create-rule-form" method="post" th:action="@{/inbox/rules}">
                     <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
-                    <sl:field-group>
-                        <sl:field>
-                            <sl:field-label th:text="#{inbox_rule_name_label}">Nom</sl:field-label>
-                            <input class="input" type="text" name="name" required th:attr="placeholder=#{inbox_rule_name_placeholder}"/>
-                        </sl:field>
-                        <sl:field>
-                            <sl:field-label th:text="#{inbox_rule_type_label}">Type</sl:field-label>
-                            <sl:select name="typeId" required>
-                                <sl:select-item th:each="type : ${allTypes}" th:value="${type.id()}"
-                                                 th:selected="${selectedTypeDefinition != null and type.id() == selectedTypeDefinition.id()}"
-                                                 th:text="${type.name()}">Facture</sl:select-item>
-                            </sl:select>
-                        </sl:field>
-                        <sl:field>
-                            <sl:field-label th:text="#{inbox_rule_contains_label}">Contient (facultatif, virgule = et)</sl:field-label>
-                            <div class="contains-row">
-                                <sl:select name="containsMode"
-                                           th:attr="hx-post=@{/inbox/rules/test}, aria-label=#{contains_mode_label}"
-                                           hx-trigger="change" hx-include="closest form"
-                                           hx-target="#rule-test-result" hx-swap="innerHTML">
-                                    <sl:select-item value="all" selected th:text="#{contains_match_all}">All</sl:select-item>
-                                    <sl:select-item value="any" th:text="#{contains_match_any}">Any</sl:select-item>
-                                </sl:select>
-                                <input class="input" type="text" name="contains"
-                                       th:attr="hx-post=@{/inbox/rules/test}, placeholder=#{inbox_rule_contains_placeholder}"
-                                       hx-trigger="input changed delay:300ms" hx-include="closest form"
-                                       hx-target="#rule-test-result" hx-swap="innerHTML"/>
-                            </div>
-                        </sl:field>
-                        <div id="rule-test-result"></div>
-                        <sl:field>
-                            <sl:field-label th:text="#{inbox_rule_path_label}">Chemin</sl:field-label>
-                            <input class="input" type="text" name="path" required th:attr="placeholder=#{inbox_rule_path_placeholder}"/>
-                            <sl:field-description th:text="#{inbox_rule_template_tokens_description}">Variables...</sl:field-description>
-                        </sl:field>
-                        <sl:field>
-                            <sl:field-label th:text="#{inbox_rule_filename_label}">Nom de fichier (facultatif)</sl:field-label>
-                            <input class="input" type="text" name="fileName" th:attr="placeholder=#{inbox_rule_filename_placeholder}"/>
-                        </sl:field>
-                        <sl:field>
-                            <sl:field-label th:text="#{inbox_rule_preferred_date_label}">Libellé de date préféré (facultatif)</sl:field-label>
-                            <input class="input" type="text" name="dateLabel" th:attr="placeholder=#{inbox_rule_date_label_placeholder}"/>
-                        </sl:field>
-                        <sl:field>
-                            <sl:field-label th:text="#{inbox_rule_requested_genres_label}">Genres demandés (facultatif)</sl:field-label>
-                            <sl:combobox name="requestedGenres" multiple th:attr="placeholder=#{inbox_rule_requested_genres_placeholder}">
-                                <sl:combobox-item th:each="genre : ${allGenres}" th:value="${genre.id()}" th:text="${genre.name()}">habitation</sl:combobox-item>
-                            </sl:combobox>
-                        </sl:field>
-                    </sl:field-group>
+                    <div th:replace="~{web/rules/fields :: ruleFields(
+                             name='',
+                             typeId=${selectedTypeDefinition != null} ? ${selectedTypeDefinition.id()} : '',
+                             containsText='', containsMatchAny=false,
+                             path='', fileName='', preferredDateLabel='', requestedGenreIds=${null},
+                             types=${allTypes}, genres=${allGenres}, liveTestUrl=@{/inbox/rules/test})}"></div>
                 </form>
             </sl:dialog-body>
             <sl:dialog-footer>
@@ -345,61 +301,16 @@
             <sl:dialog-body>
                 <form id="edit-rule-form" method="post" th:action="@{'/inbox/rules/' + ${selectedRuleDefinition.id()} + '/update'}">
                     <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
-                    <sl:field-group>
-                        <sl:field>
-                            <sl:field-label th:text="#{inbox_rule_name_label}">Nom</sl:field-label>
-                            <input class="input" type="text" name="name" required th:value="${selectedRuleDefinition.name()}"
-                                   th:attr="placeholder=#{inbox_rule_name_placeholder}"/>
-                        </sl:field>
-                        <sl:field>
-                            <sl:field-label th:text="#{inbox_rule_type_label}">Type</sl:field-label>
-                            <sl:select name="typeId" required>
-                                <sl:select-item th:each="type : ${allTypes}" th:value="${type.id()}"
-                                                 th:selected="${type.id() == selectedRuleDefinition.typeId()}"
-                                                 th:text="${type.name()}">Facture</sl:select-item>
-                            </sl:select>
-                        </sl:field>
-                        <sl:field>
-                            <sl:field-label th:text="#{inbox_rule_contains_label}">Contient (facultatif, virgule = et)</sl:field-label>
-                            <div class="contains-row">
-                                <sl:select name="containsMode" th:attr="aria-label=#{contains_mode_label}">
-                                    <sl:select-item value="all"
-                                                     th:selected="${selectedRuleDefinition.contains() == null or !selectedRuleDefinition.contains().isAnyOfSingleTexts()}"
-                                                     th:text="#{contains_match_all}">All</sl:select-item>
-                                    <sl:select-item value="any"
-                                                     th:selected="${selectedRuleDefinition.contains() != null and selectedRuleDefinition.contains().isAnyOfSingleTexts()}"
-                                                     th:text="#{contains_match_any}">Any</sl:select-item>
-                                </sl:select>
-                                <input class="input" type="text" name="contains"
-                                       th:value="${selectedRuleDefinition.contains() != null} ? ${#strings.listJoin(selectedRuleDefinition.contains().flattenedTexts(), ', ')} : ''"
-                                       th:attr="placeholder=#{inbox_rule_contains_placeholder}"/>
-                            </div>
-                        </sl:field>
-                        <sl:field>
-                            <sl:field-label th:text="#{inbox_rule_path_label}">Chemin</sl:field-label>
-                            <input class="input" type="text" name="path" required th:value="${selectedRuleDefinition.path()}"
-                                   th:attr="placeholder=#{inbox_rule_path_placeholder}"/>
-                            <sl:field-description th:text="#{inbox_rule_template_tokens_description}">Variables...</sl:field-description>
-                        </sl:field>
-                        <sl:field>
-                            <sl:field-label th:text="#{inbox_rule_filename_label}">Nom de fichier (facultatif)</sl:field-label>
-                            <input class="input" type="text" name="fileName" th:value="${selectedRuleDefinition.fileName()}"
-                                   th:attr="placeholder=#{inbox_rule_filename_placeholder}"/>
-                        </sl:field>
-                        <sl:field>
-                            <sl:field-label th:text="#{inbox_rule_preferred_date_label}">Libellé de date préféré (facultatif)</sl:field-label>
-                            <input class="input" type="text" name="dateLabel" th:value="${selectedRuleDefinition.preferredDateLabel()}"
-                                   th:attr="placeholder=#{inbox_rule_date_label_placeholder}"/>
-                        </sl:field>
-                        <sl:field>
-                            <sl:field-label th:text="#{inbox_rule_requested_genres_label}">Genres demandés (facultatif)</sl:field-label>
-                            <sl:combobox name="requestedGenres" multiple th:attr="placeholder=#{inbox_rule_requested_genres_placeholder}">
-                                <sl:combobox-item th:each="genre : ${allGenres}" th:value="${genre.id()}"
-                                                   th:selected="${selectedRuleDefinition.requestedGenres().contains(genre.id())}"
-                                                   th:text="${genre.name()}">habitation</sl:combobox-item>
-                            </sl:combobox>
-                        </sl:field>
-                    </sl:field-group>
+                    <div th:replace="~{web/rules/fields :: ruleFields(
+                             name=${selectedRuleDefinition.name()},
+                             typeId=${selectedRuleDefinition.typeId()},
+                             containsText=${selectedRuleDefinition.contains() != null} ? ${#strings.listJoin(selectedRuleDefinition.contains().flattenedTexts(), ', ')} : '',
+                             containsMatchAny=${selectedRuleDefinition.contains() != null and selectedRuleDefinition.contains().isAnyOfSingleTexts()},
+                             path=${selectedRuleDefinition.path()},
+                             fileName=${selectedRuleDefinition.fileName()},
+                             preferredDateLabel=${selectedRuleDefinition.preferredDateLabel()},
+                             requestedGenreIds=${selectedRuleDefinition.requestedGenres()},
+                             types=${allTypes}, genres=${allGenres}, liveTestUrl=@{/inbox/rules/test})}"></div>
                 </form>
             </sl:dialog-body>
             <sl:dialog-footer>

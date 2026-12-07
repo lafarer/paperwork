@@ -18,30 +18,27 @@
 <sl:field-group th:fragment="tagFields(name, genreId, searchValuesText, searchValuesMatchAny)">
     <sl:field>
         <sl:field-label th:text="#{definitions_column_name}">Nom</sl:field-label>
-        <input class="input" type="text" name="name" required th:value="${name}"/>
+        <input class="input" type="text" name="name" required th:value="${name}" th:attr="placeholder=#{tags_name_placeholder}"/>
     </sl:field>
     <sl:field>
         <sl:field-label th:text="#{tags_column_genre}">Genre</sl:field-label>
-        <select class="input" name="genreId" required>
-            <option th:each="genre : ${genres}" th:value="${genre.id()}"
-                    th:selected="${genre.id() == genreId}"
-                    th:text="${genre.name()}">habitation</option>
-        </select>
+        <sl:select name="genreId" required>
+            <sl:select-item th:each="genre : ${genres}" th:value="${genre.id()}"
+                            th:selected="${genre.id() == genreId}"
+                            th:text="${genre.name()}">habitation</sl:select-item>
+        </sl:select>
     </sl:field>
     <sl:field>
-        <sl:field-label th:text="#{tags_column_search_values}">Valeurs de recherche (virgule = et)</sl:field-label>
-        <input class="input" type="text" name="searchValues" required th:value="${searchValuesText}"
-               th:attr="placeholder=#{tags_column_search_values_placeholder}"/>
-        <sl:radio-group orientation="horizontal">
-            <sl:label>
-                <sl:radio-group-item name="searchValuesMode" value="all" th:checked="${!searchValuesMatchAny}"/>
-                <th:block th:text="#{contains_match_all}">All</th:block>
-            </sl:label>
-            <sl:label>
-                <sl:radio-group-item name="searchValuesMode" value="any" th:checked="${searchValuesMatchAny}"/>
-                <th:block th:text="#{contains_match_any}">Any</th:block>
-            </sl:label>
-        </sl:radio-group>
+        <sl:field-label th:text="#{tags_column_search_values}">Mots-clés</sl:field-label>
+        <div class="contains-row">
+            <sl:select name="searchValuesMode" th:attr="aria-label=#{contains_mode_label}">
+                <sl:select-item value="all" th:selected="${!searchValuesMatchAny}" th:text="#{contains_match_all}">All</sl:select-item>
+                <sl:select-item value="any" th:selected="${searchValuesMatchAny}" th:text="#{contains_match_any}">Any</sl:select-item>
+            </sl:select>
+            <input class="input" type="text" name="searchValues" required th:value="${searchValuesText}"
+                   th:attr="placeholder=#{tags_column_search_values_placeholder}"/>
+        </div>
+        <sl:field-description th:text="#{tags_column_search_values_description}">Séparés par des virgules.</sl:field-description>
     </sl:field>
 </sl:field-group>
 
@@ -60,7 +57,8 @@
     </sl:empty>
 
     <div class="definitions-grid" th:unless="${rows.isEmpty()}">
-        <sl:card th:each="item, rowStat : ${rows}" size="sm">
+        <sl:card th:each="item, rowStat : ${rows}" size="sm"
+                 th:with="inboxCount=${tagCountsInInbox.get(item.definition().id()) ?: 0}">
             <sl:card-header border>
                 <sl:card-title level="3">
                     <span th:text="${item.definition().name()}">Rue de la Paix</span>
@@ -84,11 +82,14 @@
                     <dd th:text="${item.lastUsedAtDisplay()}">—</dd>
                     <dt th:text="#{definitions_column_use_count}">Utilisations</dt>
                     <dd th:text="${item.useCount()}">0</dd>
+                    <dt th:text="#{definitions_column_inbox_count}">Dans l'inbox</dt>
+                    <dd th:text="${inboxCount}">0</dd>
                 </dl>
             </sl:card-content>
             <sl:card-footer border>
                 <sl:button as="a" size="icon-sm" variant="outline"
                            th:href="@{/inbox(tags=${item.definition().id()})}"
+                           th:disabled="${inboxCount == 0}"
                            th:attr="aria-label=#{definitions_action_view_in_inbox}, title=#{definitions_action_view_in_inbox}">
                     <sl:icon name="inbox"/>
                 </sl:button>
@@ -140,6 +141,9 @@
                     <sl:alert-dialog-title th:text="${item.definition().name()}">Rue de la Paix</sl:alert-dialog-title>
                     <sl:alert-dialog-description th:text="#{definitions_delete_confirm}">
                         Supprimer cette définition ?
+                    </sl:alert-dialog-description>
+                    <sl:alert-dialog-description th:if="${inboxCount > 0}" th:text="#{tags_delete_in_inbox(${inboxCount})}">
+                        Utilisé par des documents de l'inbox.
                     </sl:alert-dialog-description>
                 </sl:alert-dialog-header>
                 <sl:alert-dialog-footer>

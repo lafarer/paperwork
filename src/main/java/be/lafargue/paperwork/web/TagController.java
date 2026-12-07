@@ -18,9 +18,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 public class TagController {
 
   private final DefinitionManagementService definitions;
+  private final ReviewService reviewService;
 
-  public TagController(DefinitionManagementService definitions) {
+  public TagController(DefinitionManagementService definitions, ReviewService reviewService) {
     this.definitions = definitions;
+    this.reviewService = reviewService;
   }
 
   @GetMapping("/tags")
@@ -94,5 +96,6 @@ public class TagController {
     model.addAttribute("rows", definitions.listTags());
     model.addAttribute("genres", definitions.allGenres());
     model.addAttribute("genreNameById", definitions.allGenres().stream().collect(Collectors.toMap(Genre::id, Genre::name)));
+    model.addAttribute("tagCountsInInbox", reviewService.tagCountsInInbox());
   }
 }

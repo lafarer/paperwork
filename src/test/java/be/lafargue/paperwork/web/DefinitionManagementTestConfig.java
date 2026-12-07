@@ -1,6 +1,9 @@
 package be.lafargue.paperwork.web;
 
+import be.lafargue.paperwork.config.PaperworkProperties;
+import be.lafargue.paperwork.storage.AnalysisStore;
 import be.lafargue.paperwork.storage.DefinitionsStore;
+import be.lafargue.paperwork.storage.InMemoryAnalysisStore;
 import be.lafargue.paperwork.storage.InMemoryDefinitionsStore;
 import be.lafargue.paperwork.storage.InMemoryUsageStore;
 import be.lafargue.paperwork.storage.UsageStore;
@@ -25,6 +28,11 @@ class DefinitionManagementTestConfig {
   }
 
   @Bean
+  AnalysisStore analysisStore() {
+    return new InMemoryAnalysisStore();
+  }
+
+  @Bean
   Clock clock() {
     return Clock.fixed(Instant.parse("2026-12-02T10:00:00Z"), ZoneOffset.UTC);
   }
@@ -32,5 +40,11 @@ class DefinitionManagementTestConfig {
   @Bean
   DefinitionManagementService definitionManagementService(DefinitionsStore definitionsStore, UsageStore usageStore, Clock clock) {
     return new DefinitionManagementService(definitionsStore, usageStore, clock);
+  }
+
+  @Bean
+  ReviewService reviewService(
+      AnalysisStore analysisStore, DefinitionsStore definitionsStore, UsageStore usageStore, Clock clock, PaperworkProperties properties) {
+    return new ReviewService(analysisStore, definitionsStore, usageStore, clock, properties);
   }
 }

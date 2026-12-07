@@ -16,9 +16,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 public class TypeController {
 
   private final DefinitionManagementService definitions;
+  private final ReviewService reviewService;
 
-  public TypeController(DefinitionManagementService definitions) {
+  public TypeController(DefinitionManagementService definitions, ReviewService reviewService) {
     this.definitions = definitions;
+    this.reviewService = reviewService;
   }
 
   @GetMapping("/types")
@@ -80,5 +82,6 @@ public class TypeController {
             .map(row -> new TypeAdminRow(row, definitions.rulesCitingType(row.definition().id())))
             .toList();
     model.addAttribute("rows", rows);
+    model.addAttribute("typeCountsInInbox", reviewService.typeCountsInInbox());
   }
 }
