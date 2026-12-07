@@ -315,20 +315,20 @@ public class InboxController {
       Model model) {
     InboxEntry entry = entryOf(relativePath);
     if (bindingResult.hasErrors()) {
-      putTagForm(model, "createTagForm_" + genreId, tagForm, bindingResult);
-      model.addAttribute("createTagDialogOpen_" + genreId, true);
+      putTagForm(model, "createTagForm_" + DefinitionIds.asAttributeSuffix(genreId), tagForm, bindingResult);
+      model.addAttribute("createTagDialogOpen_" + DefinitionIds.asAttributeSuffix(genreId), true);
     } else {
       try {
         reviewService.createTag(entry.sha256(), genreId, tagForm.name(), tagForm.searchValues(), "any".equals(searchValuesMode));
       } catch (IllegalArgumentException | IllegalStateException e) {
         model.addAttribute("tagError", e.getMessage());
-        putTagForm(model, "createTagForm_" + genreId, tagForm, null);
-        model.addAttribute("createTagDialogOpen_" + genreId, true);
+        putTagForm(model, "createTagForm_" + DefinitionIds.asAttributeSuffix(genreId), tagForm, null);
+        model.addAttribute("createTagDialogOpen_" + DefinitionIds.asAttributeSuffix(genreId), true);
       } catch (IOException e) {
         log.warn("Could not save the new tag for {}", relativePath, e);
         model.addAttribute("tagError", "Could not save the tag, please try again.");
-        putTagForm(model, "createTagForm_" + genreId, tagForm, null);
-        model.addAttribute("createTagDialogOpen_" + genreId, true);
+        putTagForm(model, "createTagForm_" + DefinitionIds.asAttributeSuffix(genreId), tagForm, null);
+        model.addAttribute("createTagDialogOpen_" + DefinitionIds.asAttributeSuffix(genreId), true);
       }
     }
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
@@ -340,11 +340,11 @@ public class InboxController {
   @PostMapping("/inbox/tags/validate")
   public String validateCreateTag(
       @RequestParam String genreId, @Valid @ModelAttribute("tagForm") TagForm tagForm, BindingResult bindingResult, Model model) {
-    putTagForm(model, "createTagForm_" + genreId, tagForm, bindingResult);
-    model.addAttribute("tagFormAttrName", "createTagForm_" + genreId);
+    putTagForm(model, "createTagForm_" + DefinitionIds.asAttributeSuffix(genreId), tagForm, bindingResult);
+    model.addAttribute("tagFormAttrName", "createTagForm_" + DefinitionIds.asAttributeSuffix(genreId));
     model.addAttribute("tagFormIdPrefix", "create-tag-" + genreId);
     model.addAttribute("tagFormActionUrl", "/inbox/tags");
-    model.addAttribute("tagFormValidateUrl", "/inbox/tags/validate?genreId=" + genreId);
+    model.addAttribute("tagFormValidateUrl", "/inbox/tags/validate");
     model.addAttribute("tagFormSearchValuesMatchAny", false);
     model.addAttribute("genreId", genreId);
     return "web/inbox/preview :: tagDialogFormFields";
@@ -353,11 +353,11 @@ public class InboxController {
   /** The create-tag dialog's reset for this genre, fetched when it closes: see TypeController's equivalent for why. */
   @GetMapping("/inbox/tags/new")
   public String freshCreateTagForm(@RequestParam String relativePath, @RequestParam String genreId, Model model) {
-    model.addAttribute("createTagForm_" + genreId, new TagForm("", ""));
-    model.addAttribute("tagFormAttrName", "createTagForm_" + genreId);
+    model.addAttribute("createTagForm_" + DefinitionIds.asAttributeSuffix(genreId), new TagForm("", genreId, ""));
+    model.addAttribute("tagFormAttrName", "createTagForm_" + DefinitionIds.asAttributeSuffix(genreId));
     model.addAttribute("tagFormIdPrefix", "create-tag-" + genreId);
     model.addAttribute("tagFormActionUrl", "/inbox/tags");
-    model.addAttribute("tagFormValidateUrl", "/inbox/tags/validate?genreId=" + genreId);
+    model.addAttribute("tagFormValidateUrl", "/inbox/tags/validate");
     model.addAttribute("tagFormSearchValuesMatchAny", false);
     model.addAttribute("relativePath", relativePath);
     model.addAttribute("genreId", genreId);
@@ -375,21 +375,21 @@ public class InboxController {
       Model model) {
     InboxEntry entry = entryOf(relativePath);
     if (bindingResult.hasErrors()) {
-      putTagForm(model, "editTagForm_" + genreId, tagForm, bindingResult);
-      model.addAttribute("editTagDialogOpen_" + genreId, true);
+      putTagForm(model, "editTagForm_" + DefinitionIds.asAttributeSuffix(genreId), tagForm, bindingResult);
+      model.addAttribute("editTagDialogOpen_" + DefinitionIds.asAttributeSuffix(genreId), true);
     } else {
       try {
         definitionManagementService.updateTag(id, tagForm.name(), genreId, tagForm.searchValues(), "any".equals(searchValuesMode));
         reviewService.chooseTag(entry.sha256(), genreId, tagForm.name());
       } catch (IllegalArgumentException | IllegalStateException e) {
         model.addAttribute("tagError", e.getMessage());
-        putTagForm(model, "editTagForm_" + genreId, tagForm, null);
-        model.addAttribute("editTagDialogOpen_" + genreId, true);
+        putTagForm(model, "editTagForm_" + DefinitionIds.asAttributeSuffix(genreId), tagForm, null);
+        model.addAttribute("editTagDialogOpen_" + DefinitionIds.asAttributeSuffix(genreId), true);
       } catch (IOException e) {
         log.warn("Could not update the tag {}", id, e);
         model.addAttribute("tagError", "Could not save the tag, please try again.");
-        putTagForm(model, "editTagForm_" + genreId, tagForm, null);
-        model.addAttribute("editTagDialogOpen_" + genreId, true);
+        putTagForm(model, "editTagForm_" + DefinitionIds.asAttributeSuffix(genreId), tagForm, null);
+        model.addAttribute("editTagDialogOpen_" + DefinitionIds.asAttributeSuffix(genreId), true);
       }
     }
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
@@ -405,11 +405,11 @@ public class InboxController {
       @Valid @ModelAttribute("tagForm") TagForm tagForm,
       BindingResult bindingResult,
       Model model) {
-    putTagForm(model, "editTagForm_" + genreId, tagForm, bindingResult);
-    model.addAttribute("tagFormAttrName", "editTagForm_" + genreId);
+    putTagForm(model, "editTagForm_" + DefinitionIds.asAttributeSuffix(genreId), tagForm, bindingResult);
+    model.addAttribute("tagFormAttrName", "editTagForm_" + DefinitionIds.asAttributeSuffix(genreId));
     model.addAttribute("tagFormIdPrefix", "edit-tag-" + genreId);
     model.addAttribute("tagFormActionUrl", "/inbox/tags/" + id + "/update");
-    model.addAttribute("tagFormValidateUrl", "/inbox/tags/" + id + "/validate?genreId=" + genreId);
+    model.addAttribute("tagFormValidateUrl", "/inbox/tags/" + id + "/validate");
     model.addAttribute("tagFormSearchValuesMatchAny", false);
     model.addAttribute("genreId", genreId);
     return "web/inbox/preview :: tagDialogFormFields";
@@ -428,12 +428,14 @@ public class InboxController {
             .flatMap(reviewService::selectedTagOf)
             .orElse(null);
     model.addAttribute(
-        "editTagForm_" + genreId,
-        selectedTag == null ? null : new TagForm(selectedTag.name(), String.join(", ", selectedTag.searchValues().flattenedTexts())));
-    model.addAttribute("tagFormAttrName", "editTagForm_" + genreId);
+        "editTagForm_" + DefinitionIds.asAttributeSuffix(genreId),
+        selectedTag == null
+            ? null
+            : new TagForm(selectedTag.name(), genreId, String.join(", ", selectedTag.searchValues().flattenedTexts())));
+    model.addAttribute("tagFormAttrName", "editTagForm_" + DefinitionIds.asAttributeSuffix(genreId));
     model.addAttribute("tagFormIdPrefix", "edit-tag-" + genreId);
     model.addAttribute("tagFormActionUrl", "/inbox/tags/" + id + "/update");
-    model.addAttribute("tagFormValidateUrl", "/inbox/tags/" + id + "/validate?genreId=" + genreId);
+    model.addAttribute("tagFormValidateUrl", "/inbox/tags/" + id + "/validate");
     model.addAttribute(
         "tagFormSearchValuesMatchAny", selectedTag != null && selectedTag.searchValues().isAnyOfSingleTexts());
     model.addAttribute("relativePath", relativePath);
@@ -756,20 +758,22 @@ public class InboxController {
   private void addTagForms(Model model, Proposition proposition) {
     for (GenreSelection selection : proposition.tagSelections()) {
       String genreId = selection.genreId();
-      if (!model.containsAttribute("createTagForm_" + genreId)) {
-        model.addAttribute("createTagForm_" + genreId, new TagForm("", ""));
+      if (!model.containsAttribute("createTagForm_" + DefinitionIds.asAttributeSuffix(genreId))) {
+        model.addAttribute("createTagForm_" + DefinitionIds.asAttributeSuffix(genreId), new TagForm("", genreId, ""));
       }
-      if (!model.containsAttribute("createTagDialogOpen_" + genreId)) {
-        model.addAttribute("createTagDialogOpen_" + genreId, false);
+      if (!model.containsAttribute("createTagDialogOpen_" + DefinitionIds.asAttributeSuffix(genreId))) {
+        model.addAttribute("createTagDialogOpen_" + DefinitionIds.asAttributeSuffix(genreId), false);
       }
-      if (!model.containsAttribute("editTagForm_" + genreId)) {
+      if (!model.containsAttribute("editTagForm_" + DefinitionIds.asAttributeSuffix(genreId))) {
         Tag selectedTag = reviewService.selectedTagOf(selection).orElse(null);
         model.addAttribute(
-            "editTagForm_" + genreId,
-            selectedTag == null ? null : new TagForm(selectedTag.name(), String.join(", ", selectedTag.searchValues().flattenedTexts())));
+            "editTagForm_" + DefinitionIds.asAttributeSuffix(genreId),
+            selectedTag == null
+                ? null
+                : new TagForm(selectedTag.name(), genreId, String.join(", ", selectedTag.searchValues().flattenedTexts())));
       }
-      if (!model.containsAttribute("editTagDialogOpen_" + genreId)) {
-        model.addAttribute("editTagDialogOpen_" + genreId, false);
+      if (!model.containsAttribute("editTagDialogOpen_" + DefinitionIds.asAttributeSuffix(genreId))) {
+        model.addAttribute("editTagDialogOpen_" + DefinitionIds.asAttributeSuffix(genreId), false);
       }
     }
   }

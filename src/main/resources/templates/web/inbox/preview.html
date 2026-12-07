@@ -544,7 +544,7 @@
         </sl:card>
         <th:block th:each="selection : ${proposition.tagSelections()}" th:if="${row.supported()}">
             <sl:dialog th:id="'create-tag-' + ${selection.genreId()}"
-                       th:open="${__${'createTagDialogOpen_' + selection.genreId()}__}"
+                       th:open="${__${'createTagDialogOpen_' + selection.genreId().replace('-', '_')}__}"
                        th:attr="hx-get=@{/inbox/tags/new(relativePath=${row.relativePath()}, genreId=${selection.genreId()})},
                                 hx-target='#create-tag-form-' + ${selection.genreId()}"
                        hx-trigger="close" hx-swap="outerHTML">
@@ -553,7 +553,7 @@
                 </sl:dialog-header>
                 <sl:dialog-body>
                     <sl:form th:id="'create-tag-form-' + ${selection.genreId()}"
-                             th:object="${__${'createTagForm_' + selection.genreId()}__}"
+                             th:object="${__${'createTagForm_' + selection.genreId().replace('-', '_')}__}"
                              method="post" th:action="@{/inbox/tags}"
                              th:validate="@{/inbox/tags/validate}">
                         <!--/* th:validate has no genreId query param on purpose: hx-include="closest form" already
@@ -561,7 +561,7 @@
                                values for "genreId" ("g,g"), which breaks the dynamic attribute name it builds. */-->
                         <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
                         <input type="hidden" name="genreId" th:value="${selection.genreId()}"/>
-                        <div th:replace="~{web/tags/fields :: tagFormFields('create-tag-' + ${selection.genreId()}, false)}"></div>
+                        <div th:replace="~{web/tags/fields :: tagFormFields('create-tag-' + ${selection.genreId()}, false, null)}"></div>
                     </sl:form>
                 </sl:dialog-body>
                 <sl:dialog-footer>
@@ -576,7 +576,7 @@
                 </sl:dialog-footer>
             </sl:dialog>
             <sl:dialog th:if="${selectedTagByGenreId.get(selection.genreId()) != null}" th:id="'edit-tag-' + ${selection.genreId()}"
-                       th:open="${__${'editTagDialogOpen_' + selection.genreId()}__}"
+                       th:open="${__${'editTagDialogOpen_' + selection.genreId().replace('-', '_')}__}"
                        th:attr="hx-get=@{'/inbox/tags/' + ${selectedTagByGenreId.get(selection.genreId()).id()} + '/new'(relativePath=${row.relativePath()}, genreId=${selection.genreId()})},
                                 hx-target='#edit-tag-form-' + ${selection.genreId()}"
                        hx-trigger="close" hx-swap="outerHTML">
@@ -585,7 +585,7 @@
                 </sl:dialog-header>
                 <sl:dialog-body>
                     <sl:form th:id="'edit-tag-form-' + ${selection.genreId()}"
-                             th:object="${__${'editTagForm_' + selection.genreId()}__}"
+                             th:object="${__${'editTagForm_' + selection.genreId().replace('-', '_')}__}"
                              method="post"
                              th:action="@{'/inbox/tags/' + ${selectedTagByGenreId.get(selection.genreId()).id()} + '/update'}"
                              th:validate="@{'/inbox/tags/' + ${selectedTagByGenreId.get(selection.genreId()).id()} + '/validate'}">
@@ -593,7 +593,8 @@
                         <input type="hidden" name="genreId" th:value="${selection.genreId()}"/>
                         <div th:replace="~{web/tags/fields :: tagFormFields(
                                 'edit-tag-' + ${selection.genreId()},
-                                ${selectedTagByGenreId.get(selection.genreId()).searchValues().isAnyOfSingleTexts()})}"></div>
+                                ${selectedTagByGenreId.get(selection.genreId()).searchValues().isAnyOfSingleTexts()},
+                                null)}"></div>
                     </sl:form>
                 </sl:dialog-body>
                 <sl:dialog-footer>
@@ -745,7 +746,7 @@
     <sl:form th:object="${__${tagFormAttrName}__}" method="post" th:action="${tagFormActionUrl}" th:validate="${tagFormValidateUrl}">
         <input type="hidden" name="relativePath" th:value="${relativePath}"/>
         <input type="hidden" name="genreId" th:value="${genreId}"/>
-        <div th:replace="~{web/tags/fields :: tagFormFields(${tagFormIdPrefix}, ${tagFormSearchValuesMatchAny})}"></div>
+        <div th:replace="~{web/tags/fields :: tagFormFields(${tagFormIdPrefix}, ${tagFormSearchValuesMatchAny}, null)}"></div>
     </sl:form>
 </th:block>
 

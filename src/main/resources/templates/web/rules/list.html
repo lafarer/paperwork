@@ -87,24 +87,29 @@
                 </sl:button>
             </sl:card-footer>
 
-            <sl:dialog th:id="'edit-rule-' + ${item.definition().id()}">
+            <sl:dialog th:id="'edit-rule-' + ${item.definition().id()}"
+                       th:open="${__${'editRuleDialogOpen_' + item.definition().id().replace('-', '_')}__}"
+                       th:attr="hx-get=@{'/rules/' + ${item.definition().id()} + '/new'},
+                                hx-target='#edit-rule-form-' + ${item.definition().id()}"
+                       hx-trigger="close" hx-swap="outerHTML">
                 <sl:dialog-header>
                     <sl:dialog-title th:text="#{definitions_action_edit}">Modifier</sl:dialog-title>
                 </sl:dialog-header>
                 <sl:dialog-body>
-                    <form th:id="'edit-rule-form-' + ${item.definition().id()}" method="post"
-                          th:action="@{'/rules/' + ${item.definition().id()} + '/update'}">
-                        <div th:replace="~{web/rules/fields :: ruleFields(
-                                 name=${item.definition().name()},
-                                 typeId=${item.definition().typeId()},
+                    <sl:form th:id="'edit-rule-form-' + ${item.definition().id()}"
+                             th:object="${__${'editRuleForm_' + item.definition().id().replace('-', '_')}__}"
+                             method="post"
+                             th:action="@{'/rules/' + ${item.definition().id()} + '/update'}"
+                             th:validate="@{'/rules/' + ${item.definition().id()} + '/validate'}">
+                        <div th:replace="~{web/rules/fields :: ruleFormFields(
+                                 idPrefix='edit-rule-' + ${item.definition().id()},
                                  containsText=${item.definition().contains() != null} ? ${#strings.listJoin(item.definition().contains().flattenedTexts(), ', ')} : '',
                                  containsMatchAny=${item.definition().contains() != null and item.definition().contains().isAnyOfSingleTexts()},
-                                 path=${item.definition().path()},
                                  fileName=${item.definition().fileName()},
                                  preferredDateLabel=${item.definition().preferredDateLabel()},
                                  requestedGenreIds=${item.definition().requestedGenres()},
                                  types=${types}, genres=${genres}, liveTestUrl=${null})}"></div>
-                    </form>
+                    </sl:form>
                 </sl:dialog-body>
                 <sl:dialog-footer>
                     <sl:button type="button" variant="outline" command="close"
@@ -138,17 +143,18 @@
         </sl:card>
     </div>
 
-    <sl:dialog id="create-rule">
+    <sl:dialog id="create-rule" th:open="${createRuleDialogOpen}"
+               hx-get="/rules/new" hx-trigger="close" hx-target="#create-rule-form" hx-swap="outerHTML">
         <sl:dialog-header>
             <sl:dialog-title th:text="#{rules_create}">Créer une règle</sl:dialog-title>
         </sl:dialog-header>
         <sl:dialog-body>
-            <form id="create-rule-form" method="post" th:action="@{/rules}">
-                <div th:replace="~{web/rules/fields :: ruleFields(
-                         name='', typeId='', containsText='', containsMatchAny=false,
-                         path='', fileName='', preferredDateLabel='', requestedGenreIds=${null},
+            <sl:form id="create-rule-form" th:object="${createRuleForm}" method="post" th:action="@{/rules}" th:validate="@{/rules/validate}">
+                <div th:replace="~{web/rules/fields :: ruleFormFields(
+                         idPrefix='create-rule', containsText='', containsMatchAny=false,
+                         fileName='', preferredDateLabel='', requestedGenreIds=${null},
                          types=${types}, genres=${genres}, liveTestUrl=${null})}"></div>
-            </form>
+            </sl:form>
         </sl:dialog-body>
         <sl:dialog-footer>
             <sl:button type="button" variant="outline" command="close" commandfor="create-rule" th:text="#{inbox_tag_cancel}">
@@ -158,5 +164,35 @@
         </sl:dialog-footer>
     </sl:dialog>
 </main>
+
+<!--/*
+  Rendered by /rules/validate, /rules/{id}/validate, /rules/new and /rules/{id}/new - same
+  reasoning as web/types/list.html's createTypeFormFields/editTypeFormFields. editFormSelectedRule
+  is set only by freshUpdate (the reset, which needs the rule's current contains/fileName/etc to
+  restore) - null from validateUpdate, where those values are discarded by hx-select anyway (only
+  name/typeId/path can trigger a validate request) so an empty default is fine.
+*/-->
+<th:block th:fragment="createRuleFormFields">
+    <sl:form id="create-rule-form" th:object="${createRuleForm}" method="post" th:action="@{/rules}" th:validate="@{/rules/validate}">
+        <div th:replace="~{web/rules/fields :: ruleFormFields(
+                 idPrefix='create-rule', containsText='', containsMatchAny=false,
+                 fileName='', preferredDateLabel='', requestedGenreIds=${null},
+                 types=${types}, genres=${genres}, liveTestUrl=${null})}"></div>
+    </sl:form>
+</th:block>
+
+<th:block th:fragment="editRuleFormFields">
+    <sl:form th:id="${editFormElementId}" th:object="${__${editFormAttrName}__}" method="post"
+             th:action="${editFormActionUrl}" th:validate="${editFormValidateUrl}">
+        <div th:replace="~{web/rules/fields :: ruleFormFields(
+                 idPrefix=${editFormIdPrefix},
+                 containsText=${editFormSelectedRule != null and editFormSelectedRule.contains() != null} ? ${#strings.listJoin(editFormSelectedRule.contains().flattenedTexts(), ', ')} : '',
+                 containsMatchAny=${editFormSelectedRule != null and editFormSelectedRule.contains() != null and editFormSelectedRule.contains().isAnyOfSingleTexts()},
+                 fileName=${editFormSelectedRule != null ? editFormSelectedRule.fileName() : ''},
+                 preferredDateLabel=${editFormSelectedRule != null ? editFormSelectedRule.preferredDateLabel() : ''},
+                 requestedGenreIds=${editFormSelectedRule != null ? editFormSelectedRule.requestedGenres() : null},
+                 types=${types}, genres=${genres}, liveTestUrl=${null})}"></div>
+    </sl:form>
+</th:block>
 </body>
 </html>

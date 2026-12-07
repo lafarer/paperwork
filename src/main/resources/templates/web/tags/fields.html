@@ -37,21 +37,31 @@
 </sl:field-group>
 
 <!--/*
-  Validation-as-you-type for the review's quick create/edit-tag dialog only, same pattern as
-  web/types/fields.html's typeFormFields - see its comment for why th:object must be an
-  ancestor sl:form's, and why idPrefix disambiguates ids. genreId is not part of TagForm here -
-  it stays a plain hidden input, fixed by which genre's card opened the dialog.
-  searchValues is NOT bound via th:field, unlike name: a sl:field wraps exactly one control (the
-  one th:field "claims" - shadleaf wires the id/aria/error onto whichever control asks for them
-  first, and leaves siblings with none of it), but this field genuinely needs two, the mode
-  select and the value input, same as ruleFormFields' "contains" row. So no live-as-you-type here
-  - the error (from the very same BindingResult) is shown by hand with #fields instead, same
-  message, just not refreshed on every keystroke.
+  Validation-as-you-type for both the review's quick create/edit-tag dialog and the /tags admin
+  page, same pattern as web/types/fields.html's typeFormFields - see its comment for why
+  th:object must be an ancestor sl:form's, and why idPrefix disambiguates ids. genreId is bound
+  via th:field in both places: in the review genres is null, so no sl:select renders and genreId
+  travels as a plain hidden input outside this fragment (fixed by which genre's card opened the
+  dialog) - Spring still binds whatever request parameter is named "genreId" into TagForm either
+  way, rendered or not. The admin page passes the genre list so the user can pick one.
+  searchValues is NOT bound via th:field, unlike name/genreId: a sl:field wraps exactly one
+  control (the one th:field "claims" - shadleaf wires the id/aria/error onto whichever control
+  asks for them first, and leaves siblings with none of it), but this field genuinely needs two,
+  the mode select and the value input, same as ruleFormFields' "contains" row. So no
+  live-as-you-type here - the error (from the very same BindingResult) is shown by hand with
+  #fields instead, same message, just not refreshed on every keystroke.
 */-->
-<sl:field-group th:fragment="tagFormFields(idPrefix, searchValuesMatchAny)">
+<sl:field-group th:fragment="tagFormFields(idPrefix, searchValuesMatchAny, genres)">
     <sl:field th:field="*{name}" th:attr="for=${idPrefix} + '-name'">
         <sl:field-label th:text="#{definitions_column_name}">Nom</sl:field-label>
         <sl:input th:attr="placeholder=#{tags_name_placeholder}"/>
+        <sl:field-error/>
+    </sl:field>
+    <sl:field th:if="${genres != null}" th:field="*{genreId}" th:attr="for=${idPrefix} + '-genre'">
+        <sl:field-label th:text="#{tags_column_genre}">Genre</sl:field-label>
+        <sl:select>
+            <sl:select-item th:each="genre : ${genres}" th:value="${genre.id()}" th:text="${genre.name()}">habitation</sl:select-item>
+        </sl:select>
         <sl:field-error/>
     </sl:field>
     <sl:field th:attr="for=${idPrefix} + '-search-values', data-invalid=${#fields.hasErrors('searchValues')} ? 'true' : null">
