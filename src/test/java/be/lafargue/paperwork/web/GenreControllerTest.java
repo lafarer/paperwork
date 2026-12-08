@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import be.lafargue.paperwork.core.definitions.ContainsExpression;
@@ -48,12 +49,44 @@ class GenreControllerTest {
   void createsANewGenre() throws Exception {
     mockMvc
         .perform(post("/genres").param("name", "habitation").param("color", "#22c55e"))
-        .andExpect(status().isOk())
-        .andExpect(content().string(containsString("habitation")));
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/genres"));
 
     Genre created = definitionsStore.current().genres().get(0);
     assertThat(created.id()).isEqualTo("habitation");
     assertThat(usageStore.find("habitation")).isPresent();
+  }
+
+  @Test
+  void createRedirectsToTheGivenReturnUrl() throws Exception {
+    mockMvc
+        .perform(post("/genres").param("name", "habitation").param("color", "#22c55e").param("returnUrl", "/somewhere"))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/somewhere"));
+  }
+
+  @Test
+  void createIgnoresAnUntrustedReturnUrlAndFallsBackToTheGenresList() throws Exception {
+    mockMvc
+        .perform(post("/genres").param("name", "habitation").param("color", "#22c55e").param("returnUrl", "//evil.example"))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/genres"));
+  }
+
+  @Test
+  void createWithAnEmptyNameAndColorRedisplaysTheFormWithTheErrorInsteadOfRedirecting() throws Exception {
+    mockMvc
+        .perform(post("/genres").param("name", "").param("color", ""))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("required")));
+  }
+
+  @Test
+  void editFormShowsTheGenresCurrentValues() throws Exception {
+    definitionsStore.save(
+        new Definitions(Definitions.CURRENT_VERSION, List.of(), List.of(), List.of(new Genre("habitation", "habitation", "#22c55e", true)), List.of()));
+
+    mockMvc.perform(get("/genres/habitation/edit")).andExpect(status().isOk()).andExpect(content().string(containsString("habitation")));
   }
 
   @Test

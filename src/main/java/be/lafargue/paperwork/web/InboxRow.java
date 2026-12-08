@@ -22,6 +22,7 @@ import java.util.stream.Collectors;
  */
 public record InboxRow(
     String relativePath,
+    String sha256,
     String encodedPath,
     long size,
     DocumentFormat format,
@@ -57,6 +58,7 @@ public record InboxRow(
       InboxEntry entry, Optional<Analysis> analysis, Proposition proposition, Set<String> retainedTagIds, String fallbackPreview) {
     return new InboxRow(
         entry.relativePath(),
+        entry.sha256(),
         encode(entry.relativePath()),
         entry.size(),
         entry.format(),

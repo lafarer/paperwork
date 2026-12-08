@@ -12,17 +12,10 @@
     </sl:breadcrumb-item>
 </th:block>
 <th:block th:ref="titleActions">
-    <sl:button command="show-modal" commandfor="create-genre" th:text="#{genres_create}">Créer un genre</sl:button>
+    <sl:button as="a" th:href="@{/genres/new(returnUrl='/genres')}" th:text="#{genres_create}">Créer un genre</sl:button>
 </th:block>
 
 <main>
-    <sl:alert th:if="${createError != null}" variant="destructive">
-        <sl:alert-description th:text="${createError}">message</sl:alert-description>
-    </sl:alert>
-    <sl:alert th:if="${updateError != null}" variant="destructive">
-        <sl:alert-description th:text="${updateError}">message</sl:alert-description>
-    </sl:alert>
-
     <sl:empty th:if="${rows.isEmpty()}">
         <sl:empty-header>
             <sl:empty-title level="2" th:text="#{genres_empty}">Aucun genre pour l'instant.</sl:empty-title>
@@ -53,8 +46,9 @@
                 </dl>
             </sl:card-content>
             <sl:card-footer border>
-                <sl:button type="button" size="icon-sm" variant="outline" command="show-modal"
-                           th:attr="commandfor='edit-genre-' + ${item.row().definition().id()}, aria-label=#{definitions_action_edit}, title=#{definitions_action_edit}">
+                <sl:button as="a" size="icon-sm" variant="outline"
+                           th:href="@{/genres/{id}/edit(id=${item.row().definition().id()}, returnUrl='/genres')}"
+                           th:attr="aria-label=#{definitions_action_edit}, title=#{definitions_action_edit}">
                     <sl:icon name="pencil"/>
                 </sl:button>
 
@@ -72,35 +66,6 @@
                     <sl:icon name="trash-2"/>
                 </sl:button>
             </sl:card-footer>
-
-            <sl:dialog th:id="'edit-genre-' + ${item.row().definition().id()}"
-                       th:open="${__${'editGenreDialogOpen_' + item.row().definition().id().replace('-', '_')}__}"
-                       th:attr="hx-get=@{'/genres/' + ${item.row().definition().id()} + '/new'},
-                                hx-target='#edit-genre-form-' + ${item.row().definition().id()}"
-                       hx-trigger="close" hx-swap="outerHTML">
-                <sl:dialog-header>
-                    <sl:dialog-title th:text="#{definitions_action_edit}">Modifier</sl:dialog-title>
-                </sl:dialog-header>
-                <sl:dialog-body>
-                    <sl:form th:id="'edit-genre-form-' + ${item.row().definition().id()}"
-                             th:object="${__${'editGenreForm_' + item.row().definition().id().replace('-', '_')}__}"
-                             method="post"
-                             th:action="@{'/genres/' + ${item.row().definition().id()} + '/update'}"
-                             th:validate="@{'/genres/' + ${item.row().definition().id()} + '/validate'}">
-                        <div th:replace="~{web/genres/fields :: genreFormFields('edit-genre-' + ${item.row().definition().id()})}"></div>
-                    </sl:form>
-                </sl:dialog-body>
-                <sl:dialog-footer>
-                    <sl:button type="button" variant="outline" command="close"
-                               th:attr="commandfor='edit-genre-' + ${item.row().definition().id()}"
-                               th:text="#{inbox_tag_cancel}">
-                        Annuler
-                    </sl:button>
-                    <sl:button type="submit" th:attr="form='edit-genre-form-' + ${item.row().definition().id()}" th:text="#{definitions_action_save}">
-                        Enregistrer
-                    </sl:button>
-                </sl:dialog-footer>
-            </sl:dialog>
 
             <sl:alert-dialog th:id="|delete-genre-${rowStat.index}|">
                 <sl:alert-dialog-header>
@@ -129,40 +94,6 @@
         </sl:card>
     </div>
 
-    <sl:dialog id="create-genre" th:open="${createGenreDialogOpen}"
-               hx-get="/genres/new" hx-trigger="close" hx-target="#create-genre-form" hx-swap="outerHTML">
-        <sl:dialog-header>
-            <sl:dialog-title th:text="#{genres_create}">Créer un genre</sl:dialog-title>
-        </sl:dialog-header>
-        <sl:dialog-body>
-            <sl:form id="create-genre-form" th:object="${createGenreForm}" method="post" th:action="@{/genres}" th:validate="@{/genres/validate}">
-                <div th:replace="~{web/genres/fields :: genreFormFields('create-genre')}"></div>
-            </sl:form>
-        </sl:dialog-body>
-        <sl:dialog-footer>
-            <sl:button type="button" variant="outline" command="close" commandfor="create-genre" th:text="#{inbox_tag_cancel}">
-                Annuler
-            </sl:button>
-            <sl:button type="submit" form="create-genre-form" th:text="#{definitions_action_save}">Enregistrer</sl:button>
-        </sl:dialog-footer>
-    </sl:dialog>
 </main>
-
-<!--/*
-  Rendered by /genres/validate, /genres/{id}/validate, /genres/new and /genres/{id}/new - same
-  reasoning as web/types/list.html's createTypeFormFields/editTypeFormFields.
-*/-->
-<th:block th:fragment="createGenreFormFields">
-    <sl:form id="create-genre-form" th:object="${createGenreForm}" method="post" th:action="@{/genres}" th:validate="@{/genres/validate}">
-        <div th:replace="~{web/genres/fields :: genreFormFields('create-genre')}"></div>
-    </sl:form>
-</th:block>
-
-<th:block th:fragment="editGenreFormFields">
-    <sl:form th:id="${editFormElementId}" th:object="${__${editFormAttrName}__}" method="post"
-             th:action="${editFormActionUrl}" th:validate="${editFormValidateUrl}">
-        <div th:replace="~{web/genres/fields :: genreFormFields(${editFormIdPrefix})}"></div>
-    </sl:form>
-</th:block>
 </body>
 </html>

@@ -215,42 +215,6 @@ class ReviewServiceTest {
   }
 
   @Test
-  void testRuleReportsAMatchOnTheCurrentDocumentAndCountsOtherMatchingDocumentsOfTheSameType() {
-    definitionsStore.save(
-        new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture"), true))));
-    analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now()));
-    analysisStore.save(Analysis.extracted("sha-2", "autre.pdf", textOf("facture swde encore"), Instant.now()));
-    analysisStore.save(Analysis.extracted("sha-3", "sans-rapport.pdf", textOf("facture engie"), Instant.now()));
-
-    RuleTestResult result = reviewService.testRule("sha-1", "swde", false);
-
-    assertThat(result.matchesCurrentDocument()).isTrue();
-    assertThat(result.otherMatchCount()).isEqualTo(1);
-  }
-
-  @Test
-  void testRuleStillMatchesTheCurrentDocumentWithoutASelectedType() {
-    analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now()));
-    analysisStore.save(Analysis.extracted("sha-2", "autre.pdf", textOf("facture swde encore"), Instant.now()));
-
-    RuleTestResult result = reviewService.testRule("sha-1", "swde", false);
-
-    assertThat(result.matchesCurrentDocument()).isTrue();
-    assertThat(result.otherMatchCount()).isZero();
-  }
-
-  @Test
-  void testRuleMatchesAnyOfTheCommaSeparatedTextsWhenInAnyMode() {
-    analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture electrabel du mois"), Instant.now()));
-
-    RuleTestResult allMode = reviewService.testRule("sha-1", "engie, electrabel", false);
-    RuleTestResult anyMode = reviewService.testRule("sha-1", "engie, electrabel", true);
-
-    assertThat(allMode.matchesCurrentDocument()).isFalse();
-    assertThat(anyMode.matchesCurrentDocument()).isTrue();
-  }
-
-  @Test
   void createRulePersistsItAndSelectsItForTheCurrentDocument() throws IOException {
     definitionsStore.save(
         new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture"), true))));

@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import be.lafargue.paperwork.core.definitions.ContainsExpression;
@@ -58,13 +59,49 @@ class RuleControllerTest {
                 .param("typeId", "facture")
                 .param("contains", "swde")
                 .param("path", "divers/eau"))
-        .andExpect(status().isOk())
-        .andExpect(content().string(containsString("Eau SWDE")));
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/rules"));
 
     Rule created = definitionsStore.current().rules().get(0);
     assertThat(created.id()).isEqualTo("eau-swde");
     assertThat(created.typeId()).isEqualTo("facture");
     assertThat(usageStore.find("eau-swde")).isPresent();
+  }
+
+  @Test
+  void createRedirectsToTheGivenReturnUrl() throws Exception {
+    mockMvc
+        .perform(
+            post("/rules")
+                .param("name", "Eau SWDE")
+                .param("typeId", "facture")
+                .param("contains", "swde")
+                .param("path", "divers/eau")
+                .param("returnUrl", "/somewhere"))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/somewhere"));
+  }
+
+  @Test
+  void createIgnoresAnUntrustedReturnUrlAndFallsBackToTheRulesList() throws Exception {
+    mockMvc
+        .perform(
+            post("/rules")
+                .param("name", "Eau SWDE")
+                .param("typeId", "facture")
+                .param("contains", "swde")
+                .param("path", "divers/eau")
+                .param("returnUrl", "//evil.example"))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/rules"));
+  }
+
+  @Test
+  void createWithAnEmptyNameRedisplaysTheFormWithTheErrorInsteadOfRedirecting() throws Exception {
+    mockMvc
+        .perform(post("/rules").param("name", "").param("typeId", "facture").param("path", "divers/eau"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("required")));
   }
 
   @Test
@@ -75,6 +112,17 @@ class RuleControllerTest {
         .andExpect(content().string(containsString("Unknown type")));
 
     assertThat(definitionsStore.current().rules()).isEmpty();
+  }
+
+  @Test
+  void editFormShowsTheRulesCurrentValues() throws Exception {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(new Type("facture", "Facture", List.of("facture"), true)),
+            List.of(new Rule("eau-swde", "Eau SWDE", "facture", new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, true))));
+
+    mockMvc.perform(get("/rules/eau-swde/edit")).andExpect(status().isOk()).andExpect(content().string(containsString("Eau SWDE")));
   }
 
   @Test

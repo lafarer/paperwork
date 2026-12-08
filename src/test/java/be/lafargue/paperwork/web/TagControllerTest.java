@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import be.lafargue.paperwork.core.definitions.ContainsExpression;
@@ -56,13 +57,47 @@ class TagControllerTest {
   void createsANewTagUnderAnExistingGenre() throws Exception {
     mockMvc
         .perform(post("/tags").param("name", "Rue de la Paix").param("genreId", "habitation").param("searchValues", "rue de la paix, bruxelles"))
-        .andExpect(status().isOk())
-        .andExpect(content().string(containsString("Rue de la Paix")));
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/tags"));
 
     Tag created = definitionsStore.current().tags().get(0);
     assertThat(created.id()).isEqualTo("rue-de-la-paix");
     assertThat(created.searchValues()).isEqualTo(new ContainsExpression(List.of(List.of("rue de la paix", "bruxelles"))));
     assertThat(usageStore.find("rue-de-la-paix")).isPresent();
+  }
+
+  @Test
+  void createRedirectsToTheGivenReturnUrl() throws Exception {
+    mockMvc
+        .perform(
+            post("/tags")
+                .param("name", "Rue de la Paix")
+                .param("genreId", "habitation")
+                .param("searchValues", "rue de la paix")
+                .param("returnUrl", "/somewhere"))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/somewhere"));
+  }
+
+  @Test
+  void createIgnoresAnUntrustedReturnUrlAndFallsBackToTheTagsList() throws Exception {
+    mockMvc
+        .perform(
+            post("/tags")
+                .param("name", "Rue de la Paix")
+                .param("genreId", "habitation")
+                .param("searchValues", "rue de la paix")
+                .param("returnUrl", "//evil.example"))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/tags"));
+  }
+
+  @Test
+  void createWithAnEmptyNameRedisplaysTheFormWithTheErrorInsteadOfRedirecting() throws Exception {
+    mockMvc
+        .perform(post("/tags").param("name", "").param("genreId", "habitation").param("searchValues", ""))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("required")));
   }
 
   @Test
@@ -73,6 +108,19 @@ class TagControllerTest {
         .andExpect(content().string(containsString("Unknown genre")));
 
     assertThat(definitionsStore.current().tags()).isEmpty();
+  }
+
+  @Test
+  void editFormShowsTheTagsCurrentValues() throws Exception {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(),
+            List.of(),
+            List.of(new Genre("habitation", "habitation", "#22c55e", true)),
+            List.of(new Tag("rue-de-la-paix", "Rue de la Paix", "habitation", new ContainsExpression(List.of(List.of("rue de la paix"))), true))));
+
+    mockMvc.perform(get("/tags/rue-de-la-paix/edit")).andExpect(status().isOk()).andExpect(content().string(containsString("Rue de la Paix")));
   }
 
   @Test

@@ -202,7 +202,8 @@ public class DefinitionManagementService {
     return rowsOf(definitionsStore.current().rules(), Rule::id);
   }
 
-  public void createRule(
+  /** Returns the generated id, so a caller that also needs to select this rule for a document (e.g. from the review) can do so. */
+  public String createRule(
       String name,
       String typeId,
       String containsInput,
@@ -232,6 +233,7 @@ public class DefinitionManagementService {
     updated.add(newRule);
     saveRules(definitions, updated);
     usageStore.recordCreation(id, Instant.now(clock));
+    return id;
   }
 
   public void updateRule(

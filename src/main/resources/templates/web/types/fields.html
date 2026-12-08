@@ -3,40 +3,13 @@
       xmlns:sl="https://shadleaf.dev/sl">
 <body>
 <!--/*
-  Shared between the review's quick create/edit-type dialog (web/inbox/preview.html) and the
-  /types admin page (web/types/list.html): same 2 fields either way.
-*/-->
-<sl:field-group th:fragment="typeFields(name, keywordsText)">
-    <sl:field>
-        <sl:field-label th:text="#{definitions_column_name}">Nom</sl:field-label>
-        <input class="input" type="text" name="name" required th:value="${name}" th:attr="placeholder=#{types_name_placeholder}"/>
-    </sl:field>
-    <sl:field>
-        <sl:field-label th:text="#{types_column_keywords}">Mots-clés</sl:field-label>
-        <input class="input" type="text" name="keywords" th:value="${keywordsText}" th:attr="placeholder=#{types_keywords_placeholder}"/>
-        <sl:field-description th:text="#{types_keywords_description}">Séparés par des virgules, l'un d'eux suffit.</sl:field-description>
-    </sl:field>
-</sl:field-group>
-
-<!--/*
-  Pilot for validation-as-you-type (sl:form th:validate): used only by the review's quick
-  create/edit-type dialog for now. Bound via th:field instead of the plain name="..." inputs
-  above. No th:object here: th:field="*{x}" needs a real model-attribute name to resolve the
-  BindStatus/errors (Spring looks it up as a request attribute by that exact name), so it must
-  come from an ancestor's th:object="${createTypeForm}" / "${editTypeForm}" - an aliased
-  fragment parameter does not work (Spring looks for a request attribute literally named after
-  the parameter, which does not exist). See web/inbox/preview.html's create/edit-type sl:form
-  and its createTypeFormFields/editTypeFormFields fragments (used by the /validate endpoints,
-  which have no such ancestor of their own).
-  idPrefix: the create and edit dialogs for the same document are both in the DOM at once (the
-  edit one just starts closed, same as every other sl:dialog here), each bound to its own object
-  but both with a "name" and a "keywords" property - without disambiguation, th:field="*{name}"
-  gives both an identical id="name", which is invalid HTML and makes each dialog's <label for>
-  point at whichever one is first in the document. sl:field's "for" prop overrides that id even
-  with th:field (despite what sl:field's own doc text says); the property name it binds to, and
-  so the validate-as-you-type wiring, is unaffected.
-  Once the pattern is extended to the /types admin page (which needs the same per-row treatment),
-  this converges with typeFields above and the duplication goes away.
+  Used by the dedicated /types create/edit screen (web/types/form.html), both for the page itself
+  and for the /types/validate, /types/{id}/validate validation-as-you-type responses. th:object
+  must name a real model attribute ("typeForm") for th:field's error lookup to work - Spring looks
+  it up as a request attribute by that exact name, so it must come from an ancestor's
+  th:object="${typeForm}", not an aliased fragment parameter. idPrefix disambiguates ids between
+  the create and edit screens, since both bind a "name" and a "keywords" property under the same
+  form attribute name.
 */-->
 <sl:field-group th:fragment="typeFormFields(idPrefix)">
     <sl:field th:field="*{name}" th:attr="for=${idPrefix} + '-name'">

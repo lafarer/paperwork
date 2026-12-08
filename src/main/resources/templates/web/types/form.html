@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sl="https://shadleaf.dev/sl"
+      th:replace="~{web/layout/main :: layout(title=~{::title}, pageTitle=${typeId == null} ? #{types_create} : ${typeName}, breadcrumb=~{::breadcrumb}, content=~{::main})}">
+<head>
+    <title th:text="#{app_title}">Paperwork</title>
+</head>
+<body>
+<th:block th:ref="breadcrumb">
+    <sl:breadcrumb-item>
+        <sl:breadcrumb-link th:href="@{/types}" th:text="#{types_title}">Types</sl:breadcrumb-link>
+    </sl:breadcrumb-item>
+    <sl:breadcrumb-separator/>
+    <sl:breadcrumb-item>
+        <sl:breadcrumb-page th:if="${typeId == null}" th:text="#{types_create}">Créer un type</sl:breadcrumb-page>
+        <sl:breadcrumb-page th:unless="${typeId == null}" th:text="${typeName}">Facture</sl:breadcrumb-page>
+    </sl:breadcrumb-item>
+</th:block>
+
+<main>
+    <sl:alert th:if="${formError != null}" variant="destructive">
+        <sl:alert-description th:text="${formError}">message</sl:alert-description>
+    </sl:alert>
+
+    <div th:replace="~{::typeFormFragment}"></div>
+</main>
+
+<th:block th:fragment="typeFormFragment">
+    <sl:form id="type-form" th:object="${typeForm}" method="post" th:action="${formAction}" th:validate="${validateUrl}">
+        <input type="hidden" name="returnUrl" th:value="${returnUrl}"/>
+        <input type="hidden" name="forSha256" th:if="${forSha256 != null}" th:value="${forSha256}"/>
+        <sl:card>
+            <sl:card-content>
+                <div th:replace="~{web/types/fields :: typeFormFields('type-form')}"></div>
+            </sl:card-content>
+            <sl:card-footer border>
+                <sl:button as="a" variant="outline" th:href="${returnUrl}" th:text="#{inbox_tag_cancel}">Annuler</sl:button>
+                <sl:button type="submit" th:text="#{definitions_action_save}">Enregistrer</sl:button>
+            </sl:card-footer>
+        </sl:card>
+    </sl:form>
+</th:block>
+</body>
+</html>

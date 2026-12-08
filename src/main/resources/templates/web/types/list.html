@@ -12,17 +12,10 @@
     </sl:breadcrumb-item>
 </th:block>
 <th:block th:ref="titleActions">
-    <sl:button command="show-modal" commandfor="create-type" th:text="#{types_create}">Créer un type</sl:button>
+    <sl:button as="a" th:href="@{/types/new(returnUrl='/types')}" th:text="#{types_create}">Créer un type</sl:button>
 </th:block>
 
 <main>
-    <sl:alert th:if="${createError != null}" variant="destructive">
-        <sl:alert-description th:text="${createError}">message</sl:alert-description>
-    </sl:alert>
-    <sl:alert th:if="${updateError != null}" variant="destructive">
-        <sl:alert-description th:text="${updateError}">message</sl:alert-description>
-    </sl:alert>
-
     <sl:empty th:if="${rows.isEmpty()}">
         <sl:empty-header>
             <sl:empty-title level="2" th:text="#{types_empty}">Aucun type pour l'instant.</sl:empty-title>
@@ -63,8 +56,9 @@
                     <sl:icon name="inbox"/>
                 </sl:button>
 
-                <sl:button type="button" size="icon-sm" variant="outline" command="show-modal"
-                           th:attr="commandfor='edit-type-' + ${item.row().definition().id()}, aria-label=#{definitions_action_edit}, title=#{definitions_action_edit}">
+                <sl:button as="a" size="icon-sm" variant="outline"
+                           th:href="@{/types/{id}/edit(id=${item.row().definition().id()}, returnUrl='/types')}"
+                           th:attr="aria-label=#{definitions_action_edit}, title=#{definitions_action_edit}">
                     <sl:icon name="pencil"/>
                 </sl:button>
 
@@ -82,35 +76,6 @@
                     <sl:icon name="trash-2"/>
                 </sl:button>
             </sl:card-footer>
-
-            <sl:dialog th:id="'edit-type-' + ${item.row().definition().id()}"
-                       th:open="${__${'editTypeDialogOpen_' + item.row().definition().id().replace('-', '_')}__}"
-                       th:attr="hx-get=@{'/types/' + ${item.row().definition().id()} + '/new'},
-                                hx-target='#edit-type-form-' + ${item.row().definition().id()}"
-                       hx-trigger="close" hx-swap="outerHTML">
-                <sl:dialog-header>
-                    <sl:dialog-title th:text="#{definitions_action_edit}">Modifier</sl:dialog-title>
-                </sl:dialog-header>
-                <sl:dialog-body>
-                    <sl:form th:id="'edit-type-form-' + ${item.row().definition().id()}"
-                             th:object="${__${'editTypeForm_' + item.row().definition().id().replace('-', '_')}__}"
-                             method="post"
-                             th:action="@{'/types/' + ${item.row().definition().id()} + '/update'}"
-                             th:validate="@{'/types/' + ${item.row().definition().id()} + '/validate'}">
-                        <div th:replace="~{web/types/fields :: typeFormFields('edit-type-' + ${item.row().definition().id()})}"></div>
-                    </sl:form>
-                </sl:dialog-body>
-                <sl:dialog-footer>
-                    <sl:button type="button" variant="outline" command="close"
-                               th:attr="commandfor='edit-type-' + ${item.row().definition().id()}"
-                               th:text="#{inbox_tag_cancel}">
-                        Annuler
-                    </sl:button>
-                    <sl:button type="submit" th:attr="form='edit-type-form-' + ${item.row().definition().id()}" th:text="#{definitions_action_save}">
-                        Enregistrer
-                    </sl:button>
-                </sl:dialog-footer>
-            </sl:dialog>
 
             <sl:alert-dialog th:id="|delete-type-${rowStat.index}|">
                 <sl:alert-dialog-header>
@@ -143,46 +108,6 @@
         </sl:card>
     </div>
 
-    <sl:dialog id="create-type" th:open="${createTypeDialogOpen}"
-               hx-get="/types/new" hx-trigger="close" hx-target="#create-type-form" hx-swap="outerHTML">
-        <sl:dialog-header>
-            <sl:dialog-title th:text="#{types_create}">Créer un type</sl:dialog-title>
-        </sl:dialog-header>
-        <sl:dialog-body>
-            <sl:form id="create-type-form" th:object="${createTypeForm}" method="post" th:action="@{/types}" th:validate="@{/types/validate}">
-                <div th:replace="~{web/types/fields :: typeFormFields('create-type')}"></div>
-            </sl:form>
-        </sl:dialog-body>
-        <sl:dialog-footer>
-            <sl:button type="button" variant="outline" command="close" commandfor="create-type" th:text="#{inbox_tag_cancel}">
-                Annuler
-            </sl:button>
-            <sl:button type="submit" form="create-type-form" th:text="#{definitions_action_save}">Enregistrer</sl:button>
-        </sl:dialog-footer>
-    </sl:dialog>
 </main>
-
-<!--/*
-  Rendered by /types/validate, /types/{id}/validate, /types/new and /types/{id}/new (validation-
-  as-you-type and the dialog reset on close - see web/inbox/preview.html's createTypeFormFields
-  for the full reasoning on why th:object needs a real, dynamically-named attribute here, resolved
-  through Thymeleaf's preprocessing (__${...}__). editTypeFormFields is generic (one row's id at a
-  time, via editFormAttrName/editFormIdPrefix/editFormActionUrl/editFormValidateUrl - see
-  TypeController's addEditFormUrls) rather than one fragment per row, since a row's id is only
-  known at request time. Kept outside <main> so it does not also render inline wherever the grid
-  itself renders (content=~{::main} would otherwise capture it a second time).
-*/-->
-<th:block th:fragment="createTypeFormFields">
-    <sl:form id="create-type-form" th:object="${createTypeForm}" method="post" th:action="@{/types}" th:validate="@{/types/validate}">
-        <div th:replace="~{web/types/fields :: typeFormFields('create-type')}"></div>
-    </sl:form>
-</th:block>
-
-<th:block th:fragment="editTypeFormFields">
-    <sl:form th:id="${editFormElementId}" th:object="${__${editFormAttrName}__}" method="post"
-             th:action="${editFormActionUrl}" th:validate="${editFormValidateUrl}">
-        <div th:replace="~{web/types/fields :: typeFormFields(${editFormIdPrefix})}"></div>
-    </sl:form>
-</th:block>
 </body>
 </html>

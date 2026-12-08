@@ -12,17 +12,10 @@
     </sl:breadcrumb-item>
 </th:block>
 <th:block th:ref="titleActions">
-    <sl:button command="show-modal" commandfor="create-tag" th:text="#{tags_create}">Créer un tag</sl:button>
+    <sl:button as="a" th:href="@{/tags/new(returnUrl='/tags')}" th:text="#{tags_create}">Créer un tag</sl:button>
 </th:block>
 
 <main>
-    <sl:alert th:if="${createError != null}" variant="destructive">
-        <sl:alert-description th:text="${createError}">message</sl:alert-description>
-    </sl:alert>
-    <sl:alert th:if="${updateError != null}" variant="destructive">
-        <sl:alert-description th:text="${updateError}">message</sl:alert-description>
-    </sl:alert>
-
     <sl:empty th:if="${rows.isEmpty()}">
         <sl:empty-header>
             <sl:empty-title level="2" th:text="#{tags_empty}">Aucun tag pour l'instant.</sl:empty-title>
@@ -67,8 +60,9 @@
                     <sl:icon name="inbox"/>
                 </sl:button>
 
-                <sl:button type="button" size="icon-sm" variant="outline" command="show-modal"
-                           th:attr="commandfor='edit-tag-' + ${item.definition().id()}, aria-label=#{definitions_action_edit}, title=#{definitions_action_edit}">
+                <sl:button as="a" size="icon-sm" variant="outline"
+                           th:href="@{/tags/{id}/edit(id=${item.definition().id()}, returnUrl='/tags')}"
+                           th:attr="aria-label=#{definitions_action_edit}, title=#{definitions_action_edit}">
                     <sl:icon name="pencil"/>
                 </sl:button>
 
@@ -86,38 +80,6 @@
                     <sl:icon name="trash-2"/>
                 </sl:button>
             </sl:card-footer>
-
-            <sl:dialog th:id="'edit-tag-' + ${item.definition().id()}"
-                       th:open="${__${'editTagDialogOpen_' + item.definition().id().replace('-', '_')}__}"
-                       th:attr="hx-get=@{'/tags/' + ${item.definition().id()} + '/new'},
-                                hx-target='#edit-tag-form-' + ${item.definition().id()}"
-                       hx-trigger="close" hx-swap="outerHTML">
-                <sl:dialog-header>
-                    <sl:dialog-title th:text="#{definitions_action_edit}">Modifier</sl:dialog-title>
-                </sl:dialog-header>
-                <sl:dialog-body>
-                    <sl:form th:id="'edit-tag-form-' + ${item.definition().id()}"
-                             th:object="${__${'editTagForm_' + item.definition().id().replace('-', '_')}__}"
-                             method="post"
-                             th:action="@{'/tags/' + ${item.definition().id()} + '/update'}"
-                             th:validate="@{'/tags/' + ${item.definition().id()} + '/validate'}">
-                        <div th:replace="~{web/tags/fields :: tagFormFields(
-                                'edit-tag-' + ${item.definition().id()},
-                                ${item.definition().searchValues().isAnyOfSingleTexts()},
-                                ${genres})}"></div>
-                    </sl:form>
-                </sl:dialog-body>
-                <sl:dialog-footer>
-                    <sl:button type="button" variant="outline" command="close"
-                               th:attr="commandfor='edit-tag-' + ${item.definition().id()}"
-                               th:text="#{inbox_tag_cancel}">
-                        Annuler
-                    </sl:button>
-                    <sl:button type="submit" th:attr="form='edit-tag-form-' + ${item.definition().id()}" th:text="#{definitions_action_save}">
-                        Enregistrer
-                    </sl:button>
-                </sl:dialog-footer>
-            </sl:dialog>
 
             <sl:alert-dialog th:id="|delete-tag-${rowStat.index}|" size="sm">
                 <sl:alert-dialog-header>
@@ -139,43 +101,6 @@
         </sl:card>
     </div>
 
-    <sl:dialog id="create-tag" th:open="${createTagDialogOpen}"
-               hx-get="/tags/new" hx-trigger="close" hx-target="#create-tag-form" hx-swap="outerHTML">
-        <sl:dialog-header>
-            <sl:dialog-title th:text="#{tags_create}">Créer un tag</sl:dialog-title>
-        </sl:dialog-header>
-        <sl:dialog-body>
-            <sl:form id="create-tag-form" th:object="${createTagForm}" method="post" th:action="@{/tags}" th:validate="@{/tags/validate}">
-                <div th:replace="~{web/tags/fields :: tagFormFields('create-tag', false, ${genres})}"></div>
-            </sl:form>
-        </sl:dialog-body>
-        <sl:dialog-footer>
-            <sl:button type="button" variant="outline" command="close" commandfor="create-tag" th:text="#{inbox_tag_cancel}">
-                Annuler
-            </sl:button>
-            <sl:button type="submit" form="create-tag-form" th:text="#{definitions_action_save}">Enregistrer</sl:button>
-        </sl:dialog-footer>
-    </sl:dialog>
 </main>
-
-<!--/*
-  Rendered by /tags/validate, /tags/{id}/validate, /tags/new and /tags/{id}/new - same reasoning
-  as web/types/list.html's createTypeFormFields/editTypeFormFields. editFormSearchValuesMatchAny
-  is set by the controller (TagController's freshUpdate/validateUpdate); createTagFormFields
-  hardcodes false, like the review's createTagForm dialog does, since a fresh/invalid create has
-  nothing else to default to.
-*/-->
-<th:block th:fragment="createTagFormFields">
-    <sl:form id="create-tag-form" th:object="${createTagForm}" method="post" th:action="@{/tags}" th:validate="@{/tags/validate}">
-        <div th:replace="~{web/tags/fields :: tagFormFields('create-tag', false, ${genres})}"></div>
-    </sl:form>
-</th:block>
-
-<th:block th:fragment="editTagFormFields">
-    <sl:form th:id="${editFormElementId}" th:object="${__${editFormAttrName}__}" method="post"
-             th:action="${editFormActionUrl}" th:validate="${editFormValidateUrl}">
-        <div th:replace="~{web/tags/fields :: tagFormFields(${editFormIdPrefix}, ${editFormSearchValuesMatchAny}, ${genres})}"></div>
-    </sl:form>
-</th:block>
 </body>
 </html>

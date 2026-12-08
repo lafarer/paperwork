@@ -4,6 +4,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import be.lafargue.paperwork.core.definitions.Definitions;
@@ -43,10 +44,41 @@ class TypeControllerTest {
   void createsANewType() throws Exception {
     mockMvc
         .perform(post("/types").param("name", "Facture").param("keywords", "facture, invoice"))
-        .andExpect(status().isOk())
-        .andExpect(content().string(containsString("Facture")));
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/types"));
 
     assertCreated();
+  }
+
+  @Test
+  void createRedirectsToTheGivenReturnUrl() throws Exception {
+    mockMvc
+        .perform(post("/types").param("name", "Facture").param("keywords", "facture").param("returnUrl", "/somewhere"))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/somewhere"));
+  }
+
+  @Test
+  void createIgnoresAnUntrustedReturnUrlAndFallsBackToTheTypesList() throws Exception {
+    mockMvc
+        .perform(post("/types").param("name", "Facture").param("keywords", "facture").param("returnUrl", "//evil.example"))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/types"));
+  }
+
+  @Test
+  void createWithAnEmptyNameRedisplaysTheFormWithTheErrorInsteadOfRedirecting() throws Exception {
+    mockMvc
+        .perform(post("/types").param("name", "").param("keywords", ""))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("required")));
+  }
+
+  @Test
+  void editFormShowsTheTypesCurrentValues() throws Exception {
+    definitionsStore.save(new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture"), true))));
+
+    mockMvc.perform(get("/types/facture/edit")).andExpect(status().isOk()).andExpect(content().string(containsString("Facture")));
   }
 
   private void assertCreated() {

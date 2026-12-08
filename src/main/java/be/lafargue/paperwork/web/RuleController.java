@@ -35,119 +35,137 @@ public class RuleController {
     return "web/rules/list";
   }
 
+  @GetMapping("/rules/new")
+  public String createForm(
+      @RequestParam(required = false) String returnUrl, @RequestParam(required = false) String forSha256, Model model) {
+    model.addAttribute("ruleForm", new RuleForm("", "", ""));
+    addContainsFields(model, "", false, "", "", null);
+    addFormContext(model, null, null, ReturnUrl.resolve(returnUrl, "/rules"), forSha256);
+    return "web/rules/form";
+  }
+
+  @GetMapping("/rules/{id}/edit")
+  public String editForm(
+      @PathVariable String id,
+      @RequestParam(required = false) String returnUrl,
+      @RequestParam(required = false) String forSha256,
+      Model model) {
+    Rule current = ruleOf(id);
+    model.addAttribute("ruleForm", new RuleForm(current.name(), current.typeId(), current.path()));
+    addContainsFields(
+        model,
+        current.contains() != null ? String.join(", ", current.contains().flattenedTexts()) : "",
+        current.contains() != null && current.contains().isAnyOfSingleTexts(),
+        current.fileName(),
+        current.preferredDateLabel(),
+        current.requestedGenres());
+    addFormContext(model, id, current.name(), ReturnUrl.resolve(returnUrl, "/rules"), forSha256);
+    return "web/rules/form";
+  }
+
   @PostMapping("/rules")
   public String create(
-      @Valid @ModelAttribute("createRuleForm") RuleForm createRuleForm,
+      @Valid @ModelAttribute("ruleForm") RuleForm ruleForm,
       BindingResult bindingResult,
       @RequestParam(required = false) String contains,
       @RequestParam(defaultValue = "all") String containsMode,
       @RequestParam(required = false) String fileName,
       @RequestParam(required = false) String preferredDateLabel,
       @RequestParam(required = false) List<String> requestedGenreIds,
+      @RequestParam(required = false) String returnUrl,
+      @RequestParam(required = false) String forSha256,
       Model model) {
+    String resolvedReturnUrl = ReturnUrl.resolve(returnUrl, "/rules");
     if (bindingResult.hasErrors()) {
-      model.addAttribute("createRuleDialogOpen", true);
-    } else {
-      try {
-        definitions.createRule(
-            createRuleForm.name(),
-            createRuleForm.typeId(),
-            contains,
-            "any".equals(containsMode),
-            createRuleForm.path(),
-            fileName,
-            preferredDateLabel,
-            requestedGenreIds);
-      } catch (IllegalArgumentException e) {
-        model.addAttribute("createError", e.getMessage());
-        model.addAttribute("createRuleDialogOpen", true);
-      } catch (IOException e) {
-        log.warn("Could not save the new rule", e);
-        model.addAttribute("createError", "Could not save the rule, please try again.");
-        model.addAttribute("createRuleDialogOpen", true);
-      }
+      addContainsFields(model, contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedGenreIds);
+      addFormContext(model, null, null, resolvedReturnUrl, forSha256);
+      return "web/rules/form";
     }
-    addRows(model);
-    return "web/rules/list";
+    try {
+      String createdId =
+          definitions.createRule(
+              ruleForm.name(), ruleForm.typeId(), contains, "any".equals(containsMode), ruleForm.path(), fileName, preferredDateLabel, requestedGenreIds);
+      if (forSha256 != null) {
+        reviewService.chooseRule(forSha256, createdId);
+      }
+    } catch (IllegalArgumentException e) {
+      model.addAttribute("formError", e.getMessage());
+      addContainsFields(model, contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedGenreIds);
+      addFormContext(model, null, null, resolvedReturnUrl, forSha256);
+      return "web/rules/form";
+    } catch (IOException e) {
+      log.warn("Could not save the new rule", e);
+      model.addAttribute("formError", "Could not save the rule, please try again.");
+      addContainsFields(model, contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedGenreIds);
+      addFormContext(model, null, null, resolvedReturnUrl, forSha256);
+      return "web/rules/form";
+    }
+    return "redirect:" + resolvedReturnUrl;
   }
 
   @PostMapping("/rules/validate")
-  public String validateCreate(@Valid @ModelAttribute("createRuleForm") RuleForm createRuleForm, BindingResult bindingResult, Model model) {
-    model.addAttribute("types", definitions.allTypes());
-    model.addAttribute("genres", definitions.allGenres());
-    return "web/rules/list :: createRuleFormFields";
-  }
-
-  /** Cancel's reset for the create dialog, fetched when it closes: see TypeController's freshCreate for why. */
-  @GetMapping("/rules/new")
-  public String freshCreate(Model model) {
-    model.addAttribute("createRuleForm", new RuleForm("", "", ""));
-    model.addAttribute("types", definitions.allTypes());
-    model.addAttribute("genres", definitions.allGenres());
-    return "web/rules/list :: createRuleFormFields";
+  public String validateCreate(
+      @Valid @ModelAttribute("ruleForm") RuleForm ruleForm,
+      BindingResult bindingResult,
+      @RequestParam(required = false) String returnUrl,
+      @RequestParam(required = false) String forSha256,
+      Model model) {
+    addContainsFields(model, "", false, "", "", null);
+    addFormContext(model, null, null, ReturnUrl.resolve(returnUrl, "/rules"), forSha256);
+    return "web/rules/form :: ruleFormFragment";
   }
 
   @PostMapping("/rules/{id}/update")
   public String update(
       @PathVariable String id,
-      @Valid @ModelAttribute("editRuleForm") RuleForm editRuleForm,
+      @Valid @ModelAttribute("ruleForm") RuleForm ruleForm,
       BindingResult bindingResult,
       @RequestParam(required = false) String contains,
       @RequestParam(defaultValue = "all") String containsMode,
       @RequestParam(required = false) String fileName,
       @RequestParam(required = false) String preferredDateLabel,
       @RequestParam(required = false) List<String> requestedGenreIds,
+      @RequestParam(required = false) String returnUrl,
+      @RequestParam(required = false) String forSha256,
       Model model) {
+    String resolvedReturnUrl = ReturnUrl.resolve(returnUrl, "/rules");
     if (bindingResult.hasErrors()) {
-      putForm(model, editFormAttrName(id), editRuleForm, bindingResult);
-      model.addAttribute(editDialogOpenAttrName(id), true);
-    } else {
-      try {
-        definitions.updateRule(
-            id,
-            editRuleForm.name(),
-            editRuleForm.typeId(),
-            contains,
-            "any".equals(containsMode),
-            editRuleForm.path(),
-            fileName,
-            preferredDateLabel,
-            requestedGenreIds);
-      } catch (IllegalArgumentException e) {
-        model.addAttribute("updateError", e.getMessage());
-        putForm(model, editFormAttrName(id), editRuleForm, null);
-        model.addAttribute(editDialogOpenAttrName(id), true);
-      } catch (IOException e) {
-        log.warn("Could not update the rule {}", id, e);
-        model.addAttribute("updateError", "Could not save the rule, please try again.");
-        putForm(model, editFormAttrName(id), editRuleForm, null);
-        model.addAttribute(editDialogOpenAttrName(id), true);
-      }
+      addContainsFields(model, contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedGenreIds);
+      addFormContext(model, id, ruleOf(id).name(), resolvedReturnUrl, forSha256);
+      return "web/rules/form";
     }
-    addRows(model);
-    return "web/rules/list";
+    try {
+      definitions.updateRule(
+          id, ruleForm.name(), ruleForm.typeId(), contains, "any".equals(containsMode), ruleForm.path(), fileName, preferredDateLabel, requestedGenreIds);
+      if (forSha256 != null) {
+        reviewService.chooseRule(forSha256, id);
+      }
+    } catch (IllegalArgumentException e) {
+      model.addAttribute("formError", e.getMessage());
+      addContainsFields(model, contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedGenreIds);
+      addFormContext(model, id, ruleOf(id).name(), resolvedReturnUrl, forSha256);
+      return "web/rules/form";
+    } catch (IOException e) {
+      log.warn("Could not update the rule {}", id, e);
+      model.addAttribute("formError", "Could not save the rule, please try again.");
+      addContainsFields(model, contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedGenreIds);
+      addFormContext(model, id, ruleOf(id).name(), resolvedReturnUrl, forSha256);
+      return "web/rules/form";
+    }
+    return "redirect:" + resolvedReturnUrl;
   }
 
   @PostMapping("/rules/{id}/validate")
   public String validateUpdate(
-      @PathVariable String id, @Valid @ModelAttribute("editRuleForm") RuleForm editRuleForm, BindingResult bindingResult, Model model) {
-    putForm(model, editFormAttrName(id), editRuleForm, bindingResult);
-    addEditFormUrls(model, id);
-    model.addAttribute("types", definitions.allTypes());
-    model.addAttribute("genres", definitions.allGenres());
-    return "web/rules/list :: editRuleFormFields";
-  }
-
-  /** Cancel's reset for a row's edit dialog, fetched when it closes: back to the rule's current (persisted) values. */
-  @GetMapping("/rules/{id}/new")
-  public String freshUpdate(@PathVariable String id, Model model) {
-    Rule current = ruleOf(id);
-    model.addAttribute(editFormAttrName(id), new RuleForm(current.name(), current.typeId(), current.path()));
-    model.addAttribute("editFormSelectedRule", current);
-    addEditFormUrls(model, id);
-    model.addAttribute("types", definitions.allTypes());
-    model.addAttribute("genres", definitions.allGenres());
-    return "web/rules/list :: editRuleFormFields";
+      @PathVariable String id,
+      @Valid @ModelAttribute("ruleForm") RuleForm ruleForm,
+      BindingResult bindingResult,
+      @RequestParam(required = false) String returnUrl,
+      @RequestParam(required = false) String forSha256,
+      Model model) {
+    addContainsFields(model, "", false, "", "", null);
+    addFormContext(model, id, ruleOf(id).name(), ReturnUrl.resolve(returnUrl, "/rules"), forSha256);
+    return "web/rules/form :: ruleFormFragment";
   }
 
   @PostMapping("/rules/{id}/active")
@@ -176,29 +194,26 @@ public class RuleController {
     return definitions.listRules().stream().map(DefinitionRow::definition).filter(rule -> rule.id().equals(id)).findFirst().orElseThrow();
   }
 
-  private void addEditFormUrls(Model model, String id) {
-    model.addAttribute("editFormAttrName", editFormAttrName(id));
-    model.addAttribute("editFormElementId", "edit-rule-form-" + id);
-    model.addAttribute("editFormIdPrefix", "edit-rule-" + id);
-    model.addAttribute("editFormActionUrl", "/rules/" + id + "/update");
-    model.addAttribute("editFormValidateUrl", "/rules/" + id + "/validate");
+  /** Common model attributes for the dedicated create/edit screen and its live-validation fragment. */
+  private void addFormContext(Model model, String ruleId, String ruleName, String returnUrl, String forSha256) {
+    model.addAttribute("ruleId", ruleId);
+    model.addAttribute("ruleName", ruleName);
+    model.addAttribute("returnUrl", returnUrl);
+    model.addAttribute("forSha256", forSha256);
+    model.addAttribute("formAction", ruleId == null ? "/rules" : "/rules/" + ruleId + "/update");
+    model.addAttribute("validateUrl", ruleId == null ? "/rules/validate" : "/rules/" + ruleId + "/validate");
+    model.addAttribute("types", definitions.allTypes());
+    model.addAttribute("genres", definitions.allGenres());
   }
 
-  /** A per-row model attribute name - see TypeController's editFormAttrName/DefinitionIds for why it must be sanitized. */
-  private static String editFormAttrName(String id) {
-    return "editRuleForm_" + DefinitionIds.asAttributeSuffix(id);
-  }
-
-  private static String editDialogOpenAttrName(String id) {
-    return "editRuleDialogOpen_" + DefinitionIds.asAttributeSuffix(id);
-  }
-
-  /** See TypeController's putForm: registers form and its BindingResult under the same dynamic attribute name. */
-  private void putForm(Model model, String attrName, RuleForm form, BindingResult bindingResult) {
-    model.addAttribute(attrName, form);
-    if (bindingResult != null) {
-      model.addAttribute(BindingResult.MODEL_KEY_PREFIX + attrName, bindingResult);
-    }
+  /** The rule fields not covered by RuleForm (name/typeId/path), rendered by web/rules/fields.html's ruleFormFields. */
+  private void addContainsFields(
+      Model model, String containsText, boolean containsMatchAny, String fileName, String preferredDateLabel, List<String> requestedGenreIds) {
+    model.addAttribute("containsText", containsText);
+    model.addAttribute("containsMatchAny", containsMatchAny);
+    model.addAttribute("fileName", fileName);
+    model.addAttribute("preferredDateLabel", preferredDateLabel);
+    model.addAttribute("requestedGenreIds", requestedGenreIds);
   }
 
   private void addRows(Model model) {
@@ -208,20 +223,5 @@ public class RuleController {
     model.addAttribute("genres", definitions.allGenres());
     model.addAttribute("typeNameById", definitions.allTypes().stream().collect(Collectors.toMap(Type::id, Type::name)));
     model.addAttribute("ruleCountsInInbox", reviewService.ruleCountsInInbox());
-    if (!model.containsAttribute("createRuleForm")) {
-      model.addAttribute("createRuleForm", new RuleForm("", "", ""));
-    }
-    if (!model.containsAttribute("createRuleDialogOpen")) {
-      model.addAttribute("createRuleDialogOpen", false);
-    }
-    for (DefinitionRow<Rule> row : rows) {
-      String id = row.definition().id();
-      if (!model.containsAttribute(editFormAttrName(id))) {
-        model.addAttribute(editFormAttrName(id), new RuleForm(row.definition().name(), row.definition().typeId(), row.definition().path()));
-      }
-      if (!model.containsAttribute(editDialogOpenAttrName(id))) {
-        model.addAttribute(editDialogOpenAttrName(id), false);
-      }
-    }
   }
 }

@@ -31,70 +31,85 @@ public class GenreController {
     return "web/genres/list";
   }
 
+  @GetMapping("/genres/new")
+  public String createForm(@RequestParam(required = false) String returnUrl, Model model) {
+    model.addAttribute("genreForm", new GenreForm("", "#3b82f6"));
+    addFormContext(model, null, null, ReturnUrl.resolve(returnUrl, "/genres"));
+    return "web/genres/form";
+  }
+
+  @GetMapping("/genres/{id}/edit")
+  public String editForm(@PathVariable String id, @RequestParam(required = false) String returnUrl, Model model) {
+    Genre current = genreOf(id);
+    model.addAttribute("genreForm", new GenreForm(current.name(), current.color()));
+    addFormContext(model, id, current.name(), ReturnUrl.resolve(returnUrl, "/genres"));
+    return "web/genres/form";
+  }
+
   @PostMapping("/genres")
-  public String create(@Valid @ModelAttribute("createGenreForm") GenreForm createGenreForm, BindingResult bindingResult, Model model) {
+  public String create(
+      @Valid @ModelAttribute("genreForm") GenreForm genreForm,
+      BindingResult bindingResult,
+      @RequestParam(required = false) String returnUrl,
+      Model model) {
+    String resolvedReturnUrl = ReturnUrl.resolve(returnUrl, "/genres");
     if (bindingResult.hasErrors()) {
-      model.addAttribute("createGenreDialogOpen", true);
-    } else {
-      try {
-        definitions.createGenre(createGenreForm.name(), createGenreForm.color());
-      } catch (IOException e) {
-        log.warn("Could not save the new genre", e);
-        model.addAttribute("createError", "Could not save the genre, please try again.");
-        model.addAttribute("createGenreDialogOpen", true);
-      }
+      addFormContext(model, null, null, resolvedReturnUrl);
+      return "web/genres/form";
     }
-    addRows(model);
-    return "web/genres/list";
+    try {
+      definitions.createGenre(genreForm.name(), genreForm.color());
+    } catch (IOException e) {
+      log.warn("Could not save the new genre", e);
+      model.addAttribute("formError", "Could not save the genre, please try again.");
+      addFormContext(model, null, null, resolvedReturnUrl);
+      return "web/genres/form";
+    }
+    return "redirect:" + resolvedReturnUrl;
   }
 
   @PostMapping("/genres/validate")
-  public String validateCreate(@Valid @ModelAttribute("createGenreForm") GenreForm createGenreForm, BindingResult bindingResult) {
-    return "web/genres/list :: createGenreFormFields";
-  }
-
-  /** Cancel's reset for the create dialog, fetched when it closes: see TypeController's freshCreate for why. */
-  @GetMapping("/genres/new")
-  public String freshCreate(Model model) {
-    model.addAttribute("createGenreForm", new GenreForm("", "#3b82f6"));
-    return "web/genres/list :: createGenreFormFields";
+  public String validateCreate(
+      @Valid @ModelAttribute("genreForm") GenreForm genreForm,
+      BindingResult bindingResult,
+      @RequestParam(required = false) String returnUrl,
+      Model model) {
+    addFormContext(model, null, null, ReturnUrl.resolve(returnUrl, "/genres"));
+    return "web/genres/form :: genreFormFragment";
   }
 
   @PostMapping("/genres/{id}/update")
   public String update(
-      @PathVariable String id, @Valid @ModelAttribute("editGenreForm") GenreForm editGenreForm, BindingResult bindingResult, Model model) {
+      @PathVariable String id,
+      @Valid @ModelAttribute("genreForm") GenreForm genreForm,
+      BindingResult bindingResult,
+      @RequestParam(required = false) String returnUrl,
+      Model model) {
+    String resolvedReturnUrl = ReturnUrl.resolve(returnUrl, "/genres");
     if (bindingResult.hasErrors()) {
-      putForm(model, editFormAttrName(id), editGenreForm, bindingResult);
-      model.addAttribute(editDialogOpenAttrName(id), true);
-    } else {
-      try {
-        definitions.updateGenre(id, editGenreForm.name(), editGenreForm.color());
-      } catch (IOException e) {
-        log.warn("Could not update the genre {}", id, e);
-        model.addAttribute("updateError", "Could not save the genre, please try again.");
-        putForm(model, editFormAttrName(id), editGenreForm, null);
-        model.addAttribute(editDialogOpenAttrName(id), true);
-      }
+      addFormContext(model, id, genreOf(id).name(), resolvedReturnUrl);
+      return "web/genres/form";
     }
-    addRows(model);
-    return "web/genres/list";
+    try {
+      definitions.updateGenre(id, genreForm.name(), genreForm.color());
+    } catch (IOException e) {
+      log.warn("Could not update the genre {}", id, e);
+      model.addAttribute("formError", "Could not save the genre, please try again.");
+      addFormContext(model, id, genreOf(id).name(), resolvedReturnUrl);
+      return "web/genres/form";
+    }
+    return "redirect:" + resolvedReturnUrl;
   }
 
   @PostMapping("/genres/{id}/validate")
   public String validateUpdate(
-      @PathVariable String id, @Valid @ModelAttribute("editGenreForm") GenreForm editGenreForm, BindingResult bindingResult, Model model) {
-    putForm(model, editFormAttrName(id), editGenreForm, bindingResult);
-    addEditFormUrls(model, id);
-    return "web/genres/list :: editGenreFormFields";
-  }
-
-  /** Cancel's reset for a row's edit dialog, fetched when it closes: back to the genre's current (persisted) values. */
-  @GetMapping("/genres/{id}/new")
-  public String freshUpdate(@PathVariable String id, Model model) {
-    Genre current = genreOf(id);
-    model.addAttribute(editFormAttrName(id), new GenreForm(current.name(), current.color()));
-    addEditFormUrls(model, id);
-    return "web/genres/list :: editGenreFormFields";
+      @PathVariable String id,
+      @Valid @ModelAttribute("genreForm") GenreForm genreForm,
+      BindingResult bindingResult,
+      @RequestParam(required = false) String returnUrl,
+      Model model) {
+    addFormContext(model, id, genreOf(id).name(), ReturnUrl.resolve(returnUrl, "/genres"));
+    return "web/genres/form :: genreFormFragment";
   }
 
   @PostMapping("/genres/{id}/active")
@@ -127,29 +142,13 @@ public class GenreController {
         .orElseThrow();
   }
 
-  private void addEditFormUrls(Model model, String id) {
-    model.addAttribute("editFormAttrName", editFormAttrName(id));
-    model.addAttribute("editFormElementId", "edit-genre-form-" + id);
-    model.addAttribute("editFormIdPrefix", "edit-genre-" + id);
-    model.addAttribute("editFormActionUrl", "/genres/" + id + "/update");
-    model.addAttribute("editFormValidateUrl", "/genres/" + id + "/validate");
-  }
-
-  /** A per-row model attribute name - see TypeController's editFormAttrName/DefinitionIds for why it must be sanitized. */
-  private static String editFormAttrName(String id) {
-    return "editGenreForm_" + DefinitionIds.asAttributeSuffix(id);
-  }
-
-  private static String editDialogOpenAttrName(String id) {
-    return "editGenreDialogOpen_" + DefinitionIds.asAttributeSuffix(id);
-  }
-
-  /** See TypeController's putForm: registers form and its BindingResult under the same dynamic attribute name. */
-  private void putForm(Model model, String attrName, GenreForm form, BindingResult bindingResult) {
-    model.addAttribute(attrName, form);
-    if (bindingResult != null) {
-      model.addAttribute(BindingResult.MODEL_KEY_PREFIX + attrName, bindingResult);
-    }
+  /** Common model attributes for the dedicated create/edit screen and its live-validation fragment. */
+  private void addFormContext(Model model, String genreId, String genreName, String returnUrl) {
+    model.addAttribute("genreId", genreId);
+    model.addAttribute("genreName", genreName);
+    model.addAttribute("returnUrl", returnUrl);
+    model.addAttribute("formAction", genreId == null ? "/genres" : "/genres/" + genreId + "/update");
+    model.addAttribute("validateUrl", genreId == null ? "/genres/validate" : "/genres/" + genreId + "/validate");
   }
 
   private void addRows(Model model) {
@@ -163,20 +162,5 @@ public class GenreController {
                         definitions.rulesCitingGenre(row.definition().id())))
             .toList();
     model.addAttribute("rows", rows);
-    if (!model.containsAttribute("createGenreForm")) {
-      model.addAttribute("createGenreForm", new GenreForm("", "#3b82f6"));
-    }
-    if (!model.containsAttribute("createGenreDialogOpen")) {
-      model.addAttribute("createGenreDialogOpen", false);
-    }
-    for (GenreAdminRow row : rows) {
-      String id = row.row().definition().id();
-      if (!model.containsAttribute(editFormAttrName(id))) {
-        model.addAttribute(editFormAttrName(id), new GenreForm(row.row().definition().name(), row.row().definition().color()));
-      }
-      if (!model.containsAttribute(editDialogOpenAttrName(id))) {
-        model.addAttribute(editDialogOpenAttrName(id), false);
-      }
-    }
   }
 }

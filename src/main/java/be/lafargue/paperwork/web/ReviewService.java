@@ -18,7 +18,6 @@ import be.lafargue.paperwork.core.detection.UserChoices;
 import be.lafargue.paperwork.core.naming.NameTemplate;
 import be.lafargue.paperwork.core.naming.Slugifier;
 import be.lafargue.paperwork.core.text.ExtractedText;
-import be.lafargue.paperwork.core.text.PhraseMatcher;
 import be.lafargue.paperwork.core.text.Rectangle;
 import be.lafargue.paperwork.core.text.TextPosition;
 import be.lafargue.paperwork.storage.Analysis;
@@ -352,31 +351,6 @@ public class ReviewService {
     return chooseType(sha256, typeName);
   }
 
-  /** Whether a draft rule's "contient" condition matches this document and how many others in the inbox. */
-  public RuleTestResult testRule(String sha256, String containsInput, boolean containsMatchAny) {
-    ContainsExpression contains = parseOptionalContains(containsInput, containsMatchAny);
-
-    boolean matchesCurrent =
-        analysisStore
-            .find(sha256)
-            .map(Analysis::extractedText)
-            .map(text -> contains == null || contains.matches(PhraseMatcher.pad(text.normalizedText())))
-            .orElse(false);
-
-    // Without a selected type yet, there is no "other documents of the same type" group to count.
-    String typeName = propositionFor(sha256).selectedType();
-    long otherMatches =
-        typeName == null
-            ? 0
-            : analysisStore.findAll().stream()
-                .filter(a -> a.status() == Analysis.Status.EXTRACTED && !a.sha256().equals(sha256))
-                .filter(a -> typeName.equals(typeNameOf(a, definitionsStore.current())))
-                .filter(a -> contains == null || contains.matches(PhraseMatcher.pad(a.extractedText().normalizedText())))
-                .count();
-
-    return new RuleTestResult(matchesCurrent, (int) otherMatches);
-  }
-
   /** Creates a rule with the chosen type, prefilled with the document's own type when it has one, and selects it for this document. */
   public Proposition createRule(
       String sha256,
@@ -458,11 +432,6 @@ public class ReviewService {
 
   private Analysis analysisOf(String sha256) {
     return analysisStore.find(sha256).orElseThrow(() -> new NoSuchElementException("No analysis for " + sha256));
-  }
-
-  private String typeNameOf(Analysis analysis, Definitions definitions) {
-    UserChoices choices = Optional.ofNullable(analysis.userChoices()).orElse(UserChoices.NONE);
-    return Detector.detect(analysis.extractedText(), definitions, choices, LocalDate.now(clock)).selectedType();
   }
 
   /**

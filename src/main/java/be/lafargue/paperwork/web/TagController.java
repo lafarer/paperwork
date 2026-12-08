@@ -34,92 +34,135 @@ public class TagController {
     return "web/tags/list";
   }
 
+  @GetMapping("/tags/new")
+  public String createForm(
+      @RequestParam(required = false) String returnUrl,
+      @RequestParam(required = false) String forSha256,
+      @RequestParam(required = false) String genreId,
+      Model model) {
+    model.addAttribute("tagForm", new TagForm("", genreId == null ? "" : genreId, ""));
+    model.addAttribute("searchValuesMatchAny", false);
+    model.addAttribute("genres", definitions.allGenres());
+    addFormContext(model, null, null, ReturnUrl.resolve(returnUrl, "/tags"), forSha256);
+    return "web/tags/form";
+  }
+
+  @GetMapping("/tags/{id}/edit")
+  public String editForm(
+      @PathVariable String id,
+      @RequestParam(required = false) String returnUrl,
+      @RequestParam(required = false) String forSha256,
+      Model model) {
+    Tag current = tagOf(id);
+    model.addAttribute("tagForm", new TagForm(current.name(), current.genreId(), String.join(", ", current.searchValues().flattenedTexts())));
+    model.addAttribute("searchValuesMatchAny", current.searchValues().isAnyOfSingleTexts());
+    model.addAttribute("genres", definitions.allGenres());
+    addFormContext(model, id, current.name(), ReturnUrl.resolve(returnUrl, "/tags"), forSha256);
+    return "web/tags/form";
+  }
+
   @PostMapping("/tags")
   public String create(
-      @Valid @ModelAttribute("createTagForm") TagForm createTagForm,
+      @Valid @ModelAttribute("tagForm") TagForm tagForm,
       BindingResult bindingResult,
       @RequestParam(defaultValue = "all") String searchValuesMode,
+      @RequestParam(required = false) String returnUrl,
+      @RequestParam(required = false) String forSha256,
       Model model) {
+    String resolvedReturnUrl = ReturnUrl.resolve(returnUrl, "/tags");
+    boolean searchValuesMatchAny = "any".equals(searchValuesMode);
     if (bindingResult.hasErrors()) {
-      model.addAttribute("createTagDialogOpen", true);
-    } else {
-      try {
-        definitions.createTag(createTagForm.name(), createTagForm.genreId(), createTagForm.searchValues(), "any".equals(searchValuesMode));
-      } catch (IllegalArgumentException e) {
-        model.addAttribute("createError", e.getMessage());
-        model.addAttribute("createTagDialogOpen", true);
-      } catch (IOException e) {
-        log.warn("Could not save the new tag", e);
-        model.addAttribute("createError", "Could not save the tag, please try again.");
-        model.addAttribute("createTagDialogOpen", true);
-      }
+      model.addAttribute("searchValuesMatchAny", searchValuesMatchAny);
+      model.addAttribute("genres", definitions.allGenres());
+      addFormContext(model, null, null, resolvedReturnUrl, forSha256);
+      return "web/tags/form";
     }
-    addRows(model);
-    return "web/tags/list";
+    try {
+      definitions.createTag(tagForm.name(), tagForm.genreId(), tagForm.searchValues(), searchValuesMatchAny);
+      if (forSha256 != null) {
+        reviewService.chooseTag(forSha256, tagForm.genreId(), tagForm.name());
+      }
+    } catch (IllegalArgumentException e) {
+      model.addAttribute("formError", e.getMessage());
+      model.addAttribute("searchValuesMatchAny", searchValuesMatchAny);
+      model.addAttribute("genres", definitions.allGenres());
+      addFormContext(model, null, null, resolvedReturnUrl, forSha256);
+      return "web/tags/form";
+    } catch (IOException e) {
+      log.warn("Could not save the new tag", e);
+      model.addAttribute("formError", "Could not save the tag, please try again.");
+      model.addAttribute("searchValuesMatchAny", searchValuesMatchAny);
+      model.addAttribute("genres", definitions.allGenres());
+      addFormContext(model, null, null, resolvedReturnUrl, forSha256);
+      return "web/tags/form";
+    }
+    return "redirect:" + resolvedReturnUrl;
   }
 
   @PostMapping("/tags/validate")
-  public String validateCreate(@Valid @ModelAttribute("createTagForm") TagForm createTagForm, BindingResult bindingResult, Model model) {
+  public String validateCreate(
+      @Valid @ModelAttribute("tagForm") TagForm tagForm,
+      BindingResult bindingResult,
+      @RequestParam(required = false) String returnUrl,
+      @RequestParam(required = false) String forSha256,
+      Model model) {
+    model.addAttribute("searchValuesMatchAny", false);
     model.addAttribute("genres", definitions.allGenres());
-    return "web/tags/list :: createTagFormFields";
-  }
-
-  /** Cancel's reset for the create dialog, fetched when it closes: see TypeController's freshCreate for why. */
-  @GetMapping("/tags/new")
-  public String freshCreate(Model model) {
-    model.addAttribute("createTagForm", new TagForm("", "", ""));
-    model.addAttribute("genres", definitions.allGenres());
-    return "web/tags/list :: createTagFormFields";
+    addFormContext(model, null, null, ReturnUrl.resolve(returnUrl, "/tags"), forSha256);
+    return "web/tags/form :: tagFormFragment";
   }
 
   @PostMapping("/tags/{id}/update")
   public String update(
       @PathVariable String id,
-      @Valid @ModelAttribute("editTagForm") TagForm editTagForm,
+      @Valid @ModelAttribute("tagForm") TagForm tagForm,
       BindingResult bindingResult,
       @RequestParam(defaultValue = "all") String searchValuesMode,
+      @RequestParam(required = false) String returnUrl,
+      @RequestParam(required = false) String forSha256,
       Model model) {
+    String resolvedReturnUrl = ReturnUrl.resolve(returnUrl, "/tags");
+    boolean searchValuesMatchAny = "any".equals(searchValuesMode);
     if (bindingResult.hasErrors()) {
-      putForm(model, editFormAttrName(id), editTagForm, bindingResult);
-      model.addAttribute(editDialogOpenAttrName(id), true);
-    } else {
-      try {
-        definitions.updateTag(id, editTagForm.name(), editTagForm.genreId(), editTagForm.searchValues(), "any".equals(searchValuesMode));
-      } catch (IllegalArgumentException e) {
-        model.addAttribute("updateError", e.getMessage());
-        putForm(model, editFormAttrName(id), editTagForm, null);
-        model.addAttribute(editDialogOpenAttrName(id), true);
-      } catch (IOException e) {
-        log.warn("Could not update the tag {}", id, e);
-        model.addAttribute("updateError", "Could not save the tag, please try again.");
-        putForm(model, editFormAttrName(id), editTagForm, null);
-        model.addAttribute(editDialogOpenAttrName(id), true);
-      }
+      model.addAttribute("searchValuesMatchAny", searchValuesMatchAny);
+      model.addAttribute("genres", definitions.allGenres());
+      addFormContext(model, id, tagOf(id).name(), resolvedReturnUrl, forSha256);
+      return "web/tags/form";
     }
-    addRows(model);
-    return "web/tags/list";
+    try {
+      definitions.updateTag(id, tagForm.name(), tagForm.genreId(), tagForm.searchValues(), searchValuesMatchAny);
+      if (forSha256 != null) {
+        reviewService.chooseTag(forSha256, tagForm.genreId(), tagForm.name());
+      }
+    } catch (IllegalArgumentException e) {
+      model.addAttribute("formError", e.getMessage());
+      model.addAttribute("searchValuesMatchAny", searchValuesMatchAny);
+      model.addAttribute("genres", definitions.allGenres());
+      addFormContext(model, id, tagOf(id).name(), resolvedReturnUrl, forSha256);
+      return "web/tags/form";
+    } catch (IOException e) {
+      log.warn("Could not update the tag {}", id, e);
+      model.addAttribute("formError", "Could not save the tag, please try again.");
+      model.addAttribute("searchValuesMatchAny", searchValuesMatchAny);
+      model.addAttribute("genres", definitions.allGenres());
+      addFormContext(model, id, tagOf(id).name(), resolvedReturnUrl, forSha256);
+      return "web/tags/form";
+    }
+    return "redirect:" + resolvedReturnUrl;
   }
 
   @PostMapping("/tags/{id}/validate")
   public String validateUpdate(
-      @PathVariable String id, @Valid @ModelAttribute("editTagForm") TagForm editTagForm, BindingResult bindingResult, Model model) {
-    putForm(model, editFormAttrName(id), editTagForm, bindingResult);
-    addEditFormUrls(model, id);
+      @PathVariable String id,
+      @Valid @ModelAttribute("tagForm") TagForm tagForm,
+      BindingResult bindingResult,
+      @RequestParam(required = false) String returnUrl,
+      @RequestParam(required = false) String forSha256,
+      Model model) {
+    model.addAttribute("searchValuesMatchAny", false);
     model.addAttribute("genres", definitions.allGenres());
-    model.addAttribute("editFormSearchValuesMatchAny", false);
-    return "web/tags/list :: editTagFormFields";
-  }
-
-  /** Cancel's reset for a row's edit dialog, fetched when it closes: back to the tag's current (persisted) values. */
-  @GetMapping("/tags/{id}/new")
-  public String freshUpdate(@PathVariable String id, Model model) {
-    Tag current = tagOf(id);
-    model.addAttribute(
-        editFormAttrName(id), new TagForm(current.name(), current.genreId(), String.join(", ", current.searchValues().flattenedTexts())));
-    model.addAttribute("editFormSearchValuesMatchAny", current.searchValues().isAnyOfSingleTexts());
-    addEditFormUrls(model, id);
-    model.addAttribute("genres", definitions.allGenres());
-    return "web/tags/list :: editTagFormFields";
+    addFormContext(model, id, tagOf(id).name(), ReturnUrl.resolve(returnUrl, "/tags"), forSha256);
+    return "web/tags/form :: tagFormFragment";
   }
 
   @PostMapping("/tags/{id}/active")
@@ -148,29 +191,14 @@ public class TagController {
     return definitions.listTags().stream().map(DefinitionRow::definition).filter(tag -> tag.id().equals(id)).findFirst().orElseThrow();
   }
 
-  private void addEditFormUrls(Model model, String id) {
-    model.addAttribute("editFormAttrName", editFormAttrName(id));
-    model.addAttribute("editFormElementId", "edit-tag-form-" + id);
-    model.addAttribute("editFormIdPrefix", "edit-tag-" + id);
-    model.addAttribute("editFormActionUrl", "/tags/" + id + "/update");
-    model.addAttribute("editFormValidateUrl", "/tags/" + id + "/validate");
-  }
-
-  /** A per-row model attribute name - see TypeController's editFormAttrName/DefinitionIds for why it must be sanitized. */
-  private static String editFormAttrName(String id) {
-    return "editTagForm_" + DefinitionIds.asAttributeSuffix(id);
-  }
-
-  private static String editDialogOpenAttrName(String id) {
-    return "editTagDialogOpen_" + DefinitionIds.asAttributeSuffix(id);
-  }
-
-  /** See TypeController's putForm: registers form and its BindingResult under the same dynamic attribute name. */
-  private void putForm(Model model, String attrName, TagForm form, BindingResult bindingResult) {
-    model.addAttribute(attrName, form);
-    if (bindingResult != null) {
-      model.addAttribute(BindingResult.MODEL_KEY_PREFIX + attrName, bindingResult);
-    }
+  /** Common model attributes for the dedicated create/edit screen and its live-validation fragment. */
+  private void addFormContext(Model model, String tagId, String tagName, String returnUrl, String forSha256) {
+    model.addAttribute("tagId", tagId);
+    model.addAttribute("tagName", tagName);
+    model.addAttribute("returnUrl", returnUrl);
+    model.addAttribute("forSha256", forSha256);
+    model.addAttribute("formAction", tagId == null ? "/tags" : "/tags/" + tagId + "/update");
+    model.addAttribute("validateUrl", tagId == null ? "/tags/validate" : "/tags/" + tagId + "/validate");
   }
 
   private void addRows(Model model) {
@@ -178,22 +206,5 @@ public class TagController {
     model.addAttribute("genres", definitions.allGenres());
     model.addAttribute("genreNameById", definitions.allGenres().stream().collect(Collectors.toMap(Genre::id, Genre::name)));
     model.addAttribute("tagCountsInInbox", reviewService.tagCountsInInbox());
-    if (!model.containsAttribute("createTagForm")) {
-      model.addAttribute("createTagForm", new TagForm("", "", ""));
-    }
-    if (!model.containsAttribute("createTagDialogOpen")) {
-      model.addAttribute("createTagDialogOpen", false);
-    }
-    for (DefinitionRow<Tag> row : definitions.listTags()) {
-      String id = row.definition().id();
-      if (!model.containsAttribute(editFormAttrName(id))) {
-        model.addAttribute(
-            editFormAttrName(id),
-            new TagForm(row.definition().name(), row.definition().genreId(), String.join(", ", row.definition().searchValues().flattenedTexts())));
-      }
-      if (!model.containsAttribute(editDialogOpenAttrName(id))) {
-        model.addAttribute(editDialogOpenAttrName(id), false);
-      }
-    }
   }
 }

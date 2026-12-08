@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sl="https://shadleaf.dev/sl"
+      th:replace="~{web/layout/main :: layout(title=~{::title}, pageTitle=${ruleId == null} ? #{rules_create} : ${ruleName}, breadcrumb=~{::breadcrumb}, content=~{::main})}">
+<head>
+    <title th:text="#{app_title}">Paperwork</title>
+</head>
+<body>
+<th:block th:ref="breadcrumb">
+    <sl:breadcrumb-item>
+        <sl:breadcrumb-link th:href="@{/rules}" th:text="#{rules_title}">Règles</sl:breadcrumb-link>
+    </sl:breadcrumb-item>
+    <sl:breadcrumb-separator/>
+    <sl:breadcrumb-item>
+        <sl:breadcrumb-page th:if="${ruleId == null}" th:text="#{rules_create}">Créer une règle</sl:breadcrumb-page>
+        <sl:breadcrumb-page th:unless="${ruleId == null}" th:text="${ruleName}">Eau SWDE</sl:breadcrumb-page>
+    </sl:breadcrumb-item>
+</th:block>
+
+<main>
+    <sl:alert th:if="${formError != null}" variant="destructive">
+        <sl:alert-description th:text="${formError}">message</sl:alert-description>
+    </sl:alert>
+
+    <div th:replace="~{::ruleFormFragment}"></div>
+</main>
+
+<th:block th:fragment="ruleFormFragment">
+    <sl:form id="rule-form" th:object="${ruleForm}" method="post" th:action="${formAction}" th:validate="${validateUrl}">
+        <input type="hidden" name="returnUrl" th:value="${returnUrl}"/>
+        <input type="hidden" name="forSha256" th:if="${forSha256 != null}" th:value="${forSha256}"/>
+        <sl:card>
+            <sl:card-content>
+                <div th:replace="~{web/rules/fields :: ruleFormFields(
+                         idPrefix='rule-form',
+                         containsText=${containsText}, containsMatchAny=${containsMatchAny},
+                         fileName=${fileName}, preferredDateLabel=${preferredDateLabel},
+                         requestedGenreIds=${requestedGenreIds},
+                         types=${types}, genres=${genres})}"></div>
+            </sl:card-content>
+            <sl:card-footer border>
+                <sl:button as="a" variant="outline" th:href="${returnUrl}" th:text="#{inbox_tag_cancel}">Annuler</sl:button>
+                <sl:button type="submit" th:text="#{definitions_action_save}">Enregistrer</sl:button>
+            </sl:card-footer>
+        </sl:card>
+    </sl:form>
+</th:block>
+</body>
+</html>

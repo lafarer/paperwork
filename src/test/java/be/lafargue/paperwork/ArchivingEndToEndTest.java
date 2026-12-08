@@ -8,6 +8,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -142,13 +144,13 @@ class ArchivingEndToEndTest {
 
     mockMvc
         .perform(
-            post("/inbox/rules")
-                .param("relativePath", "facture-swde-1.pdf")
+            post("/rules")
                 .param("name", "Eau SWDE")
                 .param("typeId", "facture")
                 .param("contains", "swde")
-                .param("path", "divers/eau"))
-        .andExpect(status().isOk());
+                .param("path", "divers/eau")
+                .param("forSha256", sha256Of("facture-swde-1.pdf")))
+        .andExpect(status().is3xxRedirection());
 
     Path rulesFile = tempDir.resolve("data/definitions/regles.yaml");
     assertThat(Files.readString(rulesFile)).contains("\"eau-swde\"", "\"Eau SWDE\"", "\"swde\"", "\"divers/eau\"");
@@ -195,26 +197,26 @@ class ArchivingEndToEndTest {
 
     mockMvc
         .perform(
-            post("/inbox/tags")
-                .param("relativePath", "premier-loyer.pdf")
+            post("/tags")
                 .param("genreId", "habitation")
                 .param("name", "Rue de la Paix")
-                .param("searchValues", "rue de la paix"))
-        .andExpect(status().isOk());
+                .param("searchValues", "rue de la paix")
+                .param("forSha256", sha256Of("premier-loyer.pdf")))
+        .andExpect(status().is3xxRedirection());
 
     Path tagsFile = tempDir.resolve("data/definitions/tags.yaml");
     assertThat(Files.readString(tagsFile)).contains("\"rue-de-la-paix\"", "\"Rue de la Paix\"", "\"habitation\"");
 
     mockMvc
         .perform(
-            post("/inbox/rules")
-                .param("relativePath", "premier-loyer.pdf")
+            post("/rules")
                 .param("name", "Loyer Rue de la Paix")
                 .param("typeId", "facture")
                 .param("contains", "paix")
                 .param("path", "habitations/{habitation}")
-                .param("requestedGenres", "habitation"))
-        .andExpect(status().isOk());
+                .param("requestedGenres", "habitation")
+                .param("forSha256", sha256Of("premier-loyer.pdf")))
+        .andExpect(status().is3xxRedirection());
 
     chooseDate("premier-loyer.pdf", "2026-10-01");
     mockMvc
@@ -239,6 +241,15 @@ class ArchivingEndToEndTest {
     mockMvc
         .perform(post("/inbox/choose-date").param("relativePath", relativePath).param("date", date))
         .andExpect(status().isOk());
+  }
+
+  /** The document's sha256, scraped from its preview page (the type/rule "+" links carry it as forSha256). */
+  private String sha256Of(String relativePath) throws Exception {
+    Matcher matcher = Pattern.compile("forSha256=([a-f0-9]+)").matcher(bodyOf("/inbox/preview/" + relativePath));
+    if (!matcher.find()) {
+      throw new AssertionError("No forSha256 found on the preview page for " + relativePath);
+    }
+    return matcher.group(1);
   }
 
   private String bodyOf(String url) throws Exception {

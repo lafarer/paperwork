@@ -206,10 +206,6 @@
     display: none;
 }
 
-#rule-test-result:empty {
-    display: none;
-}
-
 .contains-row {
     display: flex;
     gap: 0.5rem;
