@@ -31,7 +31,7 @@ spring-modulith-starter-test = { module = "org.springframework.modulith:spring-m
 webjars-locator-lite = { module = "org.webjars:webjars-locator-lite" }
 lombok = { module = "org.projectlombok:lombok" }
 spring-boot-starter-jackson = { module = "org.springframework.boot:spring-boot-starter-jackson" }
-snakeyaml = { module = "org.yaml:snakeyaml" }
+jackson-dataformat-yaml = { module = "tools.jackson.dataformat:jackson-dataformat-yaml" }
 
 # Non Spring Boot
 archunit-junit5 = { module = "com.tngtech.archunit:archunit-junit5", version.ref = "archunit" }

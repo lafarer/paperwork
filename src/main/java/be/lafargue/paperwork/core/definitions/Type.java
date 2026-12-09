@@ -6,6 +6,8 @@ import java.util.List;
 public record Type(String id, String name, List<String> keywords, boolean active) {
 
   public Type {
-    keywords = List.copyOf(keywords);
+    id = Require.nonBlank(id, "id");
+    name = Require.nonBlank(name, "name");
+    keywords = keywords == null ? List.of() : List.copyOf(keywords);
   }
 }

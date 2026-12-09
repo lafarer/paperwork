@@ -356,7 +356,7 @@ Les définitions et les statistiques sont personnelles. Elles ne sont jamais dan
 
 ### 9.3 Fichiers de définitions
 
-- **YAML, un fichier par sorte.** Les textes sont toujours écrits entre guillemets, pour éviter les pièges du YAML. Les clés reprennent les noms anglais des champs du modèle (`name`, `active`, `typeIds`...).
+- **YAML, un fichier par sorte.** Jackson (dé)sérialise directement les classes du modèle : les clés reprennent leurs noms de champ anglais (`name`, `active`, `typeIds`...), les textes sont toujours écrits entre guillemets, et un champ obligatoire absent du fichier fait échouer le rechargement avec une erreur explicite plutôt que silencieusement.
 - Les commentaires écrits à la main sont perdus quand l'application réécrit un fichier.
 - **Écriture atomique** : fichier temporaire, puis renommage.
 - **Copie de la version précédente** (`rules.yaml.bak`, etc.) à chaque écriture.
@@ -365,16 +365,18 @@ Les définitions et les statistiques sont personnelles. Elles ne sont jamais dan
 Exemple :
 
 ```yaml
-- id: r-014
-  name: Fiches de paie Acme
-  active: true
-  typeIds: [fiche-de-paie]
+- id: "r-014"
+  name: "Fiches de paie Acme"
+  typeIds:
+  - "fiche-de-paie"
   contains:
-    - ["acme sa"]
-  requestedGenres: [personne]
-  preferredDateLabel: "Période du"
+  - - "acme sa"
   path: "personnes/{personne}/travail/acme/fiches-de-paie/{annee}"
   fileName: "{date}_fiche-de-paie_acme"
+  preferredDateLabel: "Période du"
+  requestedGenres:
+  - "personne"
+  active: true
 ```
 
 ### 9.4 Formats acceptés

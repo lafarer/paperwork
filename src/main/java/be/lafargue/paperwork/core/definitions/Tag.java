@@ -5,4 +5,14 @@ package be.lafargue.paperwork.core.definitions;
  * and belonging to one {@link Genre} (analyse-fonctionnelle.md 3.3). {@code id} is stable: a rule
  * designates a tag by it, so renaming the tag never breaks a rule.
  */
-public record Tag(String id, String name, String genreId, ContainsExpression searchValues, boolean active) {}
+public record Tag(String id, String name, String genreId, ContainsExpression searchValues, boolean active) {
+
+  public Tag {
+    id = Require.nonBlank(id, "id");
+    name = Require.nonBlank(name, "name");
+    genreId = Require.nonBlank(genreId, "genreId");
+    if (searchValues == null) {
+      throw new IllegalArgumentException("searchValues is required");
+    }
+  }
+}

@@ -153,7 +153,7 @@ class YamlDefinitionsStoreTest {
 
     assertThat(store.current().rules()).containsExactly(rule);
     assertThat(Files.readString(rulesFile))
-        .contains("\"eau-swde\"", "\"Eau SWDE\"", "typeIds: [facture]", "[[\"swde\"]]", "\"divers/eau\"")
+        .contains("\"eau-swde\"", "\"Eau SWDE\"", "typeIds:\n  - \"facture\"", "contains:\n  - - \"swde\"", "\"divers/eau\"")
         .doesNotContain("fileName", "preferredDateLabel");
   }
 
@@ -193,7 +193,7 @@ class YamlDefinitionsStoreTest {
     store.save(new Definitions(Definitions.CURRENT_VERSION, List.of(), List.of(rule)));
 
     assertThat(store.current().rules()).containsExactly(rule);
-    assertThat(Files.readString(rulesFile)).contains("requestedGenres: [personne]");
+    assertThat(Files.readString(rulesFile)).contains("requestedGenres:\n  - \"personne\"");
   }
 
   @Test
@@ -231,7 +231,8 @@ class YamlDefinitionsStoreTest {
     store.save(new Definitions(Definitions.CURRENT_VERSION, List.of(), List.of(rule)));
 
     assertThat(store.current().rules()).containsExactly(rule);
-    assertThat(Files.readString(rulesFile)).contains("[[\"engie\"], [\"electrabel\"]]", "\"{date}_facture_engie\"");
+    assertThat(Files.readString(rulesFile))
+        .contains("contains:\n  - - \"engie\"\n  - - \"electrabel\"", "\"{date}_facture_engie\"");
   }
 
   @Test
@@ -253,7 +254,7 @@ class YamlDefinitionsStoreTest {
     store.save(new Definitions(Definitions.CURRENT_VERSION, List.of(), List.of(second)));
 
     Path bak = rulesFile.resolveSibling("rules.yaml.bak");
-    assertThat(Files.readString(bak)).contains("[[\"swde\"]]").doesNotContain("compteur");
+    assertThat(Files.readString(bak)).contains("contains:\n  - - \"swde\"").doesNotContain("compteur");
   }
 
   @Test
@@ -318,6 +319,10 @@ class YamlDefinitionsStoreTest {
     assertThat(store.current().tags()).containsExactly(tag);
     Path tagsFile = tempDir.resolve("data").resolve("definitions").resolve("tags.yaml");
     assertThat(Files.readString(tagsFile))
-        .contains("\"rue-de-la-paix\"", "\"Rue de la Paix\"", "\"habitation\"", "[[\"rue de la paix\", \"bruxelles\"]]");
+        .contains(
+            "\"rue-de-la-paix\"",
+            "\"Rue de la Paix\"",
+            "\"habitation\"",
+            "searchValues:\n  - - \"rue de la paix\"\n    - \"bruxelles\"");
   }
 }

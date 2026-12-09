@@ -1,40 +1,41 @@
 package be.lafargue.paperwork.storage;
 
 import be.lafargue.paperwork.config.PaperworkProperties;
-import be.lafargue.paperwork.core.definitions.ContainsExpression;
 import be.lafargue.paperwork.core.definitions.Definitions;
 import be.lafargue.paperwork.core.definitions.Genre;
 import be.lafargue.paperwork.core.definitions.Rule;
 import be.lafargue.paperwork.core.definitions.Tag;
 import be.lafargue.paperwork.core.definitions.Type;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import org.yaml.snakeyaml.Yaml;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.dataformat.yaml.YAMLMapper;
+import tools.jackson.dataformat.yaml.YAMLWriteFeature;
 
 /**
  * YAML adapter for {@link DefinitionsStore}, one file per kind under {@code
  * PAPERWORK_DATA/definitions/} (analyse-fonctionnelle.md 9.3; architecture.md 6.5): atomic write
  * with a {@code .bak} copy of the previous version, serialized writes, and a periodic reload so a
  * hand edit takes effect without a restart. An invalid file is logged and the previous valid
- * snapshot (all kinds together, since it is replaced as a whole) stays in service. If {@code
- * genres.yaml} does not exist yet, the five starting genres (analyse-fonctionnelle.md 3.2) are
- * written before the first read, since nothing in the review can create a genre (tranche 10 only).
+ * snapshot (all kinds together, since it is replaced as a whole) stays in service. Reading and
+ * writing go through Jackson directly on the {@code core.definitions} records: every required
+ * field is enforced by the record's own constructor (e.g. {@link Rule}'s {@code typeIds}), so a
+ * hand-edited file missing one fails loudly instead of silently. If {@code genres.yaml} does not
+ * exist yet, the five starting genres (analyse-fonctionnelle.md 3.2) are written before the first
+ * read, since nothing in the review can create a genre (tranche 10 only).
  */
 @Slf4j
 @Component
@@ -45,7 +46,12 @@ public class YamlDefinitionsStore implements DefinitionsStore {
   private final Path genresFile;
   private final Path tagsFile;
   private final PaperworkProperties properties;
-  private final Yaml yaml = new Yaml();
+  private final YAMLMapper yamlMapper =
+      YAMLMapper.builder()
+          .disable(YAMLWriteFeature.WRITE_DOC_START_MARKER)
+          .addModule(new ContainsExpressionModule())
+          .changeDefaultPropertyInclusion(v -> v.withValueInclusion(JsonInclude.Include.NON_EMPTY))
+          .build();
   private final Object writeLock = new Object();
   private final AtomicReference<Definitions> snapshot = new AtomicReference<>(Definitions.empty());
   private volatile String lastReloadError;
@@ -71,7 +77,7 @@ public class YamlDefinitionsStore implements DefinitionsStore {
   void start() throws IOException {
     Files.createDirectories(typesFile.getParent());
     if (!Files.exists(genresFile)) {
-      Files.writeString(genresFile, writeGenres(startingGenres()));
+      writeFile(genresFile, "genres", startingGenres());
     }
     reload();
     long delayMillis = properties.definitionsScanDelay().toMillis();
@@ -91,10 +97,10 @@ public class YamlDefinitionsStore implements DefinitionsStore {
   @Override
   public void save(Definitions definitions) throws IOException {
     synchronized (writeLock) {
-      writeFile(typesFile, "types", writeTypes(definitions));
-      writeFile(rulesFile, "rules", writeRules(definitions));
-      writeFile(genresFile, "genres", writeGenres(definitions.genres()));
-      writeFile(tagsFile, "tags", writeTags(definitions));
+      writeFile(typesFile, "types", definitions.types());
+      writeFile(rulesFile, "rules", definitions.rules());
+      writeFile(genresFile, "genres", definitions.genres());
+      writeFile(tagsFile, "tags", definitions.tags());
       snapshot.set(definitions);
       lastReloadError = null;
     }
@@ -114,10 +120,11 @@ public class YamlDefinitionsStore implements DefinitionsStore {
   /** Re-reads every file now, bypassing the periodic schedule (used by tests). */
   void reload() {
     try {
-      List<Type> types = Files.isRegularFile(typesFile) ? readTypesFile() : List.of();
-      List<Genre> genres = Files.isRegularFile(genresFile) ? readGenresFile() : List.of();
-      List<Tag> tags = Files.isRegularFile(tagsFile) ? readTagsFile() : List.of();
-      List<Rule> rules = Files.isRegularFile(rulesFile) ? readRulesFile() : List.of();
+      List<Type> types = Files.isRegularFile(typesFile) ? readFile(typesFile, new TypeReference<List<Type>>() {}) : List.of();
+      List<Genre> genres =
+          Files.isRegularFile(genresFile) ? readFile(genresFile, new TypeReference<List<Genre>>() {}) : List.of();
+      List<Tag> tags = Files.isRegularFile(tagsFile) ? readFile(tagsFile, new TypeReference<List<Tag>>() {}) : List.of();
+      List<Rule> rules = Files.isRegularFile(rulesFile) ? readFile(rulesFile, new TypeReference<List<Rule>>() {}) : List.of();
       snapshot.set(new Definitions(Definitions.CURRENT_VERSION, types, rules, genres, tags));
       lastReloadError = null;
     } catch (RuntimeException | IOException e) {
@@ -135,224 +142,17 @@ public class YamlDefinitionsStore implements DefinitionsStore {
         new Genre("emetteur", "émetteur", "#ef4444", true));
   }
 
-  private List<Type> readTypesFile() throws IOException {
-    List<Type> types = new ArrayList<>();
-    for (Object rawItem : readYamlList(typesFile)) {
-      types.add(toType((Map<?, ?>) rawItem));
-    }
-    return types;
-  }
-
-  private List<Rule> readRulesFile() throws IOException {
-    List<Rule> rules = new ArrayList<>();
-    for (Object rawItem : readYamlList(rulesFile)) {
-      rules.add(toRule((Map<?, ?>) rawItem));
-    }
-    return rules;
-  }
-
-  private List<Genre> readGenresFile() throws IOException {
-    List<Genre> genres = new ArrayList<>();
-    for (Object rawItem : readYamlList(genresFile)) {
-      genres.add(toGenre((Map<?, ?>) rawItem));
-    }
-    return genres;
-  }
-
-  private List<Tag> readTagsFile() throws IOException {
-    List<Tag> tags = new ArrayList<>();
-    for (Object rawItem : readYamlList(tagsFile)) {
-      tags.add(toTag((Map<?, ?>) rawItem));
-    }
-    return tags;
-  }
-
-  private List<?> readYamlList(Path file) throws IOException {
-    try (InputStream input = Files.newInputStream(file)) {
-      Object loaded = yaml.load(input);
-      return loaded == null ? List.of() : (List<?>) loaded;
+  private <T> T readFile(Path file, TypeReference<T> type) throws IOException {
+    try (var input = Files.newInputStream(file)) {
+      return yamlMapper.readValue(input, type);
     }
   }
 
-  private static Type toType(Map<?, ?> map) {
-    String id = requireString(map, "id");
-    String name = requireString(map, "name");
-    boolean active = requireBoolean(map, "active");
-    List<String> keywords = stringList(map.get("keywords"));
-    return new Type(id, name, keywords, active);
-  }
-
-  private static Genre toGenre(Map<?, ?> map) {
-    String id = requireString(map, "id");
-    String name = requireString(map, "name");
-    String color = requireString(map, "color");
-    boolean active = requireBoolean(map, "active");
-    return new Genre(id, name, color, active);
-  }
-
-  private static Tag toTag(Map<?, ?> map) {
-    String id = requireString(map, "id");
-    String name = requireString(map, "name");
-    String genreId = requireString(map, "genreId");
-    ContainsExpression searchValues = toContains(map.get("searchValues"));
-    boolean active = requireBoolean(map, "active");
-    return new Tag(id, name, genreId, searchValues, active);
-  }
-
-  private static Rule toRule(Map<?, ?> map) {
-    String id = requireString(map, "id");
-    String name = requireString(map, "name");
-    boolean active = requireBoolean(map, "active");
-    List<String> typeIds = requireNonEmptyStringList(map, "typeIds");
-    Object rawContains = map.get("contains");
-    ContainsExpression contains = rawContains != null ? toContains(rawContains) : null;
-    String path = requireString(map, "path");
-    Object fileName = map.get("fileName");
-    Object preferredDateLabel = map.get("preferredDateLabel");
-    List<String> requestedGenres = stringList(map.get("requestedGenres"));
-    return new Rule(
-        id,
-        name,
-        typeIds,
-        contains,
-        path,
-        fileName instanceof String s ? s : null,
-        preferredDateLabel instanceof String s ? s : null,
-        requestedGenres,
-        active);
-  }
-
-  private static ContainsExpression toContains(Object raw) {
-    if (!(raw instanceof List<?> alternatives) || alternatives.isEmpty()) {
-      throw new IllegalArgumentException("Missing or invalid \"contains\"/\"searchValues\"");
-    }
-    List<List<String>> parsed = new ArrayList<>();
-    for (Object alternative : alternatives) {
-      if (!(alternative instanceof List<?> texts) || texts.isEmpty()) {
-        throw new IllegalArgumentException("Invalid \"contains\"/\"searchValues\" alternative");
-      }
-      parsed.add(texts.stream().map(String::valueOf).toList());
-    }
-    return new ContainsExpression(parsed);
-  }
-
-  private static String requireString(Map<?, ?> map, String key) {
-    Object value = map.get(key);
-    if (!(value instanceof String string) || string.isBlank()) {
-      throw new IllegalArgumentException("Missing or invalid \"" + key + "\"");
-    }
-    return string;
-  }
-
-  private static boolean requireBoolean(Map<?, ?> map, String key) {
-    Object value = map.get(key);
-    if (!(value instanceof Boolean bool)) {
-      throw new IllegalArgumentException("Missing or invalid \"" + key + "\"");
-    }
-    return bool;
-  }
-
-  private static List<String> stringList(Object value) {
-    if (value == null) {
-      return List.of();
-    }
-    if (!(value instanceof List<?> list)) {
-      throw new IllegalArgumentException("Expected a list");
-    }
-    return list.stream().map(String::valueOf).toList();
-  }
-
-  private static List<String> requireNonEmptyStringList(Map<?, ?> map, String key) {
-    Object value = map.get(key);
-    if (!(value instanceof List<?> list) || list.isEmpty()) {
-      throw new IllegalArgumentException("Missing or invalid \"" + key + "\"");
-    }
-    return list.stream().map(String::valueOf).toList();
-  }
-
-  private static String writeTypes(Definitions definitions) {
-    StringBuilder content = new StringBuilder();
-    for (Type type : definitions.types()) {
-      content
-          .append("- id: ").append(quote(type.id())).append('\n')
-          .append("  name: ").append(quote(type.name())).append('\n')
-          .append("  keywords: [")
-          .append(type.keywords().stream().map(YamlDefinitionsStore::quote).collect(Collectors.joining(", ")))
-          .append("]\n")
-          .append("  active: ").append(type.active()).append('\n');
-    }
-    return content.toString();
-  }
-
-  private static String writeGenres(List<Genre> genres) {
-    StringBuilder content = new StringBuilder();
-    for (Genre genre : genres) {
-      content
-          .append("- id: ").append(quote(genre.id())).append('\n')
-          .append("  name: ").append(quote(genre.name())).append('\n')
-          .append("  color: ").append(quote(genre.color())).append('\n')
-          .append("  active: ").append(genre.active()).append('\n');
-    }
-    return content.toString();
-  }
-
-  private static String writeTags(Definitions definitions) {
-    StringBuilder content = new StringBuilder();
-    for (Tag tag : definitions.tags()) {
-      content
-          .append("- id: ").append(quote(tag.id())).append('\n')
-          .append("  name: ").append(quote(tag.name())).append('\n')
-          .append("  genreId: ").append(quote(tag.genreId())).append('\n')
-          .append("  searchValues: ").append(containsLiteral(tag.searchValues())).append('\n')
-          .append("  active: ").append(tag.active()).append('\n');
-    }
-    return content.toString();
-  }
-
-  private static String writeRules(Definitions definitions) {
-    StringBuilder content = new StringBuilder();
-    for (Rule rule : definitions.rules()) {
-      content
-          .append("- id: ").append(quote(rule.id())).append('\n')
-          .append("  name: ").append(quote(rule.name())).append('\n')
-          .append("  active: ").append(rule.active()).append('\n')
-          .append("  typeIds: ").append(bareList(rule.typeIds())).append('\n');
-      if (rule.contains() != null) {
-        content.append("  contains: ").append(containsLiteral(rule.contains())).append('\n');
-      }
-      content.append("  path: ").append(quote(rule.path())).append('\n');
-      if (rule.fileName() != null) {
-        content.append("  fileName: ").append(quote(rule.fileName())).append('\n');
-      }
-      if (rule.preferredDateLabel() != null) {
-        content.append("  preferredDateLabel: ").append(quote(rule.preferredDateLabel())).append('\n');
-      }
-      if (!rule.requestedGenres().isEmpty()) {
-        content.append("  requestedGenres: ").append(bareList(rule.requestedGenres())).append('\n');
-      }
-    }
-    return content.toString();
-  }
-
-  private static String containsLiteral(ContainsExpression contains) {
-    return "["
-        + contains.alternatives().stream()
-            .map(
-                group ->
-                    "[" + group.stream().map(YamlDefinitionsStore::quote).collect(Collectors.joining(", ")) + "]")
-            .collect(Collectors.joining(", "))
-        + "]";
-  }
-
-  private static String bareList(List<String> ids) {
-    return "[" + String.join(", ", ids) + "]";
-  }
-
-  private void writeFile(Path file, String prefix, String content) throws IOException {
+  private void writeFile(Path file, String prefix, Object content) throws IOException {
     Path tmp = Files.createTempFile(file.getParent(), prefix, ".yaml.tmp");
     try {
       try (Writer writer = Files.newBufferedWriter(tmp)) {
-        writer.write(content);
+        yamlMapper.writeValue(writer, content);
       }
       if (Files.exists(file)) {
         Files.copy(file, file.resolveSibling(file.getFileName() + ".bak"), StandardCopyOption.REPLACE_EXISTING);
@@ -361,9 +161,5 @@ public class YamlDefinitionsStore implements DefinitionsStore {
     } finally {
       Files.deleteIfExists(tmp);
     }
-  }
-
-  private static String quote(String value) {
-    return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
   }
 }

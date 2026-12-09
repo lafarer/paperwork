@@ -11,6 +11,12 @@ import java.util.Optional;
 public record ContainsExpression(List<List<String>> alternatives) {
 
   public ContainsExpression {
+    if (alternatives == null || alternatives.isEmpty()) {
+      throw new IllegalArgumentException("alternatives is required");
+    }
+    if (alternatives.stream().anyMatch(texts -> texts == null || texts.isEmpty())) {
+      throw new IllegalArgumentException("Every alternative needs at least one text");
+    }
     alternatives = alternatives.stream().map(List::copyOf).toList();
   }
 

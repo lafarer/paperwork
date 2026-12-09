@@ -30,11 +30,14 @@ public record Rule(
     boolean active) {
 
   public Rule {
+    id = Require.nonBlank(id, "id");
+    name = Require.nonBlank(name, "name");
     if (typeIds == null || typeIds.isEmpty()) {
       throw new IllegalArgumentException("A rule needs at least one type");
     }
     typeIds = List.copyOf(typeIds);
-    requestedGenres = List.copyOf(requestedGenres);
+    path = Require.nonBlank(path, "path");
+    requestedGenres = requestedGenres == null ? List.of() : List.copyOf(requestedGenres);
   }
 
   public Rule(
