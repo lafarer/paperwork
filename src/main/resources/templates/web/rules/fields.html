@@ -6,12 +6,14 @@
   Used by the dedicated /rules create/edit screen (web/rules/form.html), both for the page itself
   and for the /rules/validate, /rules/{id}/validate validation-as-you-type responses. th:object
   must name a real model attribute ("ruleForm") for th:field's error lookup to work, see
-  web/types/fields.html's typeFormFields comment for why. Only name, typeIds and path are required,
-  so only those three are bound via th:object/th:field; the rest (contains, fileName,
-  preferredDateLabel, requestedCategoryIds) stays as plain, unbound inputs read as request
-  parameters, populated by RuleController from the persisted rule or the submitted values.
+  web/types/fields.html's typeFormFields comment for why. Only name and typeIds are bound via
+  th:object/th:field; path shares one sl:field with fileName (one label, one description), so -
+  same reason as tagFormFields' "searchValues" - it reads/writes *{path} by hand instead, with
+  #fields used for its error state. The rest (contains, fileName, preferredDateLabel,
+  requestedCategoryIds) stays as plain, unbound inputs read as request parameters, populated by
+  RuleController from the persisted rule or the submitted values.
 */-->
-<sl:field-group th:fragment="ruleFormFields(idPrefix, containsText, containsMatchAny, fileName, preferredDateLabel, requestedCategoryIds, types, categories)">
+<sl:field-group th:fragment="ruleFormFields(idPrefix, containsText, containsMatchAny, fileName, preferredDateLabel, requestedCategoryIds, categoryTokens, types, categories)">
     <sl:field th:field="*{name}" th:attr="for=${idPrefix} + '-name'">
         <sl:field-label th:text="#{inbox_rule_name_label}">Nom</sl:field-label>
         <sl:input th:attr="placeholder=#{inbox_rule_name_placeholder}"/>
@@ -36,15 +38,25 @@
         </div>
         <sl:field-description th:text="#{inbox_rule_contains_description}">Séparés par des virgules...</sl:field-description>
     </sl:field>
-    <sl:field th:field="*{path}" th:attr="for=${idPrefix} + '-path'">
-        <sl:field-label th:text="#{inbox_rule_path_label}">Chemin</sl:field-label>
-        <sl:input th:attr="placeholder=#{inbox_rule_path_placeholder}"/>
-        <sl:field-description th:text="#{inbox_rule_template_tokens_description}">Variables...</sl:field-description>
-        <sl:field-error/>
-    </sl:field>
-    <sl:field>
-        <sl:field-label th:text="#{inbox_rule_filename_label}">Nom de fichier (facultatif)</sl:field-label>
-        <input class="input" type="text" name="fileName" th:value="${fileName}" th:attr="placeholder=#{inbox_rule_filename_placeholder}"/>
+    <sl:field th:attr="for=${idPrefix} + '-path', data-invalid=${#fields.hasErrors('path')} ? 'true' : null">
+        <sl:field-label th:text="#{inbox_rule_path_filename_label}">Chemin / Nom de fichier</sl:field-label>
+        <div class="contains-row">
+            <input class="input" type="text" name="path" th:value="*{path}" th:id="${idPrefix} + '-path'"
+                   th:attr="placeholder=#{inbox_rule_path_placeholder},
+                            aria-invalid=${#fields.hasErrors('path')} ? 'true' : null,
+                            aria-describedby=${idPrefix} + '-path-filename-description' + (${#fields.hasErrors('path')} ? ' ' + ${idPrefix} + '-path-error' : '')"/>
+            <span class="path-filename-separator">/</span>
+            <input class="input" type="text" name="fileName" th:value="${fileName}" th:id="${idPrefix} + '-filename'"
+                   th:attr="placeholder=#{inbox_rule_filename_placeholder}"/>
+        </div>
+        <sl:field-description th:attr="id=${idPrefix} + '-path-filename-description'">
+            <span th:text="#{inbox_rule_path_filename_description}">Variables : {type}, {date}, {annee}, {mois}, {jour}</span
+            ><span th:id="${idPrefix} + '-category-tokens'"
+                   th:text="${categoryTokens.isEmpty()} ? '' : ', ' + ${#strings.listJoin(categoryTokens, ', ')}">, {personne}</span>
+        </sl:field-description>
+        <div th:if="${#fields.hasErrors('path')}" class="field-error" th:attr="id=${idPrefix} + '-path-error'"
+             th:text="${#fields.errors('path')[0]}">message
+        </div>
     </sl:field>
     <sl:field>
         <sl:field-label th:text="#{inbox_rule_preferred_date_label}">Libellé de date préféré (facultatif)</sl:field-label>
@@ -54,12 +66,26 @@
     </sl:field>
     <sl:field>
         <sl:field-label th:text="#{inbox_rule_requested_categories_label}">Categories demandés (facultatif)</sl:field-label>
-        <sl:combobox name="requestedCategoryIds" multiple th:attr="placeholder=#{inbox_rule_requested_categories_placeholder}">
+        <sl:combobox name="requestedCategoryIds" multiple
+                     hx-get="/rules/category-tokens" hx-trigger="change" hx-swap="outerHTML"
+                     th:attr="placeholder=#{inbox_rule_requested_categories_placeholder}, hx-target='#' + ${idPrefix} + '-category-tokens'">
             <sl:combobox-item th:each="category : ${categories}" th:value="${category.id()}"
                               th:selected="${requestedCategoryIds != null and requestedCategoryIds.contains(category.id())}"
                               th:text="${category.name()}">habitation</sl:combobox-item>
         </sl:combobox>
     </sl:field>
 </sl:field-group>
+
+<!--/*
+  Standalone target for the requested-categories combobox's "change" event (hx-get above):
+  re-renders just the token list span in the path/filename description, with no parameters - the
+  only caller is RuleController.categoryTokens, which puts categoryTokens on the Model itself, and
+  the only screen using this fragment always renders ruleFormFields with idPrefix='rule-form'
+  (web/rules/form.html), so the id is hardcoded here to match.
+*/-->
+<th:block th:fragment="categoryTokensFragment">
+    <span id="rule-form-category-tokens"
+          th:text="${categoryTokens.isEmpty()} ? '' : ', ' + ${#strings.listJoin(categoryTokens, ', ')}">, {personne}</span>
+</th:block>
 </body>
 </html>

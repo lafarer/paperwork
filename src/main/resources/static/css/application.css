@@ -213,6 +213,12 @@
     min-width: 0;
 }
 
+.path-filename-separator {
+    flex: 0 0 auto;
+    align-self: center;
+    color: var(--muted-foreground, #6b7280);
+}
+
 .definition-card-meta {
     display: flex;
     flex-wrap: wrap;

@@ -1,11 +1,14 @@
 package be.lafargue.paperwork.web;
 
+import be.lafargue.paperwork.core.definitions.Category;
 import be.lafargue.paperwork.core.definitions.Rule;
 import be.lafargue.paperwork.core.definitions.Type;
+import be.lafargue.paperwork.core.naming.Slugifier;
 import jakarta.validation.Valid;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Controller;
@@ -173,6 +176,13 @@ public class RuleController {
     return "web/rules/form :: ruleFormFragment";
   }
 
+  /** Live preview of the {@code {category}} tokens for the path/filename description (hx-get from the requested-categories combobox). */
+  @GetMapping("/rules/category-tokens")
+  public String categoryTokensFragment(@RequestParam(required = false) List<String> requestedCategoryIds, Model model) {
+    model.addAttribute("categoryTokens", categoryTokens(requestedCategoryIds));
+    return "web/rules/fields :: categoryTokensFragment";
+  }
+
   @PostMapping("/rules/{id}/active")
   public String setActive(
       @PathVariable String id,
@@ -230,6 +240,21 @@ public class RuleController {
     model.addAttribute("fileName", fileName);
     model.addAttribute("preferredDateLabel", preferredDateLabel);
     model.addAttribute("requestedCategoryIds", requestedCategoryIds);
+    model.addAttribute("categoryTokens", categoryTokens(requestedCategoryIds));
+  }
+
+  /** {@code {slug}} for each requested category, in the order chosen, for the path/filename description. */
+  private List<String> categoryTokens(List<String> requestedCategoryIds) {
+    if (requestedCategoryIds == null || requestedCategoryIds.isEmpty()) {
+      return List.of();
+    }
+    Map<String, String> nameById =
+        definitions.allCategories().stream().collect(Collectors.toMap(Category::id, Category::name));
+    return requestedCategoryIds.stream()
+        .map(nameById::get)
+        .filter(Objects::nonNull)
+        .map(name -> "{" + Slugifier.slugify(name) + "}")
+        .toList();
   }
 
   private void addRows(Model model, String status, boolean neverUsed, boolean inInbox) {
