@@ -10,7 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import be.lafargue.paperwork.core.definitions.ContainsExpression;
 import be.lafargue.paperwork.core.definitions.Definitions;
-import be.lafargue.paperwork.core.definitions.Genre;
+import be.lafargue.paperwork.core.definitions.Category;
 import be.lafargue.paperwork.core.definitions.Tag;
 import be.lafargue.paperwork.storage.InMemoryDefinitionsStore;
 import be.lafargue.paperwork.storage.InMemoryUsageStore;
@@ -33,17 +33,17 @@ class TagControllerTest {
   @BeforeEach
   void setUp() {
     definitionsStore.save(
-        new Definitions(Definitions.CURRENT_VERSION, List.of(), List.of(), List.of(new Genre("habitation", "habitation", "#22c55e", true)), List.of()));
+        new Definitions(Definitions.CURRENT_VERSION, List.of(), List.of(), List.of(new Category("habitation", "habitation", "#22c55e", true)), List.of()));
   }
 
   @Test
-  void listsExistingTagsWithTheirGenreName() throws Exception {
+  void listsExistingTagsWithTheirCategoryName() throws Exception {
     definitionsStore.save(
         new Definitions(
             Definitions.CURRENT_VERSION,
             List.of(),
             List.of(),
-            List.of(new Genre("habitation", "habitation", "#22c55e", true)),
+            List.of(new Category("habitation", "habitation", "#22c55e", true)),
             List.of(new Tag("rue-de-la-paix", "Rue de la Paix", "habitation", new ContainsExpression(List.of(List.of("rue de la paix"))), true))));
 
     mockMvc
@@ -54,9 +54,9 @@ class TagControllerTest {
   }
 
   @Test
-  void createsANewTagUnderAnExistingGenre() throws Exception {
+  void createsANewTagUnderAnExistingCategory() throws Exception {
     mockMvc
-        .perform(post("/tags").param("name", "Rue de la Paix").param("genreId", "habitation").param("searchValues", "rue de la paix, bruxelles"))
+        .perform(post("/tags").param("name", "Rue de la Paix").param("categoryId", "habitation").param("searchValues", "rue de la paix, bruxelles"))
         .andExpect(status().is3xxRedirection())
         .andExpect(redirectedUrl("/tags"));
 
@@ -72,7 +72,7 @@ class TagControllerTest {
         .perform(
             post("/tags")
                 .param("name", "Rue de la Paix")
-                .param("genreId", "habitation")
+                .param("categoryId", "habitation")
                 .param("searchValues", "rue de la paix")
                 .param("returnUrl", "/somewhere"))
         .andExpect(status().is3xxRedirection())
@@ -85,7 +85,7 @@ class TagControllerTest {
         .perform(
             post("/tags")
                 .param("name", "Rue de la Paix")
-                .param("genreId", "habitation")
+                .param("categoryId", "habitation")
                 .param("searchValues", "rue de la paix")
                 .param("returnUrl", "//evil.example"))
         .andExpect(status().is3xxRedirection())
@@ -95,17 +95,17 @@ class TagControllerTest {
   @Test
   void createWithAnEmptyNameRedisplaysTheFormWithTheErrorInsteadOfRedirecting() throws Exception {
     mockMvc
-        .perform(post("/tags").param("name", "").param("genreId", "habitation").param("searchValues", ""))
+        .perform(post("/tags").param("name", "").param("categoryId", "habitation").param("searchValues", ""))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("required")));
   }
 
   @Test
-  void createRejectsAnUnknownGenreWithAnError() throws Exception {
+  void createRejectsAnUnknownCategoryWithAnError() throws Exception {
     mockMvc
-        .perform(post("/tags").param("name", "Rue de la Paix").param("genreId", "inconnu").param("searchValues", "rue de la paix"))
+        .perform(post("/tags").param("name", "Rue de la Paix").param("categoryId", "inconnu").param("searchValues", "rue de la paix"))
         .andExpect(status().isOk())
-        .andExpect(content().string(containsString("Unknown genre")));
+        .andExpect(content().string(containsString("Unknown category")));
 
     assertThat(definitionsStore.current().tags()).isEmpty();
   }
@@ -117,7 +117,7 @@ class TagControllerTest {
             Definitions.CURRENT_VERSION,
             List.of(),
             List.of(),
-            List.of(new Genre("habitation", "habitation", "#22c55e", true)),
+            List.of(new Category("habitation", "habitation", "#22c55e", true)),
             List.of(new Tag("rue-de-la-paix", "Rue de la Paix", "habitation", new ContainsExpression(List.of(List.of("rue de la paix"))), true))));
 
     mockMvc.perform(get("/tags/rue-de-la-paix/edit")).andExpect(status().isOk()).andExpect(content().string(containsString("Rue de la Paix")));
@@ -130,7 +130,7 @@ class TagControllerTest {
             Definitions.CURRENT_VERSION,
             List.of(),
             List.of(),
-            List.of(new Genre("habitation", "habitation", "#22c55e", true)),
+            List.of(new Category("habitation", "habitation", "#22c55e", true)),
             List.of(new Tag("rue-de-la-paix", "Rue de la Paix", "habitation", new ContainsExpression(List.of(List.of("rue de la paix"))), true))));
 
     mockMvc.perform(post("/tags/rue-de-la-paix/delete")).andExpect(status().isOk());

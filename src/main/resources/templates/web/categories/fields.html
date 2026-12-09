@@ -3,7 +3,7 @@
       xmlns:sl="https://shadleaf.dev/sl">
 <body>
 <!--/*
-  Used by the dedicated /genres create/edit screen (web/genres/form.html), same pattern as
+  Used by the dedicated /categories create/edit screen (web/categories/form.html), same pattern as
   web/types/fields.html's typeFormFields - see its comment for why th:object must be an
   ancestor sl:form's, and why idPrefix disambiguates ids. color is not bound via th:field: it is
   a native <input type="color">, not a shadleaf component, so it has no #slFields.control to wire
@@ -11,14 +11,14 @@
   same BindingResult, for the rare direct-HTTP-request case) is shown by hand with #fields, same
   as ruleFormFields' "contains" and tagFormFields' "searchValues".
 */-->
-<sl:field-group th:fragment="genreFormFields(idPrefix)">
+<sl:field-group th:fragment="categoryFormFields(idPrefix)">
     <sl:field th:field="*{name}" th:attr="for=${idPrefix} + '-name'">
         <sl:field-label th:text="#{definitions_column_name}">Nom</sl:field-label>
-        <sl:input th:attr="placeholder=#{genres_name_placeholder}"/>
+        <sl:input th:attr="placeholder=#{categories_name_placeholder}"/>
         <sl:field-error/>
     </sl:field>
     <sl:field th:attr="for=${idPrefix} + '-color', data-invalid=${#fields.hasErrors('color')} ? 'true' : null">
-        <sl:field-label th:text="#{genres_column_color}">Couleur</sl:field-label>
+        <sl:field-label th:text="#{categories_column_color}">Couleur</sl:field-label>
         <input type="color" name="color" th:value="*{color}" th:id="${idPrefix} + '-color'"
                th:attr="aria-invalid=${#fields.hasErrors('color')} ? 'true' : null,
                         aria-describedby=${#fields.hasErrors('color')} ? ${idPrefix} + '-color-error' : null"/>

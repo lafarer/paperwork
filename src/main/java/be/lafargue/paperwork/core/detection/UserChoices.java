@@ -5,8 +5,8 @@ import java.util.Map;
 
 /**
  * Choices made in the review, kept with the document's analysis and never overwritten by a
- * recalculation (analyse-fonctionnelle.md 5.4). {@code tagChoices} maps a genre id to either the
- * id of a retained tag or free text typed for that genre.
+ * recalculation (analyse-fonctionnelle.md 5.4). {@code tagChoices} maps a category id to either the
+ * id of a retained tag or free text typed for that category.
  */
 public record UserChoices(String type, String ruleId, LocalDate date, Map<String, String> tagChoices) {
 

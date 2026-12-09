@@ -77,8 +77,8 @@ public class ArchivingService {
     if (proposition.selectedDate() == null) {
       throw new IllegalStateException("No date selected yet");
     }
-    if (!proposition.missingRequestedGenreNames().isEmpty()) {
-      throw new IllegalStateException("Missing requested values: " + proposition.missingRequestedGenreNames());
+    if (!proposition.missingRequestedCategoryNames().isEmpty()) {
+      throw new IllegalStateException("Missing requested values: " + proposition.missingRequestedCategoryNames());
     }
     Target target = targetOf(relativePath, proposition);
 
@@ -96,7 +96,7 @@ public class ArchivingService {
     }
   }
 
-  /** Bumps the use count of the type, the retained tags (and their genres) and the rule, after a successful move (analyse-fonctionnelle.md 6.2, 3.7). */
+  /** Bumps the use count of the type, the retained tags (and their categories) and the rule, after a successful move (analyse-fonctionnelle.md 6.2, 3.7). */
   private void recordUsage(Proposition proposition) {
     Definitions definitions = definitionsStore.current();
     Set<String> ids = new HashSet<>();
@@ -108,7 +108,7 @@ public class ArchivingService {
     }
     for (String tagId : Detector.retainedTagIds(proposition.tagSelections(), definitions)) {
       ids.add(tagId);
-      definitions.tagById(tagId).map(Tag::genreId).ifPresent(ids::add);
+      definitions.tagById(tagId).map(Tag::categoryId).ifPresent(ids::add);
     }
     usageStore.recordUsage(ids, Instant.now(clock));
   }
@@ -122,7 +122,7 @@ public class ArchivingService {
    */
   public Optional<String> preview(String relativePath, String sha256) {
     Proposition proposition = propositionFor(sha256);
-    if (proposition.selectedDate() == null || !proposition.missingRequestedGenreNames().isEmpty()) {
+    if (proposition.selectedDate() == null || !proposition.missingRequestedCategoryNames().isEmpty()) {
       return Optional.empty();
     }
     Target target = targetOf(relativePath, proposition);

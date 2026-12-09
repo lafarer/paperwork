@@ -34,12 +34,12 @@
             <span th:text="#{definitions_filter_in_inbox}">Dans l'inbox uniquement</span>
         </sl:label>
         <div class="field-inline">
-            <label for="tags-filter-genre" th:text="#{tags_column_genre}">Genre</label>
-            <sl:combobox id="tags-filter-genre" name="genreIds" multiple onchange="this.form.requestSubmit()"
-                         th:attr="placeholder=#{inbox_rule_requested_genres_placeholder}">
-                <sl:combobox-item th:each="genre : ${genres}" th:value="${genre.id()}"
-                                  th:selected="${genreIds.contains(genre.id())}"
-                                  th:text="${genre.name()}">habitation</sl:combobox-item>
+            <label for="tags-filter-category" th:text="#{tags_column_category}">Category</label>
+            <sl:combobox id="tags-filter-category" name="categoryIds" multiple onchange="this.form.requestSubmit()"
+                         th:attr="placeholder=#{inbox_rule_requested_categories_placeholder}">
+                <sl:combobox-item th:each="category : ${categories}" th:value="${category.id()}"
+                                  th:selected="${categoryIds.contains(category.id())}"
+                                  th:text="${category.name()}">habitation</sl:combobox-item>
             </sl:combobox>
         </div>
     </form>
@@ -57,8 +57,8 @@
                 <sl:item-title level="3" th:text="${item.definition().name()}">Rue de la Paix</sl:item-title>
                 <sl:item-description>
                     <div>
-                        <span th:text="#{tags_column_genre} + ':'">Genre:</span>
-                        <span th:text="${genreNameById.get(item.definition().genreId())}">habitation</span>
+                        <span th:text="#{tags_column_category} + ':'">Category:</span>
+                        <span th:text="${categoryNameById.get(item.definition().categoryId())}">habitation</span>
                     </div>
                     <div>
                         <span th:text="#{tags_column_search_values} + ':'">Valeurs de recherche:</span>
@@ -111,7 +111,7 @@
                     <input type="hidden" name="status" th:value="${status}"/>
                     <input type="hidden" name="neverUsed" th:value="${neverUsed}"/>
                     <input type="hidden" name="inInbox" th:value="${inInbox}"/>
-                    <input type="hidden" name="genreIds" th:each="g : ${genreIds}" th:value="${g}"/>
+                    <input type="hidden" name="categoryIds" th:each="g : ${categoryIds}" th:value="${g}"/>
                     <sl:button size="icon-sm" variant="outline" type="submit"
                                th:attr="aria-label=${item.definition().active()} ? #{definitions_action_deactivate} : #{definitions_action_reactivate},
                                         title=${item.definition().active()} ? #{definitions_action_deactivate} : #{definitions_action_reactivate}">
@@ -140,7 +140,7 @@
                             <input type="hidden" name="status" th:value="${status}"/>
                             <input type="hidden" name="neverUsed" th:value="${neverUsed}"/>
                             <input type="hidden" name="inInbox" th:value="${inInbox}"/>
-                            <input type="hidden" name="genreIds" th:each="g : ${genreIds}" th:value="${g}"/>
+                            <input type="hidden" name="categoryIds" th:each="g : ${categoryIds}" th:value="${g}"/>
                             <sl:button variant="destructive" type="submit" th:text="#{definitions_action_delete}">Supprimer</sl:button>
                         </form>
                     </sl:alert-dialog-footer>

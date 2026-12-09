@@ -8,13 +8,13 @@ import java.util.List;
  * the same path), without having the rule's own name or path depend on which one was matched:
  * {@code {type}} in the path or name template always resolves to the document's selected type, not
  * to one of the rule's typeIds. {@code contains} is {@code null} when absent: most rules need only a
- * type and requested genres to tell cases apart (e.g. a car invoice from a home invoice from the
+ * type and requested categories to tell cases apart (e.g. a car invoice from a home invoice from the
  * same issuer); {@code contains} is for the rarer case where it is the document's own nature, not
  * its subject, that distinguishes it (e.g. a regular bill from a charging-station one from the same
  * issuer). {@code fileName} is {@code null} when absent, in which case the default template applies
  * under {@code path}. {@code preferredDateLabel} is {@code null} when absent; when set, it orients
  * the preselection of the date among those found in the document (analyse-fonctionnelle.md 7).
- * {@code requestedGenres} (genre ids) are the genres used in the path or name, whose value the
+ * {@code requestedCategories} (category ids) are the categories used in the path or name, whose value the
  * review must ask for when missing, and which break a tie between otherwise equally matching rules
  * (analyse-fonctionnelle.md 3.4, 7) — see {@code Detector.matchRules}.
  */
@@ -26,7 +26,7 @@ public record Rule(
     String path,
     String fileName,
     String preferredDateLabel,
-    List<String> requestedGenres,
+    List<String> requestedCategories,
     boolean active) {
 
   public Rule {
@@ -37,7 +37,7 @@ public record Rule(
     }
     typeIds = List.copyOf(typeIds);
     path = Require.nonBlank(path, "path");
-    requestedGenres = requestedGenres == null ? List.of() : List.copyOf(requestedGenres);
+    requestedCategories = requestedCategories == null ? List.of() : List.copyOf(requestedCategories);
   }
 
   public Rule(

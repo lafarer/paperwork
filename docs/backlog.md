@@ -73,7 +73,7 @@ Remarque sur l'ordre : la tranche 3 (Validation) arrive avant les types, les dat
 
 **Inclus :** définition d'une règle (nom, type, contient, chemin, nom de fichier, actif), texte fixe écrit en dur (contrats, employeurs), évaluation des règles actives, présélection si une seule convient, choix dans la review si plusieurs conviennent, repli vers `divers/a-classer/` si aucune, création d'une règle depuis la review préremplie avec test sur le reste de l'inbox.
 
-**Exclus :** tags précis et valeurs de genre (`{personne}`, `{habitation}`...) dans les conditions ou le chemin (tranche 7), libellé de date préféré avec effet visible (tranche 6), page de gestion dédiée (tranche 10).
+**Exclus :** tags précis et valeurs de catégorie (`{personne}`, `{habitation}`...) dans les conditions ou le chemin (tranche 7), libellé de date préféré avec effet visible (tranche 6), page de gestion dédiée (tranche 10).
 
 **Sections concernées :** analyse §3.4, §3.5, §5.3 (étape 4), §6.2 (créer une règle) ; architecture §4.1 (`Rule`), §4.2 (`Detector`).
 
@@ -93,19 +93,19 @@ Remarque sur l'ordre : la tranche 3 (Validation) arrive avant les types, les dat
 
 **Résultat démontrable :** pour un document contenant plusieurs dates, je vois la liste des dates trouvées avec leur libellé, une est présélectionnée, et le nom archivé utilise la date choisie.
 
-## Tranche 7 — Genres et tags
+## Tranche 7 — Catégories et tags
 
 **Statut :** faite.
 
 **Objectif :** reconnaître des tags concrets (personnes, habitations, véhicules, comptes, émetteurs) et les utiliser dans les règles.
 
-**Inclus :** définition d'un genre (nom, couleur, actif), définition d'un tag (identifiant stable, nom, genre, valeurs de recherche, actif), détection par valeurs de recherche, présélection si un seul tag trouvé par genre, choix si plusieurs, saisie libre avec option « créer un tag », « tags précis » et valeurs de genre (`{personne}`, `{habitation}`...) dans les règles, valeurs demandées.
+**Inclus :** définition d'une catégorie (nom, couleur, actif), définition d'un tag (identifiant stable, nom, catégorie, valeurs de recherche, actif), détection par valeurs de recherche, présélection si un seul tag trouvé par catégorie, choix si plusieurs, saisie libre avec option « créer un tag », « tags précis » et valeurs de catégorie (`{personne}`, `{habitation}`...) dans les règles, valeurs demandées.
 
 **Exclus :** couleur de surlignage effective dans la prévisualisation (tranche 8), page de gestion dédiée (tranche 10).
 
 **Sections concernées :** analyse §3.2, §3.3, §3.4 (tags précis, valeurs demandées), §4.3, §5.3 (étape 2), §6.2 ; architecture §4.1.
 
-**Résultat démontrable :** je crée un genre « habitation » et un tag « Rue de la Paix » ; une règle utilisant `{habitation}` archive le document dans `habitations/rue-de-la-paix/...` avec le tag retenu automatiquement.
+**Résultat démontrable :** je crée une catégorie « habitation » et un tag « Rue de la Paix » ; une règle utilisant `{habitation}` archive le document dans `habitations/rue-de-la-paix/...` avec le tag retenu automatiquement.
 
 ## Tranche 8 — Surlignage et clic sur une date
 
@@ -113,7 +113,7 @@ Remarque sur l'ordre : la tranche 3 (Validation) arrive avant les types, les dat
 
 **Objectif :** voir dans la prévisualisation où les éléments détectés ont été trouvés, et sélectionner une date en cliquant dessus.
 
-**Inclus :** surlignage des mots-clés de type, des tags (couleur du genre), des dates ; légende pour afficher ou masquer chaque couleur ; clic sur une date surlignée pour la sélectionner.
+**Inclus :** surlignage des mots-clés de type, des tags (couleur de la catégorie), des dates ; légende pour afficher ou masquer chaque couleur ; clic sur une date surlignée pour la sélectionner.
 
 **Exclus :** toute nouvelle règle de détection — uniquement l'affichage de ce qui existe déjà.
 
@@ -139,7 +139,7 @@ Remarque sur l'ordre : la tranche 3 (Validation) arrive avant les types, les dat
 
 **Statut :** faite.
 
-**Objectif :** gérer les types, genres, tags et règles depuis des pages dédiées, indépendamment de la review.
+**Objectif :** gérer les types, catégories, tags et règles depuis des pages dédiées, indépendamment de la review.
 
 **Inclus :** lister, créer, modifier, désactiver, réactiver, supprimer chaque sorte de définition ; affichage de la date de création, de la date de dernière utilisation et du nombre d'utilisations, tri par dernière utilisation, signalement des définitions jamais utilisées ; avertissement et proposition de désactivation lors de la suppression d'un tag cité par une règle ; suppression des statistiques avec la définition ; voir les documents de l'inbox correspondant à une règle ou un tag.
 

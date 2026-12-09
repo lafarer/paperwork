@@ -5,7 +5,7 @@ import java.util.List;
 
 /**
  * A tag whose search values were found in a document's text (analyse-fonctionnelle.md 5.3), with
- * where each matched value occurs, for highlighting in its genre's color (analyse-fonctionnelle.md
+ * where each matched value occurs, for highlighting in its category's color (analyse-fonctionnelle.md
  * 6.2).
  */
 public record TagCandidate(String id, String name, List<TextPosition> positions) {

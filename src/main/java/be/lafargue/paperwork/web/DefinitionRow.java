@@ -5,7 +5,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 
 /**
- * One definition (type, genre, tag or rule) joined with its usage statistics
+ * One definition (type, category, tag or rule) joined with its usage statistics
  * (analyse-fonctionnelle.md 3.7, 6.3). {@code createdAt}/{@code lastUsedAt}/{@code useCount} fall
  * back to unknown/never when the definition predates {@link be.lafargue.paperwork.storage.UsageStore}
  * or was never archived with.

@@ -1,11 +1,11 @@
 package be.lafargue.paperwork.web;
 
 import be.lafargue.paperwork.archiving.ArchivingService;
-import be.lafargue.paperwork.core.definitions.Genre;
+import be.lafargue.paperwork.core.definitions.Category;
 import be.lafargue.paperwork.core.definitions.Rule;
 import be.lafargue.paperwork.core.definitions.Tag;
 import be.lafargue.paperwork.core.definitions.Type;
-import be.lafargue.paperwork.core.detection.GenreSelection;
+import be.lafargue.paperwork.core.detection.CategorySelection;
 import be.lafargue.paperwork.core.detection.Proposition;
 import be.lafargue.paperwork.core.detection.TagCandidate;
 import be.lafargue.paperwork.core.detection.TypeCandidate;
@@ -138,11 +138,11 @@ public class InboxController {
     addTypeForms(model, reviewService.selectedTypeOf(proposition).orElse(null));
     addRuleForms(model, reviewService.selectedRuleOf(proposition).orElse(null));
     model.addAttribute("fallbackPreview", reviewService.fallbackPreview(proposition));
-    model.addAttribute("tagDisplayByGenreId", tagDisplayByGenreId(proposition));
-    model.addAttribute("otherTagsByGenreId", otherTagsByGenreId(proposition));
-    model.addAttribute("selectedTagByGenreId", selectedTagByGenreId(proposition));
-    model.addAttribute("genreColorById", genreColorById());
-    model.addAttribute("requiredGenreIds", reviewService.requiredGenreIds(proposition));
+    model.addAttribute("tagDisplayByCategoryId", tagDisplayByCategoryId(proposition));
+    model.addAttribute("otherTagsByCategoryId", otherTagsByCategoryId(proposition));
+    model.addAttribute("selectedTagByCategoryId", selectedTagByCategoryId(proposition));
+    model.addAttribute("categoryColorById", categoryColorById());
+    model.addAttribute("requiredCategoryIds", reviewService.requiredCategoryIds(proposition));
     return "web/inbox/preview :: typeChoiceResponse";
   }
 
@@ -157,11 +157,11 @@ public class InboxController {
     model.addAttribute("proposition", proposition);
     addRuleForms(model, reviewService.selectedRuleOf(proposition).orElse(null));
     model.addAttribute("fallbackPreview", reviewService.fallbackPreview(proposition));
-    model.addAttribute("tagDisplayByGenreId", tagDisplayByGenreId(proposition));
-    model.addAttribute("otherTagsByGenreId", otherTagsByGenreId(proposition));
-    model.addAttribute("selectedTagByGenreId", selectedTagByGenreId(proposition));
-    model.addAttribute("genreColorById", genreColorById());
-    model.addAttribute("requiredGenreIds", reviewService.requiredGenreIds(proposition));
+    model.addAttribute("tagDisplayByCategoryId", tagDisplayByCategoryId(proposition));
+    model.addAttribute("otherTagsByCategoryId", otherTagsByCategoryId(proposition));
+    model.addAttribute("selectedTagByCategoryId", selectedTagByCategoryId(proposition));
+    model.addAttribute("categoryColorById", categoryColorById());
+    model.addAttribute("requiredCategoryIds", reviewService.requiredCategoryIds(proposition));
     return "web/inbox/preview :: ruleChoiceResponse";
   }
 
@@ -186,21 +186,21 @@ public class InboxController {
 
   @PostMapping("/inbox/choose-tag")
   public String chooseTag(
-      @RequestParam String relativePath, @RequestParam String genreId, @RequestParam(required = false) String value, Model model) {
+      @RequestParam String relativePath, @RequestParam String categoryId, @RequestParam(required = false) String value, Model model) {
     InboxEntry entry = entryOf(relativePath);
     if (entry.format() == null) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
-    Proposition proposition = reviewService.chooseTag(entry.sha256(), genreId, value);
+    Proposition proposition = reviewService.chooseTag(entry.sha256(), categoryId, value);
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
     model.addAttribute("proposition", proposition);
     addRuleForms(model, reviewService.selectedRuleOf(proposition).orElse(null));
     model.addAttribute("fallbackPreview", reviewService.fallbackPreview(proposition));
-    model.addAttribute("tagDisplayByGenreId", tagDisplayByGenreId(proposition));
-    model.addAttribute("otherTagsByGenreId", otherTagsByGenreId(proposition));
-    model.addAttribute("selectedTagByGenreId", selectedTagByGenreId(proposition));
-    model.addAttribute("genreColorById", genreColorById());
-    model.addAttribute("requiredGenreIds", reviewService.requiredGenreIds(proposition));
+    model.addAttribute("tagDisplayByCategoryId", tagDisplayByCategoryId(proposition));
+    model.addAttribute("otherTagsByCategoryId", otherTagsByCategoryId(proposition));
+    model.addAttribute("selectedTagByCategoryId", selectedTagByCategoryId(proposition));
+    model.addAttribute("categoryColorById", categoryColorById());
+    model.addAttribute("requiredCategoryIds", reviewService.requiredCategoryIds(proposition));
     return "web/inbox/preview :: tagChoiceResponse";
   }
 
@@ -211,9 +211,9 @@ public class InboxController {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
     Proposition proposition = reviewService.propositionFor(entry.sha256());
-    if (proposition.selectedDate() == null || !proposition.missingRequestedGenreNames().isEmpty()) {
+    if (proposition.selectedDate() == null || !proposition.missingRequestedCategoryNames().isEmpty()) {
       model.addAttribute("dateMissing", proposition.selectedDate() == null);
-      model.addAttribute("missingGenreNames", proposition.missingRequestedGenreNames());
+      model.addAttribute("missingCategoryNames", proposition.missingRequestedCategoryNames());
       model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
       addProposition(model, entry);
     addHighlights(model, entry);
@@ -311,7 +311,7 @@ public class InboxController {
       return new SelectionPreviewRow(relativePath, archivePath.get(), false, List.of());
     }
     Proposition proposition = reviewService.propositionFor(sha256);
-    return new SelectionPreviewRow(relativePath, null, proposition.selectedDate() == null, proposition.missingRequestedGenreNames());
+    return new SelectionPreviewRow(relativePath, null, proposition.selectedDate() == null, proposition.missingRequestedCategoryNames());
   }
 
   private void addProposition(Model model, InboxEntry entry) {
@@ -322,11 +322,11 @@ public class InboxController {
     addTypeForms(model, reviewService.selectedTypeOf(proposition).orElse(null));
     addRuleForms(model, reviewService.selectedRuleOf(proposition).orElse(null));
     model.addAttribute("fallbackPreview", reviewService.fallbackPreview(proposition));
-    model.addAttribute("tagDisplayByGenreId", tagDisplayByGenreId(proposition));
-    model.addAttribute("otherTagsByGenreId", otherTagsByGenreId(proposition));
-    model.addAttribute("selectedTagByGenreId", selectedTagByGenreId(proposition));
-    model.addAttribute("genreColorById", genreColorById());
-    model.addAttribute("requiredGenreIds", reviewService.requiredGenreIds(proposition));
+    model.addAttribute("tagDisplayByCategoryId", tagDisplayByCategoryId(proposition));
+    model.addAttribute("otherTagsByCategoryId", otherTagsByCategoryId(proposition));
+    model.addAttribute("selectedTagByCategoryId", selectedTagByCategoryId(proposition));
+    model.addAttribute("categoryColorById", categoryColorById());
+    model.addAttribute("requiredCategoryIds", reviewService.requiredCategoryIds(proposition));
   }
 
   /** The selected rule, if any - its edit link (pointing at /rules/{id}/edit) needs the id, and the pencil button is disabled without it. */
@@ -339,24 +339,24 @@ public class InboxController {
     model.addAttribute("selectedTypeDefinition", selectedType);
   }
 
-  private Map<String, String> genreColorById() {
-    return reviewService.activeGenres().stream().collect(Collectors.toMap(Genre::id, Genre::color));
+  private Map<String, String> categoryColorById() {
+    return reviewService.activeCategories().stream().collect(Collectors.toMap(Category::id, Category::color));
   }
 
-  /** The name to show in each genre's tag input: the resolved tag's name, not its raw id (backlog.md tranche 10 follow-up). */
-  private Map<String, String> tagDisplayByGenreId(Proposition proposition) {
+  /** The name to show in each category's tag input: the resolved tag's name, not its raw id (backlog.md tranche 10 follow-up). */
+  private Map<String, String> tagDisplayByCategoryId(Proposition proposition) {
     Map<String, String> display = new HashMap<>();
-    for (GenreSelection selection : proposition.tagSelections()) {
-      display.put(selection.genreId(), reviewService.tagDisplayValue(selection));
+    for (CategorySelection selection : proposition.tagSelections()) {
+      display.put(selection.categoryId(), reviewService.tagDisplayValue(selection));
     }
     return display;
   }
 
-  /** The tag actually selected for each genre, for the "edit" dialog's prefill and its enabled state. */
-  private Map<String, Tag> selectedTagByGenreId(Proposition proposition) {
+  /** The tag actually selected for each category, for the "edit" dialog's prefill and its enabled state. */
+  private Map<String, Tag> selectedTagByCategoryId(Proposition proposition) {
     Map<String, Tag> selected = new HashMap<>();
-    for (GenreSelection selection : proposition.tagSelections()) {
-      reviewService.selectedTagOf(selection).ifPresent(tag -> selected.put(selection.genreId(), tag));
+    for (CategorySelection selection : proposition.tagSelections()) {
+      reviewService.selectedTagOf(selection).ifPresent(tag -> selected.put(selection.categoryId(), tag));
     }
     return selected;
   }
@@ -367,14 +367,14 @@ public class InboxController {
     return reviewService.activeTypeNames().stream().filter(name -> !candidateNames.contains(name)).toList();
   }
 
-  /** Active tags of each genre not already shown as a detected candidate, for the select's "autres" group. */
-  private Map<String, List<Tag>> otherTagsByGenreId(Proposition proposition) {
+  /** Active tags of each category not already shown as a detected candidate, for the select's "autres" group. */
+  private Map<String, List<Tag>> otherTagsByCategoryId(Proposition proposition) {
     Map<String, List<Tag>> others = new HashMap<>();
-    for (GenreSelection selection : proposition.tagSelections()) {
+    for (CategorySelection selection : proposition.tagSelections()) {
       Set<String> candidateIds = selection.candidates().stream().map(TagCandidate::id).collect(Collectors.toSet());
       others.put(
-          selection.genreId(),
-          reviewService.activeTagsOfGenre(selection.genreId()).stream().filter(tag -> !candidateIds.contains(tag.id())).toList());
+          selection.categoryId(),
+          reviewService.activeTagsOfCategory(selection.categoryId()).stream().filter(tag -> !candidateIds.contains(tag.id())).toList());
     }
     return others;
   }
@@ -545,16 +545,16 @@ public class InboxController {
         rows.stream()
             .flatMap(row -> row.selectedTagIds().stream())
             .collect(Collectors.groupingBy(id -> id, Collectors.counting()));
-    return reviewService.allGenres().stream()
+    return reviewService.allCategories().stream()
         .map(
-            genre -> {
+            category -> {
               List<FilterOption> options =
-                  reviewService.activeTagsOfGenre(genre.id()).stream()
+                  reviewService.activeTagsOfCategory(category.id()).stream()
                       .filter(tag -> countByTagId.containsKey(tag.id()))
                       .map(tag -> new FilterOption(tag.id(), tag.name(), countByTagId.get(tag.id())))
                       .sorted(Comparator.comparing(FilterOption::label))
                       .toList();
-              return new TagFilterGroup(genre.name(), options);
+              return new TagFilterGroup(category.name(), options);
             })
         .filter(group -> !group.options().isEmpty())
         .toList();

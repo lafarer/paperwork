@@ -77,7 +77,7 @@
                 <sl:combobox id="inbox-filter-tags" name="tags" multiple
                              hx-get="/inbox/list" hx-include="#inbox-filters"
                              hx-target="#inbox-list" hx-swap="outerHTML" hx-trigger="change">
-                    <sl:combobox-group th:each="group : ${tagFilterGroups}" th:attr="label=${group.genreName()}">
+                    <sl:combobox-group th:each="group : ${tagFilterGroups}" th:attr="label=${group.categoryName()}">
                         <sl:combobox-item th:each="option : ${group.options()}" th:value="${option.value()}"
                                           th:selected="${tags.contains(option.value())}"
                                           th:text="${option.label()} + ' (' + ${option.count()} + ')'">
@@ -122,6 +122,11 @@
                         <span th:if="${row.ruleCandidates().isEmpty()}" th:text="${row.fallbackPreview()}">
                             divers/a-classer/2026-10-15_facture
                         </span>
+                        <sl:badge th:if="${row.ruleCandidates().isEmpty() and !row.inactiveRuleCandidates().isEmpty()}"
+                                  variant="warning"
+                                  th:text="#{inbox_rule_inactive_matching(${row.inactiveRuleCandidates().size()}, ${#strings.listJoin(row.inactiveRuleNames(), ', ')})}">
+                            1 matching rule, deactivated: Fiche de paie
+                        </sl:badge>
                     </sl:item-description>
                     <sl:item-footer>
                         <div class="inbox-row-meta">

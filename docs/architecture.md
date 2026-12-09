@@ -33,7 +33,7 @@ paperwork/
 │   ├── text/                   normalisation, correspondance texte normalisé ↔ original
 │   ├── naming/                 slugification, modèles de nom et de chemin, suffixe _2
 │   ├── dates/                  reconnaissance des dates, libellés, présélection
-│   ├── definitions/            Type, Genre, Tag, Règle, expression « contient », Definitions (instantané)
+│   ├── definitions/            Type, Category, Tag, Règle, expression « contient », Definitions (instantané)
 │   └── detection/              Detector : texte + définitions + choix → Proposition
 ├── inbox/                      scan, fichiers ignorés, stabilité, liste des documents
 ├── extraction/                 port TextExtractor, adaptateurs PDFBox et Tesseract, file d'extraction
@@ -56,7 +56,7 @@ Ces règles sont vérifiées par un test (Spring Modulith ou ArchUnit).
 
 | Élément | Rôle | Référence |
 |---|---|---|
-| `Type`, `Genre`, `Tag`, `Rule` | définitions, objets immuables (`record`) | §3.1 à §3.4 |
+| `Type`, `Category`, `Tag`, `Rule` | définitions, objets immuables (`record`) | §3.1 à §3.4 |
 | `ContainsExpression` | « l'un de » des listes « tous » | §3.5 |
 | `Definitions` | instantané immuable de toutes les définitions, avec un numéro de version | §3 |
 | `ExtractedText` | texte original, mots et positions par page, texte normalisé et correspondance | §5.2 |

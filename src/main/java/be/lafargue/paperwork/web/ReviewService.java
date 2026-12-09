@@ -4,12 +4,12 @@ import be.lafargue.paperwork.config.PaperworkProperties;
 import be.lafargue.paperwork.core.dates.DetectedDate;
 import be.lafargue.paperwork.core.definitions.ContainsExpression;
 import be.lafargue.paperwork.core.definitions.Definitions;
-import be.lafargue.paperwork.core.definitions.Genre;
+import be.lafargue.paperwork.core.definitions.Category;
 import be.lafargue.paperwork.core.definitions.Rule;
 import be.lafargue.paperwork.core.definitions.Tag;
 import be.lafargue.paperwork.core.definitions.Type;
 import be.lafargue.paperwork.core.detection.Detector;
-import be.lafargue.paperwork.core.detection.GenreSelection;
+import be.lafargue.paperwork.core.detection.CategorySelection;
 import be.lafargue.paperwork.core.detection.KeywordMatch;
 import be.lafargue.paperwork.core.detection.Proposition;
 import be.lafargue.paperwork.core.detection.TagCandidate;
@@ -74,18 +74,26 @@ public class ReviewService {
     }
     UserChoices userChoices = Optional.ofNullable(analysis.get().userChoices()).orElse(UserChoices.NONE);
     if (analysis.get().status() != Analysis.Status.EXTRACTED) {
-      List<GenreSelection> tagSelections = tagSelectionsWithoutText(userChoices.tagChoices());
+      List<CategorySelection> tagSelections = tagSelectionsWithoutText(userChoices.tagChoices());
       return new Proposition(
-          List.of(), userChoices.type(), List.of(), userChoices.ruleId(), List.of(), userChoices.date(), tagSelections, List.of());
+          List.of(),
+          userChoices.type(),
+          List.of(),
+          userChoices.ruleId(),
+          List.of(),
+          userChoices.date(),
+          tagSelections,
+          List.of(),
+          List.of());
     }
     return Detector.detect(analysis.get().extractedText(), definitionsStore.current(), userChoices, LocalDate.now(clock));
   }
 
-  /** Before extraction there is no text to search, but a genre already chosen keeps showing its saved value. */
-  private List<GenreSelection> tagSelectionsWithoutText(Map<String, String> tagChoices) {
-    List<GenreSelection> selections = new ArrayList<>();
-    for (Genre genre : definitionsStore.current().activeGenres()) {
-      selections.add(new GenreSelection(genre.id(), genre.name(), List.of(), tagChoices.get(genre.id())));
+  /** Before extraction there is no text to search, but a category already chosen keeps showing its saved value. */
+  private List<CategorySelection> tagSelectionsWithoutText(Map<String, String> tagChoices) {
+    List<CategorySelection> selections = new ArrayList<>();
+    for (Category category : definitionsStore.current().activeCategories()) {
+      selections.add(new CategorySelection(category.id(), category.name(), List.of(), tagChoices.get(category.id())));
     }
     return selections;
   }
@@ -99,27 +107,27 @@ public class ReviewService {
     return definitionsStore.current().types();
   }
 
-  public List<Genre> activeGenres() {
-    return definitionsStore.current().activeGenres();
+  public List<Category> activeCategories() {
+    return definitionsStore.current().activeCategories();
   }
 
-  /** Every genre, active or not, for the quick rule dialog's requested-genres combobox. */
-  public List<Genre> allGenres() {
-    return definitionsStore.current().genres();
+  /** Every category, active or not, for the quick rule dialog's requested-categories combobox. */
+  public List<Category> allCategories() {
+    return definitionsStore.current().categories();
   }
 
-  /** The active tags of one genre, for the "autres tags" group of the review's select (backlog.md tranche 10 follow-up). */
-  public List<Tag> activeTagsOfGenre(String genreId) {
-    return definitionsStore.current().activeTags().stream().filter(tag -> tag.genreId().equals(genreId)).toList();
+  /** The active tags of one category, for the "autres tags" group of the review's select (backlog.md tranche 10 follow-up). */
+  public List<Tag> activeTagsOfCategory(String categoryId) {
+    return definitionsStore.current().activeTags().stream().filter(tag -> tag.categoryId().equals(categoryId)).toList();
   }
 
-  /** The tag actually selected for this genre, if any, to prefill its "edit" dialog. */
-  public Optional<Tag> selectedTagOf(GenreSelection selection) {
+  /** The tag actually selected for this category, if any, to prefill its "edit" dialog. */
+  public Optional<Tag> selectedTagOf(CategorySelection selection) {
     String value = selection.selectedValue();
     if (value == null) {
       return Optional.empty();
     }
-    return definitionsStore.current().tagById(value).filter(tag -> tag.genreId().equals(selection.genreId()));
+    return definitionsStore.current().tagById(value).filter(tag -> tag.categoryId().equals(selection.categoryId()));
   }
 
   /** The type actually selected, by name, if any, to prefill its "edit" dialog. */
@@ -142,8 +150,8 @@ public class ReviewService {
     return properties.fallbackPath() + "/" + NameTemplate.defaultName(proposition.selectedDate(), proposition.selectedType());
   }
 
-  /** The tag's name when the selection resolves to an actual tag of its genre, otherwise the free text/id as-is, for display in the review. */
-  public String tagDisplayValue(GenreSelection selection) {
+  /** The tag's name when the selection resolves to an actual tag of its category, otherwise the free text/id as-is, for display in the review. */
+  public String tagDisplayValue(CategorySelection selection) {
     String value = selection.selectedValue();
     if (value == null) {
       return null;
@@ -151,7 +159,7 @@ public class ReviewService {
     return definitionsStore
         .current()
         .tagById(value)
-        .filter(tag -> tag.genreId().equals(selection.genreId()))
+        .filter(tag -> tag.categoryId().equals(selection.categoryId()))
         .map(Tag::name)
         .orElse(value);
   }
@@ -193,17 +201,17 @@ public class ReviewService {
   }
 
   /**
-   * The genres the selected rule requests - empty when no rule is selected (nothing narrows which
-   * genre the review asks for in that case).
+   * The categories the selected rule requests - empty when no rule is selected (nothing narrows which
+   * category the review asks for in that case).
    */
-  public Set<String> requiredGenreIds(Proposition proposition) {
+  public Set<String> requiredCategoryIds(Proposition proposition) {
     if (proposition.selectedRuleId() == null) {
       return Set.of();
     }
     return definitionsStore
         .current()
         .ruleById(proposition.selectedRuleId())
-        .map(rule -> (Set<String>) new HashSet<>(rule.requestedGenres()))
+        .map(rule -> (Set<String>) new HashSet<>(rule.requestedCategories()))
         .orElse(Set.of());
   }
 
@@ -232,13 +240,13 @@ public class ReviewService {
         }
       }
     }
-    for (GenreSelection selection : proposition.tagSelections()) {
-      String color = definitions.genreById(selection.genreId()).map(Genre::color).orElse(null);
+    for (CategorySelection selection : proposition.tagSelections()) {
+      String color = definitions.categoryById(selection.categoryId()).map(Category::color).orElse(null);
       for (TagCandidate candidate : selection.candidates()) {
         boolean selected = candidate.id().equals(selection.selectedValue());
         for (TextPosition position : candidate.positions()) {
           for (Rectangle rectangle : text.rectanglesOf(position)) {
-            highlights.add(Highlight.tag(position.page(), rectangle, selection.genreId(), color, candidate.id(), selected));
+            highlights.add(Highlight.tag(position.page(), rectangle, selection.categoryId(), color, candidate.id(), selected));
           }
         }
       }
@@ -296,20 +304,20 @@ public class ReviewService {
   }
 
   /**
-   * Saves the tag chosen or typed for a genre: resolved by name against the genre's active tags,
+   * Saves the tag chosen or typed for a category: resolved by name against the category's active tags,
    * else kept as free text, or cleared when {@code valueInput} is blank.
    */
-  public Proposition chooseTag(String sha256, String genreId, String valueInput) {
+  public Proposition chooseTag(String sha256, String categoryId, String valueInput) {
     String trimmed = valueInput == null ? "" : valueInput.trim();
-    String resolvedValue = trimmed.isEmpty() ? null : resolveTagByName(genreId, trimmed);
+    String resolvedValue = trimmed.isEmpty() ? null : resolveTagByName(categoryId, trimmed);
 
     Analysis analysis = analysisOf(sha256);
     UserChoices current = Optional.ofNullable(analysis.userChoices()).orElse(UserChoices.NONE);
     Map<String, String> updatedChoices = new HashMap<>(current.tagChoices());
     if (resolvedValue == null) {
-      updatedChoices.remove(genreId);
+      updatedChoices.remove(categoryId);
     } else {
-      updatedChoices.put(genreId, resolvedValue);
+      updatedChoices.put(categoryId, resolvedValue);
     }
     analysisStore.save(
         analysis.withUserChoices(new UserChoices(current.type(), current.ruleId(), current.date(), updatedChoices)));
@@ -317,32 +325,32 @@ public class ReviewService {
     return propositionFor(sha256);
   }
 
-  private String resolveTagByName(String genreId, String typedName) {
+  private String resolveTagByName(String categoryId, String typedName) {
     return definitionsStore.current().activeTags().stream()
-        .filter(tag -> tag.genreId().equals(genreId))
+        .filter(tag -> tag.categoryId().equals(categoryId))
         .filter(tag -> tag.name().equalsIgnoreCase(typedName))
         .findFirst()
         .map(Tag::id)
         .orElse(typedName);
   }
 
-  /** Creates a tag for the given genre from the value typed in the review, and selects it. */
+  /** Creates a tag for the given category from the value typed in the review, and selects it. */
   public Proposition createTag(
-      String sha256, String genreId, String tagName, String searchValuesInput, boolean searchValuesMatchAny)
+      String sha256, String categoryId, String tagName, String searchValuesInput, boolean searchValuesMatchAny)
       throws IOException {
     Definitions definitions = definitionsStore.current();
-    if (definitions.genreById(genreId).isEmpty()) {
-      throw new IllegalStateException("Unknown genre " + genreId);
+    if (definitions.categoryById(categoryId).isEmpty()) {
+      throw new IllegalStateException("Unknown category " + categoryId);
     }
     Tag newTag =
-        new Tag(Slugifier.slugify(tagName), tagName, genreId, parseContains(searchValuesInput, searchValuesMatchAny), true);
+        new Tag(Slugifier.slugify(tagName), tagName, categoryId, parseContains(searchValuesInput, searchValuesMatchAny), true);
     List<Tag> updatedTags = new ArrayList<>(definitions.tags());
     updatedTags.add(newTag);
     definitionsStore.save(
-        new Definitions(Definitions.CURRENT_VERSION, definitions.types(), definitions.rules(), definitions.genres(), updatedTags));
+        new Definitions(Definitions.CURRENT_VERSION, definitions.types(), definitions.rules(), definitions.categories(), updatedTags));
     usageStore.recordCreation(newTag.id(), Instant.now(clock));
 
-    return chooseTag(sha256, genreId, newTag.id());
+    return chooseTag(sha256, categoryId, newTag.id());
   }
 
   /** Creates a type with its keywords from the review's dialog, and selects it for this document. */
@@ -361,7 +369,7 @@ public class ReviewService {
       String path,
       String fileNameInput,
       String preferredDateLabelInput,
-      List<String> requestedGenreIds)
+      List<String> requestedCategoryIds)
       throws IOException {
     Definitions definitions = definitionsStore.current();
     Type type = firstKnownType(definitions, typeIds);
@@ -375,12 +383,12 @@ public class ReviewService {
             path,
             blankToNull(fileNameInput),
             blankToNull(preferredDateLabelInput),
-            requestedGenreIds == null ? List.of() : requestedGenreIds,
+            requestedCategoryIds == null ? List.of() : requestedCategoryIds,
             true);
     List<Rule> updatedRules = new ArrayList<>(definitions.rules());
     updatedRules.add(newRule);
     definitionsStore.save(
-        new Definitions(Definitions.CURRENT_VERSION, definitions.types(), updatedRules, definitions.genres(), definitions.tags()));
+        new Definitions(Definitions.CURRENT_VERSION, definitions.types(), updatedRules, definitions.categories(), definitions.tags()));
     usageStore.recordCreation(newRule.id(), Instant.now(clock));
 
     Analysis analysis = analysisOf(sha256);
@@ -402,7 +410,7 @@ public class ReviewService {
       String path,
       String fileNameInput,
       String preferredDateLabelInput,
-      List<String> requestedGenreIds)
+      List<String> requestedCategoryIds)
       throws IOException {
     Definitions definitions = definitionsStore.current();
     Rule existing = definitions.ruleById(ruleId).orElseThrow(() -> new NoSuchElementException("No rule " + ruleId));
@@ -417,11 +425,11 @@ public class ReviewService {
             path,
             blankToNull(fileNameInput),
             blankToNull(preferredDateLabelInput),
-            requestedGenreIds == null ? List.of() : requestedGenreIds,
+            requestedCategoryIds == null ? List.of() : requestedCategoryIds,
             existing.active());
     List<Rule> updatedRules = definitions.rules().stream().map(rule -> rule.id().equals(ruleId) ? updated : rule).toList();
     definitionsStore.save(
-        new Definitions(Definitions.CURRENT_VERSION, definitions.types(), updatedRules, definitions.genres(), definitions.tags()));
+        new Definitions(Definitions.CURRENT_VERSION, definitions.types(), updatedRules, definitions.categories(), definitions.tags()));
 
     Analysis analysis = analysisOf(sha256);
     UserChoices current = Optional.ofNullable(analysis.userChoices()).orElse(UserChoices.NONE);
@@ -493,7 +501,7 @@ public class ReviewService {
     List<Type> updatedTypes = new ArrayList<>(definitions.types());
     updatedTypes.add(newType);
     definitionsStore.save(
-        new Definitions(Definitions.CURRENT_VERSION, updatedTypes, definitions.rules(), definitions.genres(), definitions.tags()));
+        new Definitions(Definitions.CURRENT_VERSION, updatedTypes, definitions.rules(), definitions.categories(), definitions.tags()));
     usageStore.recordCreation(newType.id(), Instant.now(clock));
     return newType.name();
   }

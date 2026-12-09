@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import be.lafargue.paperwork.config.PaperworkProperties;
 import be.lafargue.paperwork.core.definitions.ContainsExpression;
 import be.lafargue.paperwork.core.definitions.Definitions;
-import be.lafargue.paperwork.core.definitions.Genre;
+import be.lafargue.paperwork.core.definitions.Category;
 import be.lafargue.paperwork.core.definitions.Rule;
 import be.lafargue.paperwork.core.definitions.Tag;
 import be.lafargue.paperwork.core.definitions.Type;
@@ -49,18 +49,18 @@ class YamlDefinitionsStoreTest {
   }
 
   @Test
-  void startsEmptyOfTypesAndRulesButSeedsTheStartingGenres() {
+  void startsEmptyOfTypesAndRulesButSeedsTheStartingCategories() {
     assertThat(store.current().types()).isEmpty();
     assertThat(store.current().rules()).isEmpty();
     assertThat(store.current().tags()).isEmpty();
-    assertThat(store.current().genres()).extracting(Genre::name)
+    assertThat(store.current().categories()).extracting(Category::name)
         .containsExactlyInAnyOrder("personne", "habitation", "véhicule", "compte", "émetteur");
   }
 
   @Test
-  void seedsTheStartingGenresOnlyWhenTheFileIsAbsent() throws IOException {
-    Path genresFile = tempDir.resolve("data").resolve("definitions").resolve("genres.yaml");
-    assertThat(Files.exists(genresFile)).isTrue();
+  void seedsTheStartingCategoriesOnlyWhenTheFileIsAbsent() throws IOException {
+    Path categoriesFile = tempDir.resolve("data").resolve("definitions").resolve("categories.yaml");
+    assertThat(Files.exists(categoriesFile)).isTrue();
 
     PaperworkProperties properties =
         new PaperworkProperties(
@@ -81,13 +81,13 @@ class YamlDefinitionsStoreTest {
             Definitions.CURRENT_VERSION,
             List.of(),
             List.of(),
-            List.of(new Genre("personne", "personne", "#000000", true)),
+            List.of(new Category("personne", "personne", "#000000", true)),
             List.of()));
 
     YamlDefinitionsStore restarted = new YamlDefinitionsStore(properties);
     restarted.start();
 
-    assertThat(restarted.current().genres()).extracting(Genre::id).containsExactly("personne");
+    assertThat(restarted.current().categories()).extracting(Category::id).containsExactly("personne");
   }
 
   @Test
@@ -177,7 +177,7 @@ class YamlDefinitionsStoreTest {
   }
 
   @Test
-  void savesAndReadsBackARuleWithRequestedGenres() throws IOException {
+  void savesAndReadsBackARuleWithRequestedCategories() throws IOException {
     Rule rule =
         new Rule(
             "acme",
@@ -193,7 +193,7 @@ class YamlDefinitionsStoreTest {
     store.save(new Definitions(Definitions.CURRENT_VERSION, List.of(), List.of(rule)));
 
     assertThat(store.current().rules()).containsExactly(rule);
-    assertThat(Files.readString(rulesFile)).contains("requestedGenres:\n  - \"personne\"");
+    assertThat(Files.readString(rulesFile)).contains("requestedCategories:\n  - \"personne\"");
   }
 
   @Test
@@ -293,19 +293,19 @@ class YamlDefinitionsStoreTest {
   }
 
   @Test
-  void savesAndReadsBackAGenre() throws IOException {
-    Genre genre = new Genre("vehicule", "véhicule", "#f97316", true);
+  void savesAndReadsBackACategory() throws IOException {
+    Category category = new Category("vehicule", "véhicule", "#f97316", true);
 
-    store.save(new Definitions(Definitions.CURRENT_VERSION, List.of(), List.of(), List.of(genre), List.of()));
+    store.save(new Definitions(Definitions.CURRENT_VERSION, List.of(), List.of(), List.of(category), List.of()));
 
-    assertThat(store.current().genres()).containsExactly(genre);
-    Path genresFile = tempDir.resolve("data").resolve("definitions").resolve("genres.yaml");
-    assertThat(Files.readString(genresFile)).contains("\"vehicule\"", "\"véhicule\"", "\"#f97316\"", "active: true");
+    assertThat(store.current().categories()).containsExactly(category);
+    Path categoriesFile = tempDir.resolve("data").resolve("definitions").resolve("categories.yaml");
+    assertThat(Files.readString(categoriesFile)).contains("\"vehicule\"", "\"véhicule\"", "\"#f97316\"", "active: true");
   }
 
   @Test
   void savesAndReadsBackATag() throws IOException {
-    Genre genre = new Genre("habitation", "habitation", "#22c55e", true);
+    Category category = new Category("habitation", "habitation", "#22c55e", true);
     Tag tag =
         new Tag(
             "rue-de-la-paix",
@@ -314,7 +314,7 @@ class YamlDefinitionsStoreTest {
             new ContainsExpression(List.of(List.of("rue de la paix", "bruxelles"))),
             true);
 
-    store.save(new Definitions(Definitions.CURRENT_VERSION, List.of(), List.of(), List.of(genre), List.of(tag)));
+    store.save(new Definitions(Definitions.CURRENT_VERSION, List.of(), List.of(), List.of(category), List.of(tag)));
 
     assertThat(store.current().tags()).containsExactly(tag);
     Path tagsFile = tempDir.resolve("data").resolve("definitions").resolve("tags.yaml");

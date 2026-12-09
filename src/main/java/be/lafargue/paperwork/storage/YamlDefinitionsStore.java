@@ -2,7 +2,7 @@ package be.lafargue.paperwork.storage;
 
 import be.lafargue.paperwork.config.PaperworkProperties;
 import be.lafargue.paperwork.core.definitions.Definitions;
-import be.lafargue.paperwork.core.definitions.Genre;
+import be.lafargue.paperwork.core.definitions.Category;
 import be.lafargue.paperwork.core.definitions.Rule;
 import be.lafargue.paperwork.core.definitions.Tag;
 import be.lafargue.paperwork.core.definitions.Type;
@@ -33,9 +33,9 @@ import tools.jackson.dataformat.yaml.YAMLWriteFeature;
  * snapshot (all kinds together, since it is replaced as a whole) stays in service. Reading and
  * writing go through Jackson directly on the {@code core.definitions} records: every required
  * field is enforced by the record's own constructor (e.g. {@link Rule}'s {@code typeIds}), so a
- * hand-edited file missing one fails loudly instead of silently. If {@code genres.yaml} does not
- * exist yet, the five starting genres (analyse-fonctionnelle.md 3.2) are written before the first
- * read, since nothing in the review can create a genre (tranche 10 only).
+ * hand-edited file missing one fails loudly instead of silently. If {@code categories.yaml} does not
+ * exist yet, the five starting categories (analyse-fonctionnelle.md 3.2) are written before the first
+ * read, since nothing in the review can create a category (tranche 10 only).
  */
 @Slf4j
 @Component
@@ -43,7 +43,7 @@ public class YamlDefinitionsStore implements DefinitionsStore {
 
   private final Path typesFile;
   private final Path rulesFile;
-  private final Path genresFile;
+  private final Path categoriesFile;
   private final Path tagsFile;
   private final PaperworkProperties properties;
   private final YAMLMapper yamlMapper =
@@ -69,15 +69,15 @@ public class YamlDefinitionsStore implements DefinitionsStore {
     Path definitionsFolder = Path.of(properties.data()).resolve("definitions");
     this.typesFile = definitionsFolder.resolve("types.yaml");
     this.rulesFile = definitionsFolder.resolve("rules.yaml");
-    this.genresFile = definitionsFolder.resolve("genres.yaml");
+    this.categoriesFile = definitionsFolder.resolve("categories.yaml");
     this.tagsFile = definitionsFolder.resolve("tags.yaml");
   }
 
   @PostConstruct
   void start() throws IOException {
     Files.createDirectories(typesFile.getParent());
-    if (!Files.exists(genresFile)) {
-      writeFile(genresFile, "genres", startingGenres());
+    if (!Files.exists(categoriesFile)) {
+      writeFile(categoriesFile, "categories", startingCategories());
     }
     reload();
     long delayMillis = properties.definitionsScanDelay().toMillis();
@@ -99,7 +99,7 @@ public class YamlDefinitionsStore implements DefinitionsStore {
     synchronized (writeLock) {
       writeFile(typesFile, "types", definitions.types());
       writeFile(rulesFile, "rules", definitions.rules());
-      writeFile(genresFile, "genres", definitions.genres());
+      writeFile(categoriesFile, "categories", definitions.categories());
       writeFile(tagsFile, "tags", definitions.tags());
       snapshot.set(definitions);
       lastReloadError = null;
@@ -121,11 +121,11 @@ public class YamlDefinitionsStore implements DefinitionsStore {
   void reload() {
     try {
       List<Type> types = Files.isRegularFile(typesFile) ? readFile(typesFile, new TypeReference<List<Type>>() {}) : List.of();
-      List<Genre> genres =
-          Files.isRegularFile(genresFile) ? readFile(genresFile, new TypeReference<List<Genre>>() {}) : List.of();
+      List<Category> categories =
+          Files.isRegularFile(categoriesFile) ? readFile(categoriesFile, new TypeReference<List<Category>>() {}) : List.of();
       List<Tag> tags = Files.isRegularFile(tagsFile) ? readFile(tagsFile, new TypeReference<List<Tag>>() {}) : List.of();
       List<Rule> rules = Files.isRegularFile(rulesFile) ? readFile(rulesFile, new TypeReference<List<Rule>>() {}) : List.of();
-      snapshot.set(new Definitions(Definitions.CURRENT_VERSION, types, rules, genres, tags));
+      snapshot.set(new Definitions(Definitions.CURRENT_VERSION, types, rules, categories, tags));
       lastReloadError = null;
     } catch (RuntimeException | IOException e) {
       log.warn("Invalid definitions, keeping the previous ones", e);
@@ -133,13 +133,13 @@ public class YamlDefinitionsStore implements DefinitionsStore {
     }
   }
 
-  private static List<Genre> startingGenres() {
+  private static List<Category> startingCategories() {
     return List.of(
-        new Genre("personne", "personne", "#3b82f6", true),
-        new Genre("habitation", "habitation", "#22c55e", true),
-        new Genre("vehicule", "véhicule", "#f97316", true),
-        new Genre("compte", "compte", "#a855f7", true),
-        new Genre("emetteur", "émetteur", "#ef4444", true));
+        new Category("personne", "personne", "#3b82f6", true),
+        new Category("habitation", "habitation", "#22c55e", true),
+        new Category("vehicule", "véhicule", "#f97316", true),
+        new Category("compte", "compte", "#a855f7", true),
+        new Category("emetteur", "émetteur", "#ef4444", true));
   }
 
   private <T> T readFile(Path file, TypeReference<T> type) throws IOException {

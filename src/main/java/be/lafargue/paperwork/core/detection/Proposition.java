@@ -15,24 +15,26 @@ public record Proposition(
     String selectedRuleId,
     List<DetectedDate> dateCandidates,
     LocalDate selectedDate,
-    List<GenreSelection> tagSelections,
-    List<String> missingRequestedGenreNames) {
+    List<CategorySelection> tagSelections,
+    List<String> missingRequestedCategoryNames,
+    List<RuleCandidate> inactiveRuleCandidates) {
 
   public Proposition {
     typeCandidates = List.copyOf(typeCandidates);
     ruleCandidates = List.copyOf(ruleCandidates);
     dateCandidates = List.copyOf(dateCandidates);
     tagSelections = List.copyOf(tagSelections);
-    missingRequestedGenreNames = List.copyOf(missingRequestedGenreNames);
+    missingRequestedCategoryNames = List.copyOf(missingRequestedCategoryNames);
+    inactiveRuleCandidates = List.copyOf(inactiveRuleCandidates);
   }
 
   public Proposition(List<TypeCandidate> typeCandidates, String selectedType) {
-    this(typeCandidates, selectedType, List.of(), null, List.of(), null, List.of(), List.of());
+    this(typeCandidates, selectedType, List.of(), null, List.of(), null, List.of(), List.of(), List.of());
   }
 
   public Proposition(
       List<TypeCandidate> typeCandidates, String selectedType, List<RuleCandidate> ruleCandidates, String selectedRuleId) {
-    this(typeCandidates, selectedType, ruleCandidates, selectedRuleId, List.of(), null, List.of(), List.of());
+    this(typeCandidates, selectedType, ruleCandidates, selectedRuleId, List.of(), null, List.of(), List.of(), List.of());
   }
 
   public Proposition(
@@ -42,11 +44,11 @@ public record Proposition(
       String selectedRuleId,
       List<DetectedDate> dateCandidates,
       LocalDate selectedDate) {
-    this(typeCandidates, selectedType, ruleCandidates, selectedRuleId, dateCandidates, selectedDate, List.of(), List.of());
+    this(typeCandidates, selectedType, ruleCandidates, selectedRuleId, dateCandidates, selectedDate, List.of(), List.of(), List.of());
   }
 
   public static final Proposition NONE =
-      new Proposition(List.of(), null, List.of(), null, List.of(), null, List.of(), List.of());
+      new Proposition(List.of(), null, List.of(), null, List.of(), null, List.of(), List.of(), List.of());
 
   /**
    * Whether every choice is resolved and the document could be archived right now, without asking
@@ -55,7 +57,7 @@ public record Proposition(
    * {@code divers/a-classer/} (no {@code selectedRuleId}) never does.
    */
   public boolean ready() {
-    return selectedType != null && selectedRuleId != null && selectedDate != null && missingRequestedGenreNames.isEmpty();
+    return selectedType != null && selectedRuleId != null && selectedDate != null && missingRequestedCategoryNames.isEmpty();
   }
 
   /** The candidate behind the selected rule, if any, for its own path/file name preview in the review. */

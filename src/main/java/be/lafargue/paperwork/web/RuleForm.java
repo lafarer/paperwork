@@ -6,7 +6,7 @@ import java.util.List;
 
 /**
  * The /rules create/edit screen's required fields, bound for server-side validation as the user
- * types. The rest (contains, fileName, preferredDateLabel, requestedGenreIds) stays optional and
+ * types. The rest (contains, fileName, preferredDateLabel, requestedCategoryIds) stays optional and
  * unbound, read directly as request parameters.
  */
 public record RuleForm(

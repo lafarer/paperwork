@@ -13,7 +13,7 @@ Paperwork classe, renomme et range dans une arborescence la paperasse d'un foyer
 
 **Dans l'application :**
 - l'inbox et la review des documents, y compris la validation groupée ;
-- la gestion des définitions : types, genres de tags, tags, règles.
+- la gestion des définitions : types, catégories de tags, tags, règles.
 
 **Hors de l'application :**
 - consultation et recherche de l'archive (elles passent par le dossier partagé du NAS) ;
@@ -36,7 +36,7 @@ L'application servira aussi à **reprendre l'historique** : les anciens document
 | Concept | Rôle | Exemple |
 |---|---|---|
 | **Type** | Ce qu'est le document, d'après sa forme | Facture, Fiche de paie, Avis d'échéance |
-| **Genre de tag** | Une sorte de tag | personne, habitation, véhicule, compte, émetteur |
+| **Catégorie de tag** | Une sorte de tag | personne, habitation, véhicule, compte, émetteur |
 | **Tag** | Une chose concrète, reconnue dans le texte, qui fournit un nom de dossier | `Jean`, `Rue de la Paix`, `Kia EV6`, `Engie` |
 | **Règle** | Dit, pour un cas, quel chemin et quel nom donner | Fiche de paie + « Acme » → `personnes/{personne}/travail/acme/...` |
 
@@ -48,19 +48,19 @@ L'application servira aussi à **reprendre l'historique** : les anciens document
 
 Un type se reconnaît à sa forme, sans connaître l'expéditeur. « Facture » est un type. « Facture d'eau » n'en est pas un : l'eau se distingue dans la règle.
 
-### 3.2 Genre de tag
+### 3.2 Catégorie de tag
 
 - **Nom** : il devient le nom de la variable dans les chemins (`{vehicule}`) ;
 - **couleur** de surlignage dans la prévisualisation ;
 - **actif** : oui ou non.
 
-Genres de départ : personne, habitation, véhicule, compte, émetteur.
+Catégories de départ : personne, habitation, véhicule, compte, émetteur.
 
 ### 3.3 Tag
 
 - **Identifiant stable** : les règles désignent le tag par cet identifiant, donc un renommage ne casse rien ;
 - **nom** : sa forme slugifiée sert dans les chemins (`Kia EV6` → `kia-ev6`) ;
-- **genre** ;
+- **catégorie** ;
 - **valeurs de recherche** : une expression « contient » (voir 3.5). Exemple pour `Rue de la Paix` : contient « rue de la paix » **et** « bruxelles » ;
 - **actif** : oui ou non.
 
@@ -71,8 +71,8 @@ Les tags servent aux sujets (personnes, habitations, véhicules, comptes), actue
 - **Nom** (par exemple « Fiches de paie Acme ») ;
 - **conditions** (toutes doivent être vraies) :
   - **types** (un ou plusieurs) : la règle s'applique dès que le document a l'un de ces types — utile pour éviter de dupliquer la même règle (même chemin, même nom) quand plusieurs types doivent aboutir au même endroit (par exemple une facture et un avis d'échéance du même fournisseur). `{type}` dans le chemin ou le nom désigne toujours le type effectivement retenu pour le document, pas un type particulier parmi ceux de la règle ;
-  - **contient** (facultatif) : une expression « contient » (voir 3.5). La plupart des règles s'en passent : type et genres demandés suffisent à les distinguer. Utile pour le cas plus rare où c'est la nature du document, et non son sujet, qui distingue deux règles du même type et du même émetteur (par exemple une facture d'électricité classique d'une facture de recharge de véhicule, toutes deux émises par le même fournisseur) ;
-  - **genres demandés** : les genres utilisés dans le chemin ou le nom (`{personne}`, `{vehicule}`). Entre plusieurs règles qui conviennent par ailleurs (même type, même « contient »), seules celles dont chaque genre demandé a une valeur résolue (tag retenu ou texte libre) restent candidates — c'est ce qui distingue, par exemple, une facture pour un véhicule d'une facture pour une habitation. Une règle seule n'est jamais écartée pour autant : si aucun tag de son genre n'est retenu, la review demande la valeur plutôt que d'écarter la règle d'emblée ;
+  - **contient** (facultatif) : une expression « contient » (voir 3.5). La plupart des règles s'en passent : type et catégories demandées suffisent à les distinguer. Utile pour le cas plus rare où c'est la nature du document, et non son sujet, qui distingue deux règles du même type et du même émetteur (par exemple une facture d'électricité classique d'une facture de recharge de véhicule, toutes deux émises par le même fournisseur) ;
+  - **catégories demandées** : les catégories utilisées dans le chemin ou le nom (`{personne}`, `{vehicule}`). Entre plusieurs règles qui conviennent par ailleurs (même type, même « contient »), seules celles dont chaque catégorie demandée a une valeur résolue (tag retenu ou texte libre) restent candidates — c'est ce qui distingue, par exemple, une facture pour un véhicule d'une facture pour une habitation. Une règle seule n'est jamais écartée pour autant : si aucun tag de sa catégorie n'est retenu, la review demande la valeur plutôt que d'écarter la règle d'emblée ;
 - **chemin** : modèle avec du texte fixe et des valeurs ;
 - **nom** (facultatif) : remplace le modèle par défaut ;
 - **libellé de date préféré** (facultatif) : oriente la présélection de la date, par exemple « Période du » ;
@@ -100,7 +100,7 @@ Toute comparaison (mots-clés des types, valeurs des tags, conditions des règle
 
 ### 3.7 Statistiques d'utilisation
 
-Pour chaque type, genre, tag et règle, on garde :
+Pour chaque type, catégorie, tag et règle, on garde :
 - la **date de création** ;
 - la **date de dernière utilisation** (dernier archivage où il a servi) ;
 - le **nombre d'utilisations**.
@@ -141,18 +141,18 @@ Chaque partie d'un nom ou d'un chemin est slugifiée, qu'elle vienne d'un tag, d
 | `{mois}` / `{month}` / `{maand}` | mois de `{date}` (`mm`) |
 | `{jour}` / `{day}` / `{dag}` | jour de `{date}` (`jj`) |
 | `{type}` | type retenu |
-| `{emetteur}`, `{personne}`, `{habitation}`, `{vehicule}`, `{compte}`, ou tout autre genre | tag retenu, ou valeur saisie dans la review |
+| `{emetteur}`, `{personne}`, `{habitation}`, `{vehicule}`, `{compte}`, ou toute autre catégorie | tag retenu, ou valeur saisie dans la review |
 | texte fixe | écrit dans la règle |
 
-Le nom du token est le nom du genre **slugifié** (voir 4.1) : un genre nommé « Émetteur » ou « Véhicule » se référence par `{emetteur}` ou `{vehicule}`, jamais avec la casse ou les accents d'origine, ni avec un caractère diacritique.
+Le nom du token est le nom de la catégorie **slugifiée** (voir 4.1) : une catégorie nommée « Émetteur » ou « Véhicule » se référence par `{emetteur}` ou `{vehicule}`, jamais avec la casse ou les accents d'origine, ni avec un caractère diacritique.
 
-Les quatre tokens de date sont les seuls à avoir plusieurs orthographes équivalentes, une par langue de l'application (français, anglais, néerlandais) : une règle peut écrire `{annee}`, `{year}` ou `{jaar}`, au choix, le résultat est identique. Les tokens de genre, eux, n'ont qu'une seule orthographe : celle du nom du genre slugifié, qui vient de l'utilisateur.
+Les quatre tokens de date sont les seuls à avoir plusieurs orthographes équivalentes, une par langue de l'application (français, anglais, néerlandais) : une règle peut écrire `{annee}`, `{year}` ou `{jaar}`, au choix, le résultat est identique. Les tokens de catégorie, eux, n'ont qu'une seule orthographe : celle du nom de la catégorie slugifiée, qui vient de l'utilisateur.
 
-Une valeur obligatoire qui manque est demandée dans la review. Une valeur saisie peut être transformée en tag : on indique alors son genre et ses valeurs de recherche.
+Une valeur obligatoire qui manque est demandée dans la review. Une valeur saisie peut être transformée en tag : on indique alors sa catégorie et ses valeurs de recherche.
 
 ### 4.4 Arborescence de référence
 
-Les variables sont les genres de tags. Les contrats et les employeurs sont écrits en dur dans les règles.
+Les variables sont les catégories de tags. Les contrats et les employeurs sont écrits en dur dans les règles.
 
 ```
 archive/
@@ -213,12 +213,12 @@ Le résultat est écrit dans `PAPERWORK_DATA/analyses/`, indexé par l'empreinte
 Calculée en mémoire à partir du texte extrait et des définitions actuelles. Jamais conservée.
 
 1. **Type** : on cherche les mots-clés de chaque type actif. Le type qui en a le plus est présélectionné. Les autres types trouvés sont proposés.
-2. **Tags** : on cherche les valeurs de chaque tag actif. Pour chaque genre, un seul tag trouvé est retenu automatiquement. Si plusieurs sont trouvés, aucun n'est retenu et l'utilisateur choisit.
+2. **Tags** : on cherche les valeurs de chaque tag actif. Pour chaque catégorie, un seul tag trouvé est retenu automatiquement. Si plusieurs sont trouvés, aucun n'est retenu et l'utilisateur choisit.
 3. **Dates** : toutes les dates sont relevées avec leur libellé (voir 7). Une est présélectionnée.
 4. **Règles** : on évalue chaque règle active avec le type et les tags retenus. Une seule règle valide est présélectionnée. Si plusieurs sont valides, aucune ne l'est et l'utilisateur choisit. Si aucune n'est valide, on propose le repli `divers/a-classer/` avec le nom par défaut.
 5. **Nom et chemin** proposés.
 
-La détection est donc **toujours à jour** : après la création ou la modification d'un type, d'un genre, d'un tag ou d'une règle, toute l'inbox reflète immédiatement les nouvelles définitions, sans refaire l'OCR.
+La détection est donc **toujours à jour** : après la création ou la modification d'un type, d'une catégorie, d'un tag ou d'une règle, toute l'inbox reflète immédiatement les nouvelles définitions, sans refaire l'OCR.
 
 ### 5.4 Choix de l'utilisateur
 
@@ -228,7 +228,7 @@ Les choix faits dans la review (type, tags, date, règle, valeurs saisies) sont 
 
 ### 6.1 Inbox
 
-La liste des documents en attente. Pour chacun : son sous-dossier éventuel, le nom et le chemin proposés, ou l'indication de ce qui manque (règle à choisir, valeur à saisir). Un document en cours d'extraction est signalé comme tel, et l'avancement global est affiché (« 312 sur 450 analysés »). Un document déjà extrait peut être traité sans attendre les autres.
+La liste des documents en attente. Pour chacun : son sous-dossier éventuel, le nom et le chemin proposés, ou l'indication de ce qui manque (règle à choisir, valeur à saisir). Un document en cours d'extraction est signalé comme tel, et l'avancement global est affiché (« 312 sur 450 analysés »). Un document déjà extrait peut être traité sans attendre les autres. Quand aucune règle active ne correspond, mais qu'une règle désactivée aurait correspondu (même type, mêmes catégories demandées), un avertissement la signale par son nom plutôt que de laisser le document tomber silencieusement dans le repli par défaut.
 
 **Filtres :**
 - **« prêts »** : une seule règle valide, toutes les valeurs présentes, un seul type, une date présélectionnée ;
@@ -241,7 +241,7 @@ La liste des documents en attente. Pour chacun : son sous-dossier éventuel, le 
 
 **Prévisualisation** du document avec surlignage :
 - mots-clés du type ;
-- tags trouvés, dans la couleur de leur genre ;
+- tags trouvés, dans la couleur de leur catégorie ;
 - dates trouvées ;
 - une légende pour afficher ou masquer chaque couleur.
 
@@ -249,14 +249,14 @@ Un clic sur une date surlignée la sélectionne.
 
 **Choix**, chacun présélectionné quand il n'y a qu'un candidat :
 - **type** : parmi ceux trouvés, ou n'importe quel autre, ou un nouveau ;
-- **tags** : par genre, parmi ceux trouvés, ou n'importe quel autre, ou une saisie (avec l'option « créer un tag ») ;
+- **tags** : par catégorie, parmi ceux trouvés, ou n'importe quel autre, ou une saisie (avec l'option « créer un tag ») ;
 - **date** : parmi celles trouvées, avec leur libellé, ou une saisie ;
 - **règle** : parmi les règles valides, de la plus précise (le plus de conditions) à la moins précise. Pour chacune, on voit le nom et le chemin qu'elle donnerait, et pourquoi elle convient.
 
 **Résultat** : le nom et le chemin finaux, mis à jour à chaque choix.
 
 **Actions :**
-- **Valider** : déplace le fichier dans l'archive (en créant les dossiers, avec le suffixe `_2` si besoin), met à jour les statistiques d'utilisation du type, des tags retenus (et de leurs genres) et de la règle choisie, puis jette l'analyse du document. Si son sous-dossier de l'inbox devient vide, il est supprimé.
+- **Valider** : déplace le fichier dans l'archive (en créant les dossiers, avec le suffixe `_2` si besoin), met à jour les statistiques d'utilisation du type, des tags retenus (et de leurs catégories) et de la règle choisie, puis jette l'analyse du document. Si son sous-dossier de l'inbox devient vide, il est supprimé.
 - **Supprimer** : supprime le fichier, après confirmation, sans corbeille.
 - **Ré-analyser** : refait l'extraction (OCR compris) et efface les choix.
 - **Laisser en attente** : passer à autre chose. Le document reste dans l'inbox avec ses choix.
@@ -265,12 +265,12 @@ Un clic sur une date surlignée la sélectionne.
 
 ### 6.3 Définitions
 
-Une page par sorte de définition (types, genres, tags, règles) : lister, créer, modifier, désactiver, réactiver, supprimer.
+Une page par sorte de définition (types, catégories, tags, règles) : lister, créer, modifier, désactiver, réactiver, supprimer.
 
 - La liste affiche la date de création, la date de dernière utilisation et le nombre d'utilisations. On peut trier par dernière utilisation, et les définitions jamais utilisées sont signalées.
 - Une **règle désactivée** n'est plus proposée, mais on peut encore la tester.
-- Un **tag désactivé** n'est plus détecté. Les règles qui demandent son genre fonctionnent avec les autres tags.
-- **Supprimer un type ou un genre qu'une règle cite** affiche les règles concernées et propose de le désactiver à la place. Un tag n'est jamais cité par une règle (seul son genre peut l'être) : il se supprime directement.
+- Un **tag désactivé** n'est plus détecté. Les règles qui demandent sa catégorie fonctionnent avec les autres tags.
+- **Supprimer un type ou une catégorie qu'une règle cite** affiche les règles concernées et propose de le désactiver à la place. Un tag n'est jamais cité par une règle (seule sa catégorie peut l'être) : il se supprime directement.
 - Supprimer une définition supprime aussi ses statistiques.
 - Pour une règle ou un tag, on peut voir les documents de l'inbox qui lui correspondent.
 
@@ -348,7 +348,7 @@ Deux sortes de configuration, séparées :
 
 ### 9.2 Contenu de `PAPERWORK_DATA`
 
-- `definitions/` : `types.yaml`, `genres.yaml`, `tags.yaml`, `rules.yaml`, lisibles et modifiables à la main ;
+- `definitions/` : `types.yaml`, `categories.yaml`, `tags.yaml`, `rules.yaml`, lisibles et modifiables à la main ;
 - `usage.json` : les statistiques d'utilisation (voir 3.7), indexées par l'identifiant de chaque définition ;
 - `analyses/` : pour chaque document de l'inbox, le résultat de l'extraction (voir 5.2) et les choix de l'utilisateur (voir 5.4). Jetés à la validation ou à la suppression.
 
@@ -374,7 +374,7 @@ Exemple :
   path: "personnes/{personne}/travail/acme/fiches-de-paie/{annee}"
   fileName: "{date}_fiche-de-paie_acme"
   preferredDateLabel: "Période du"
-  requestedGenres:
+  requestedCategories:
   - "personne"
   active: true
 ```
@@ -417,7 +417,7 @@ Accès **réseau local uniquement**, sans comptes ni mot de passe.
 4. Types : définition, détection, choix dans la review, choix conservés.
 5. Règles sans tags : définition, évaluation, choix, création depuis la review avec test.
 6. Dates : détection, libellés, choix, saisie.
-7. Genres et tags : définition, détection, choix, saisie, création depuis une saisie.
+7. Catégories et tags : définition, détection, choix, saisie, création depuis une saisie.
 8. Surlignage dans la prévisualisation et clic sur une date.
 9. Filtres de l'inbox et validation groupée.
 10. Pages de gestion des définitions (désactivation, suppression avec avertissement, statistiques d'utilisation).

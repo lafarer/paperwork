@@ -63,7 +63,7 @@ public class RuleController {
         current.contains() != null && current.contains().isAnyOfSingleTexts(),
         current.fileName(),
         current.preferredDateLabel(),
-        current.requestedGenres());
+        current.requestedCategories());
     addFormContext(model, id, current.name(), ReturnUrl.resolve(returnUrl, "/rules"), forSha256);
     return "web/rules/form";
   }
@@ -76,32 +76,32 @@ public class RuleController {
       @RequestParam(defaultValue = "all") String containsMode,
       @RequestParam(required = false) String fileName,
       @RequestParam(required = false) String preferredDateLabel,
-      @RequestParam(required = false) List<String> requestedGenreIds,
+      @RequestParam(required = false) List<String> requestedCategoryIds,
       @RequestParam(required = false) String returnUrl,
       @RequestParam(required = false) String forSha256,
       Model model) {
     String resolvedReturnUrl = ReturnUrl.resolve(returnUrl, "/rules");
     if (bindingResult.hasErrors()) {
-      addContainsFields(model, contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedGenreIds);
+      addContainsFields(model, contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedCategoryIds);
       addFormContext(model, null, null, resolvedReturnUrl, forSha256);
       return "web/rules/form";
     }
     try {
       String createdId =
           definitions.createRule(
-              ruleForm.name(), ruleForm.typeIds(), contains, "any".equals(containsMode), ruleForm.path(), fileName, preferredDateLabel, requestedGenreIds);
+              ruleForm.name(), ruleForm.typeIds(), contains, "any".equals(containsMode), ruleForm.path(), fileName, preferredDateLabel, requestedCategoryIds);
       if (forSha256 != null) {
         reviewService.chooseRule(forSha256, createdId);
       }
     } catch (IllegalArgumentException e) {
       model.addAttribute("formError", e.getMessage());
-      addContainsFields(model, contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedGenreIds);
+      addContainsFields(model, contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedCategoryIds);
       addFormContext(model, null, null, resolvedReturnUrl, forSha256);
       return "web/rules/form";
     } catch (IOException e) {
       log.warn("Could not save the new rule", e);
       model.addAttribute("formError", "Could not save the rule, please try again.");
-      addContainsFields(model, contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedGenreIds);
+      addContainsFields(model, contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedCategoryIds);
       addFormContext(model, null, null, resolvedReturnUrl, forSha256);
       return "web/rules/form";
     }
@@ -129,31 +129,31 @@ public class RuleController {
       @RequestParam(defaultValue = "all") String containsMode,
       @RequestParam(required = false) String fileName,
       @RequestParam(required = false) String preferredDateLabel,
-      @RequestParam(required = false) List<String> requestedGenreIds,
+      @RequestParam(required = false) List<String> requestedCategoryIds,
       @RequestParam(required = false) String returnUrl,
       @RequestParam(required = false) String forSha256,
       Model model) {
     String resolvedReturnUrl = ReturnUrl.resolve(returnUrl, "/rules");
     if (bindingResult.hasErrors()) {
-      addContainsFields(model, contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedGenreIds);
+      addContainsFields(model, contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedCategoryIds);
       addFormContext(model, id, ruleOf(id).name(), resolvedReturnUrl, forSha256);
       return "web/rules/form";
     }
     try {
       definitions.updateRule(
-          id, ruleForm.name(), ruleForm.typeIds(), contains, "any".equals(containsMode), ruleForm.path(), fileName, preferredDateLabel, requestedGenreIds);
+          id, ruleForm.name(), ruleForm.typeIds(), contains, "any".equals(containsMode), ruleForm.path(), fileName, preferredDateLabel, requestedCategoryIds);
       if (forSha256 != null) {
         reviewService.chooseRule(forSha256, id);
       }
     } catch (IllegalArgumentException e) {
       model.addAttribute("formError", e.getMessage());
-      addContainsFields(model, contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedGenreIds);
+      addContainsFields(model, contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedCategoryIds);
       addFormContext(model, id, ruleOf(id).name(), resolvedReturnUrl, forSha256);
       return "web/rules/form";
     } catch (IOException e) {
       log.warn("Could not update the rule {}", id, e);
       model.addAttribute("formError", "Could not save the rule, please try again.");
-      addContainsFields(model, contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedGenreIds);
+      addContainsFields(model, contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedCategoryIds);
       addFormContext(model, id, ruleOf(id).name(), resolvedReturnUrl, forSha256);
       return "web/rules/form";
     }
@@ -219,17 +219,17 @@ public class RuleController {
     model.addAttribute("formAction", ruleId == null ? "/rules" : "/rules/" + ruleId + "/update");
     model.addAttribute("validateUrl", ruleId == null ? "/rules/validate" : "/rules/" + ruleId + "/validate");
     model.addAttribute("types", definitions.allTypes());
-    model.addAttribute("genres", definitions.allGenres());
+    model.addAttribute("categories", definitions.allCategories());
   }
 
   /** The rule fields not covered by RuleForm (name/typeIds/path), rendered by web/rules/fields.html's ruleFormFields. */
   private void addContainsFields(
-      Model model, String containsText, boolean containsMatchAny, String fileName, String preferredDateLabel, List<String> requestedGenreIds) {
+      Model model, String containsText, boolean containsMatchAny, String fileName, String preferredDateLabel, List<String> requestedCategoryIds) {
     model.addAttribute("containsText", containsText);
     model.addAttribute("containsMatchAny", containsMatchAny);
     model.addAttribute("fileName", fileName);
     model.addAttribute("preferredDateLabel", preferredDateLabel);
-    model.addAttribute("requestedGenreIds", requestedGenreIds);
+    model.addAttribute("requestedCategoryIds", requestedCategoryIds);
   }
 
   private void addRows(Model model, String status, boolean neverUsed, boolean inInbox) {
@@ -242,7 +242,7 @@ public class RuleController {
             .toList();
     model.addAttribute("rows", rows);
     model.addAttribute("types", definitions.allTypes());
-    model.addAttribute("genres", definitions.allGenres());
+    model.addAttribute("categories", definitions.allCategories());
     model.addAttribute("typeNameById", definitions.allTypes().stream().collect(Collectors.toMap(Type::id, Type::name)));
     model.addAttribute("ruleCountsInInbox", ruleCountsInInbox);
     model.addAttribute("status", status);

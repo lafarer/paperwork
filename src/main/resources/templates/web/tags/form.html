@@ -31,7 +31,7 @@
         <input type="hidden" name="forSha256" th:if="${forSha256 != null}" th:value="${forSha256}"/>
         <sl:card>
             <sl:card-content>
-                <div th:replace="~{web/tags/fields :: tagFormFields('tag-form', ${searchValuesMatchAny}, ${genres})}"></div>
+                <div th:replace="~{web/tags/fields :: tagFormFields('tag-form', ${searchValuesMatchAny}, ${categories})}"></div>
             </sl:card-content>
             <sl:card-footer border>
                 <sl:button as="a" variant="outline" th:href="${returnUrl}" th:text="#{inbox_tag_cancel}">Annuler</sl:button>

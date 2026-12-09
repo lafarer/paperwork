@@ -8,10 +8,10 @@
   must name a real model attribute ("ruleForm") for th:field's error lookup to work, see
   web/types/fields.html's typeFormFields comment for why. Only name, typeIds and path are required,
   so only those three are bound via th:object/th:field; the rest (contains, fileName,
-  preferredDateLabel, requestedGenreIds) stays as plain, unbound inputs read as request
+  preferredDateLabel, requestedCategoryIds) stays as plain, unbound inputs read as request
   parameters, populated by RuleController from the persisted rule or the submitted values.
 */-->
-<sl:field-group th:fragment="ruleFormFields(idPrefix, containsText, containsMatchAny, fileName, preferredDateLabel, requestedGenreIds, types, genres)">
+<sl:field-group th:fragment="ruleFormFields(idPrefix, containsText, containsMatchAny, fileName, preferredDateLabel, requestedCategoryIds, types, categories)">
     <sl:field th:field="*{name}" th:attr="for=${idPrefix} + '-name'">
         <sl:field-label th:text="#{inbox_rule_name_label}">Nom</sl:field-label>
         <sl:input th:attr="placeholder=#{inbox_rule_name_placeholder}"/>
@@ -51,11 +51,11 @@
                th:attr="placeholder=#{inbox_rule_date_label_placeholder}"/>
     </sl:field>
     <sl:field>
-        <sl:field-label th:text="#{inbox_rule_requested_genres_label}">Genres demandés (facultatif)</sl:field-label>
-        <sl:combobox name="requestedGenreIds" multiple th:attr="placeholder=#{inbox_rule_requested_genres_placeholder}">
-            <sl:combobox-item th:each="genre : ${genres}" th:value="${genre.id()}"
-                              th:selected="${requestedGenreIds != null and requestedGenreIds.contains(genre.id())}"
-                              th:text="${genre.name()}">habitation</sl:combobox-item>
+        <sl:field-label th:text="#{inbox_rule_requested_categories_label}">Categories demandés (facultatif)</sl:field-label>
+        <sl:combobox name="requestedCategoryIds" multiple th:attr="placeholder=#{inbox_rule_requested_categories_placeholder}">
+            <sl:combobox-item th:each="category : ${categories}" th:value="${category.id()}"
+                              th:selected="${requestedCategoryIds != null and requestedCategoryIds.contains(category.id())}"
+                              th:text="${category.name()}">habitation</sl:combobox-item>
         </sl:combobox>
     </sl:field>
 </sl:field-group>

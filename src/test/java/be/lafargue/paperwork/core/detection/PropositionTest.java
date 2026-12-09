@@ -28,7 +28,7 @@ class PropositionTest {
   @Test
   void notReadyWithoutADate() {
     Proposition proposition =
-        new Proposition(List.of(), "Facture", List.of(), "eau-swde", List.of(), null, List.of(), List.of());
+        new Proposition(List.of(), "Facture", List.of(), "eau-swde", List.of(), null, List.of(), List.of(), List.of());
 
     assertThat(proposition.ready()).isFalse();
   }
@@ -36,7 +36,7 @@ class PropositionTest {
   @Test
   void notReadyWhenFallingBackToTheDefaultClassification() {
     Proposition proposition =
-        new Proposition(List.of(), "Facture", List.of(), null, List.of(), A_DATE, List.of(), List.of());
+        new Proposition(List.of(), "Facture", List.of(), null, List.of(), A_DATE, List.of(), List.of(), List.of());
 
     assertThat(proposition.ready()).isFalse();
   }
@@ -45,7 +45,7 @@ class PropositionTest {
   void notReadyWithAMissingRequestedValue() {
     Proposition proposition =
         new Proposition(
-            List.of(), "Facture", List.of(), "r1", List.of(), A_DATE, List.of(), List.of("personne"));
+            List.of(), "Facture", List.of(), "r1", List.of(), A_DATE, List.of(), List.of("personne"), List.of());
 
     assertThat(proposition.ready()).isFalse();
   }
@@ -63,6 +63,7 @@ class PropositionTest {
             List.of(),
             A_DATE,
             List.of(),
+            List.of(),
             List.of());
 
     assertThat(proposition.ready()).isTrue();
@@ -77,6 +78,7 @@ class PropositionTest {
         List.of(),
         A_DATE,
         List.of(),
+        List.of(),
         List.of());
   }
 
@@ -89,6 +91,7 @@ class PropositionTest {
         proposition.dateCandidates(),
         proposition.selectedDate(),
         proposition.tagSelections(),
-        proposition.missingRequestedGenreNames());
+        proposition.missingRequestedCategoryNames(),
+        proposition.inactiveRuleCandidates());
   }
 }

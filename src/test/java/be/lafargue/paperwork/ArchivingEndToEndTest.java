@@ -38,7 +38,7 @@ import org.springframework.test.web.servlet.MockMvc;
  * and a later matching document is filed there automatically, without re-creating anything
  * (tranche 5); a date found in the document's own text is presented and preselected, with no
  * action needed in the review, and used as-is in the archived name (tranche 6); a tag created from
- * the review is auto-detected in a later document and resolves a rule's {@code {genre}} token in
+ * the review is auto-detected in a later document and resolves a rule's {@code {category}} token in
  * the archived path (tranche 7). Fixtures are generated in memory, never committed to the
  * repository.
  *
@@ -190,7 +190,7 @@ class ArchivingEndToEndTest {
 
   @Test
   @Order(5)
-  void aTagCreatedInTheReviewIsAutoDetectedLaterAndResolvesTheRulesGenreToken() throws Exception {
+  void aTagCreatedInTheReviewIsAutoDetectedLaterAndResolvesTheRulesCategoryToken() throws Exception {
     writeFictitiousPdf(inbox.resolve("premier-loyer.pdf"), "Facture Rue de la Paix loyer mensuel");
     awaitUntil(() -> bodyOf("/inbox").contains("premier-loyer.pdf"));
     awaitUntil(() -> bodyOf("/inbox/preview/premier-loyer.pdf").contains("value=\"Facture\""));
@@ -198,7 +198,7 @@ class ArchivingEndToEndTest {
     mockMvc
         .perform(
             post("/tags")
-                .param("genreId", "habitation")
+                .param("categoryId", "habitation")
                 .param("name", "Rue de la Paix")
                 .param("searchValues", "rue de la paix")
                 .param("forSha256", sha256Of("premier-loyer.pdf")))
@@ -214,7 +214,7 @@ class ArchivingEndToEndTest {
                 .param("typeIds", "facture")
                 .param("contains", "paix")
                 .param("path", "habitations/{habitation}")
-                .param("requestedGenres", "habitation")
+                .param("requestedCategories", "habitation")
                 .param("forSha256", sha256Of("premier-loyer.pdf")))
         .andExpect(status().is3xxRedirection());
 

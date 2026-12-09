@@ -2,7 +2,7 @@ package be.lafargue.paperwork.web;
 
 import be.lafargue.paperwork.core.definitions.ContainsExpression;
 import be.lafargue.paperwork.core.definitions.Definitions;
-import be.lafargue.paperwork.core.definitions.Genre;
+import be.lafargue.paperwork.core.definitions.Category;
 import be.lafargue.paperwork.core.definitions.Rule;
 import be.lafargue.paperwork.core.definitions.Tag;
 import be.lafargue.paperwork.core.definitions.Type;
@@ -22,10 +22,10 @@ import java.util.function.Function;
 import org.springframework.stereotype.Component;
 
 /**
- * Lists, creates, edits, (de)activates and deletes types, genres, tags and rules from their own
+ * Lists, creates, edits, (de)activates and deletes types, categories, tags and rules from their own
  * pages, independently of the review (analyse-fonctionnelle.md 3.7, 6.3; backlog.md tranche 10).
  * Deletion itself is unconditional: the controller checks {@code rulesCiting*}/{@code
- * *OfGenre} first and offers to deactivate instead, since a rule should never silently keep
+ * *OfCategory} first and offers to deactivate instead, since a rule should never silently keep
  * pointing at a definition that no longer exists.
  */
 @Component
@@ -87,60 +87,60 @@ public class DefinitionManagementService {
   }
 
   private void saveTypes(Definitions definitions, List<Type> types) throws IOException {
-    definitionsStore.save(new Definitions(Definitions.CURRENT_VERSION, types, definitions.rules(), definitions.genres(), definitions.tags()));
+    definitionsStore.save(new Definitions(Definitions.CURRENT_VERSION, types, definitions.rules(), definitions.categories(), definitions.tags()));
   }
 
-  // ---- Genres ----
+  // ---- Categories ----
 
-  public List<DefinitionRow<Genre>> listGenres() {
-    return rowsOf(definitionsStore.current().genres(), Genre::id);
+  public List<DefinitionRow<Category>> listCategories() {
+    return rowsOf(definitionsStore.current().categories(), Category::id);
   }
 
-  public void createGenre(String name, String color) throws IOException {
+  public void createCategory(String name, String color) throws IOException {
     Definitions definitions = definitionsStore.current();
-    String id = freshId(name, definitions.genres().stream().map(Genre::id).toList());
-    Genre newGenre = new Genre(id, name, color, true);
-    List<Genre> updated = new ArrayList<>(definitions.genres());
-    updated.add(newGenre);
-    saveGenres(definitions, updated);
+    String id = freshId(name, definitions.categories().stream().map(Category::id).toList());
+    Category newCategory = new Category(id, name, color, true);
+    List<Category> updated = new ArrayList<>(definitions.categories());
+    updated.add(newCategory);
+    saveCategories(definitions, updated);
     usageStore.recordCreation(id, Instant.now(clock));
   }
 
-  public void updateGenre(String id, String name, String color) throws IOException {
-    Genre existing = genreOf(id);
-    replaceGenre(new Genre(id, name, color, existing.active()));
+  public void updateCategory(String id, String name, String color) throws IOException {
+    Category existing = categoryOf(id);
+    replaceCategory(new Category(id, name, color, existing.active()));
   }
 
-  public void setGenreActive(String id, boolean active) throws IOException {
-    Genre existing = genreOf(id);
-    replaceGenre(new Genre(id, existing.name(), existing.color(), active));
+  public void setCategoryActive(String id, boolean active) throws IOException {
+    Category existing = categoryOf(id);
+    replaceCategory(new Category(id, existing.name(), existing.color(), active));
   }
 
-  public List<String> tagNamesOfGenre(String genreId) {
-    return definitionsStore.current().tags().stream().filter(tag -> tag.genreId().equals(genreId)).map(Tag::name).toList();
+  public List<String> tagNamesOfCategory(String categoryId) {
+    return definitionsStore.current().tags().stream().filter(tag -> tag.categoryId().equals(categoryId)).map(Tag::name).toList();
   }
 
-  public List<String> rulesCitingGenre(String genreId) {
-    return ruleNamesWhere(rule -> rule.requestedGenres().contains(genreId));
+  public List<String> rulesCitingCategory(String categoryId) {
+    return ruleNamesWhere(rule -> rule.requestedCategories().contains(categoryId));
   }
 
-  public void deleteGenre(String id) throws IOException {
+  public void deleteCategory(String id) throws IOException {
     Definitions definitions = definitionsStore.current();
-    saveGenres(definitions, definitions.genres().stream().filter(genre -> !genre.id().equals(id)).toList());
+    saveCategories(definitions, definitions.categories().stream().filter(category -> !category.id().equals(id)).toList());
     usageStore.delete(id);
   }
 
-  private Genre genreOf(String id) {
-    return definitionsStore.current().genreById(id).orElseThrow(() -> new NoSuchElementException("Unknown genre " + id));
+  private Category categoryOf(String id) {
+    return definitionsStore.current().categoryById(id).orElseThrow(() -> new NoSuchElementException("Unknown category " + id));
   }
 
-  private void replaceGenre(Genre updated) throws IOException {
+  private void replaceCategory(Category updated) throws IOException {
     Definitions definitions = definitionsStore.current();
-    saveGenres(definitions, definitions.genres().stream().map(genre -> genre.id().equals(updated.id()) ? updated : genre).toList());
+    saveCategories(definitions, definitions.categories().stream().map(category -> category.id().equals(updated.id()) ? updated : category).toList());
   }
 
-  private void saveGenres(Definitions definitions, List<Genre> genres) throws IOException {
-    definitionsStore.save(new Definitions(Definitions.CURRENT_VERSION, definitions.types(), definitions.rules(), genres, definitions.tags()));
+  private void saveCategories(Definitions definitions, List<Category> categories) throws IOException {
+    definitionsStore.save(new Definitions(Definitions.CURRENT_VERSION, definitions.types(), definitions.rules(), categories, definitions.tags()));
   }
 
   // ---- Tags ----
@@ -149,32 +149,32 @@ public class DefinitionManagementService {
     return rowsOf(definitionsStore.current().tags(), Tag::id);
   }
 
-  public void createTag(String name, String genreId, String searchValuesInput, boolean searchValuesMatchAny)
+  public void createTag(String name, String categoryId, String searchValuesInput, boolean searchValuesMatchAny)
       throws IOException {
     Definitions definitions = definitionsStore.current();
-    if (definitions.genreById(genreId).isEmpty()) {
-      throw new IllegalArgumentException("Unknown genre " + genreId);
+    if (definitions.categoryById(categoryId).isEmpty()) {
+      throw new IllegalArgumentException("Unknown category " + categoryId);
     }
     String id = freshId(name, definitions.tags().stream().map(Tag::id).toList());
-    Tag newTag = new Tag(id, name, genreId, parseContains(searchValuesInput, searchValuesMatchAny), true);
+    Tag newTag = new Tag(id, name, categoryId, parseContains(searchValuesInput, searchValuesMatchAny), true);
     List<Tag> updated = new ArrayList<>(definitions.tags());
     updated.add(newTag);
     saveTags(definitions, updated);
     usageStore.recordCreation(id, Instant.now(clock));
   }
 
-  public void updateTag(String id, String name, String genreId, String searchValuesInput, boolean searchValuesMatchAny)
+  public void updateTag(String id, String name, String categoryId, String searchValuesInput, boolean searchValuesMatchAny)
       throws IOException {
     Tag existing = tagOf(id);
-    if (definitionsStore.current().genreById(genreId).isEmpty()) {
-      throw new IllegalArgumentException("Unknown genre " + genreId);
+    if (definitionsStore.current().categoryById(categoryId).isEmpty()) {
+      throw new IllegalArgumentException("Unknown category " + categoryId);
     }
-    replaceTag(new Tag(id, name, genreId, parseContains(searchValuesInput, searchValuesMatchAny), existing.active()));
+    replaceTag(new Tag(id, name, categoryId, parseContains(searchValuesInput, searchValuesMatchAny), existing.active()));
   }
 
   public void setTagActive(String id, boolean active) throws IOException {
     Tag existing = tagOf(id);
-    replaceTag(new Tag(id, existing.name(), existing.genreId(), existing.searchValues(), active));
+    replaceTag(new Tag(id, existing.name(), existing.categoryId(), existing.searchValues(), active));
   }
 
   public void deleteTag(String id) throws IOException {
@@ -193,7 +193,7 @@ public class DefinitionManagementService {
   }
 
   private void saveTags(Definitions definitions, List<Tag> tags) throws IOException {
-    definitionsStore.save(new Definitions(Definitions.CURRENT_VERSION, definitions.types(), definitions.rules(), definitions.genres(), tags));
+    definitionsStore.save(new Definitions(Definitions.CURRENT_VERSION, definitions.types(), definitions.rules(), definitions.categories(), tags));
   }
 
   // ---- Rules ----
@@ -211,7 +211,7 @@ public class DefinitionManagementService {
       String path,
       String fileName,
       String preferredDateLabel,
-      List<String> requestedGenreIds)
+      List<String> requestedCategoryIds)
       throws IOException {
     Definitions definitions = definitionsStore.current();
     requireKnownTypes(definitions, typeIds);
@@ -225,7 +225,7 @@ public class DefinitionManagementService {
             path,
             blankToNull(fileName),
             blankToNull(preferredDateLabel),
-            requestedGenreIds == null ? List.of() : requestedGenreIds,
+            requestedCategoryIds == null ? List.of() : requestedCategoryIds,
             true);
     List<Rule> updated = new ArrayList<>(definitions.rules());
     updated.add(newRule);
@@ -243,7 +243,7 @@ public class DefinitionManagementService {
       String path,
       String fileName,
       String preferredDateLabel,
-      List<String> requestedGenreIds)
+      List<String> requestedCategoryIds)
       throws IOException {
     Rule existing = ruleOf(id);
     requireKnownTypes(definitionsStore.current(), typeIds);
@@ -256,7 +256,7 @@ public class DefinitionManagementService {
             path,
             blankToNull(fileName),
             blankToNull(preferredDateLabel),
-            requestedGenreIds == null ? List.of() : requestedGenreIds,
+            requestedCategoryIds == null ? List.of() : requestedCategoryIds,
             existing.active()));
   }
 
@@ -271,7 +271,7 @@ public class DefinitionManagementService {
             existing.path(),
             existing.fileName(),
             existing.preferredDateLabel(),
-            existing.requestedGenres(),
+            existing.requestedCategories(),
             active));
   }
 
@@ -300,7 +300,7 @@ public class DefinitionManagementService {
   }
 
   private void saveRules(Definitions definitions, List<Rule> rules) throws IOException {
-    definitionsStore.save(new Definitions(Definitions.CURRENT_VERSION, definitions.types(), rules, definitions.genres(), definitions.tags()));
+    definitionsStore.save(new Definitions(Definitions.CURRENT_VERSION, definitions.types(), rules, definitions.categories(), definitions.tags()));
   }
 
   // ---- Dropdown sources ----
@@ -310,9 +310,9 @@ public class DefinitionManagementService {
     return definitionsStore.current().types();
   }
 
-  /** Every genre, active or not, for the tag form's genre dropdown. */
-  public List<Genre> allGenres() {
-    return definitionsStore.current().genres();
+  /** Every category, active or not, for the tag form's category dropdown. */
+  public List<Category> allCategories() {
+    return definitionsStore.current().categories();
   }
 
   // ---- Shared ----

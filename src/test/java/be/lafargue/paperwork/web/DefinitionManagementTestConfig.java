@@ -13,7 +13,7 @@ import java.time.ZoneOffset;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 
-/** Shared {@code @WebMvcTest} wiring for the definitions-management pages (types/genres/tags/rules), real service over in-memory stores. */
+/** Shared {@code @WebMvcTest} wiring for the definitions-management pages (types/categories/tags/rules), real service over in-memory stores. */
 @TestConfiguration
 class DefinitionManagementTestConfig {
 

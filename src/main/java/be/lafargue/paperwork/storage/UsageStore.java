@@ -7,7 +7,7 @@ import java.util.Set;
 
 /**
  * Port: usage statistics per definition id (architecture.md 5, 8) — the creation date of a type,
- * genre, tag or rule, and the last-used date and use count recorded at each archival
+ * category, tag or rule, and the last-used date and use count recorded at each archival
  * (analyse-fonctionnelle.md 3.7, 6.2).
  */
 public interface UsageStore {

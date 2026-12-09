@@ -6,7 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import be.lafargue.paperwork.config.PaperworkProperties;
 import be.lafargue.paperwork.core.definitions.ContainsExpression;
 import be.lafargue.paperwork.core.definitions.Definitions;
-import be.lafargue.paperwork.core.definitions.Genre;
+import be.lafargue.paperwork.core.definitions.Category;
 import be.lafargue.paperwork.core.definitions.Rule;
 import be.lafargue.paperwork.core.definitions.Tag;
 import be.lafargue.paperwork.core.definitions.Type;
@@ -335,7 +335,7 @@ class ReviewServiceTest {
             Definitions.CURRENT_VERSION,
             List.of(),
             List.of(),
-            List.of(new Genre("habitation", "habitation", "#22c55e", true)),
+            List.of(new Category("habitation", "habitation", "#22c55e", true)),
             List.of(
                 new Tag(
                     "rue-de-la-paix",
@@ -358,7 +358,7 @@ class ReviewServiceTest {
   void choosingATagWithAnUnknownNameKeepsItAsFreeText() {
     definitionsStore.save(
         new Definitions(
-            Definitions.CURRENT_VERSION, List.of(), List.of(), List.of(new Genre("habitation", "habitation", "#22c55e", true)), List.of()));
+            Definitions.CURRENT_VERSION, List.of(), List.of(), List.of(new Category("habitation", "habitation", "#22c55e", true)), List.of()));
     analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture sans rapport"), Instant.now()));
 
     reviewService.chooseTag("sha-1", "habitation", "Une maison inconnue");
@@ -382,14 +382,14 @@ class ReviewServiceTest {
   void createTagPersistsItAndSelectsItForTheCurrentDocument() throws IOException {
     definitionsStore.save(
         new Definitions(
-            Definitions.CURRENT_VERSION, List.of(), List.of(), List.of(new Genre("habitation", "habitation", "#22c55e", true)), List.of()));
+            Definitions.CURRENT_VERSION, List.of(), List.of(), List.of(new Category("habitation", "habitation", "#22c55e", true)), List.of()));
     analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture sans rapport"), Instant.now()));
 
     reviewService.createTag("sha-1", "habitation", "Rue de la Paix", "rue de la paix, bruxelles", false);
 
     Tag created = definitionsStore.current().tags().get(0);
     assertThat(created.id()).isEqualTo("rue-de-la-paix");
-    assertThat(created.genreId()).isEqualTo("habitation");
+    assertThat(created.categoryId()).isEqualTo("habitation");
     assertThat(created.searchValues().alternatives()).containsExactly(List.of("rue de la paix", "bruxelles"));
     assertThat(analysisStore.find("sha-1").orElseThrow().userChoices().tagChoices())
         .containsEntry("habitation", "rue-de-la-paix");
@@ -400,7 +400,7 @@ class ReviewServiceTest {
   void createTagParsesACommaSeparatedSearchValuesAsSeparateAlternativesInAnyMode() throws IOException {
     definitionsStore.save(
         new Definitions(
-            Definitions.CURRENT_VERSION, List.of(), List.of(), List.of(new Genre("personne", "personne", "#22c55e", true)), List.of()));
+            Definitions.CURRENT_VERSION, List.of(), List.of(), List.of(new Category("personne", "personne", "#22c55e", true)), List.of()));
     analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture sans rapport"), Instant.now()));
 
     reviewService.createTag("sha-1", "personne", "Eric", "eric, e. lafargue", true);
@@ -410,7 +410,7 @@ class ReviewServiceTest {
   }
 
   @Test
-  void createTagOfAnUnknownGenreFails() {
+  void createTagOfAnUnknownCategoryFails() {
     analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture sans rapport"), Instant.now()));
 
     assertThatThrownBy(() -> reviewService.createTag("sha-1", "inconnu", "Rue de la Paix", "rue de la paix", false))
@@ -418,7 +418,7 @@ class ReviewServiceTest {
   }
 
   @Test
-  void createRuleSavesRequestedGenres() throws IOException {
+  void createRuleSavesRequestedCategories() throws IOException {
     definitionsStore.save(
         new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture"), true))));
     analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now()));
@@ -427,7 +427,7 @@ class ReviewServiceTest {
         "sha-1", "Eau SWDE", List.of("facture"), "swde", false, "divers/eau", null, null, List.of("personne", "habitation"));
 
     Rule created = definitionsStore.current().rules().get(0);
-    assertThat(created.requestedGenres()).containsExactly("personne", "habitation");
+    assertThat(created.requestedCategories()).containsExactly("personne", "habitation");
   }
 
   @Test
@@ -444,13 +444,13 @@ class ReviewServiceTest {
   }
 
   @Test
-  void creatingATypeOrARuleNeverErasesExistingGenresAndTags() throws IOException {
+  void creatingATypeOrARuleNeverErasesExistingCategoriesAndTags() throws IOException {
     definitionsStore.save(
         new Definitions(
             Definitions.CURRENT_VERSION,
             List.of(new Type("facture", "Facture", List.of("facture"), true)),
             List.of(),
-            List.of(new Genre("habitation", "habitation", "#22c55e", true)),
+            List.of(new Category("habitation", "habitation", "#22c55e", true)),
             List.of(
                 new Tag(
                     "rue-de-la-paix",
@@ -464,7 +464,7 @@ class ReviewServiceTest {
     reviewService.createRule(
         "sha-1", "Eau SWDE", List.of("facture"), "swde", false, "divers/eau", null, null, null);
 
-    assertThat(definitionsStore.current().genres()).hasSize(1);
+    assertThat(definitionsStore.current().categories()).hasSize(1);
     assertThat(definitionsStore.current().tags()).hasSize(1);
   }
 
@@ -475,7 +475,7 @@ class ReviewServiceTest {
             Definitions.CURRENT_VERSION,
             List.of(new Type("facture", "Facture", List.of("facture"), true)),
             List.of(),
-            List.of(new Genre("emetteur", "emetteur", "#22c55e", true)),
+            List.of(new Category("emetteur", "emetteur", "#22c55e", true)),
             List.of(new Tag("swde", "SWDE", "emetteur", new ContainsExpression(List.of(List.of("swde"))), true))));
     analysisStore.save(
         Analysis.extracted("sha-1", "facture.pdf", textOf("Facture swde le 15 octobre 2026"), Instant.now()));
@@ -487,7 +487,7 @@ class ReviewServiceTest {
         .filteredOn(h -> h.kind().equals("tag"))
         .hasSize(1)
         .allSatisfy(h -> {
-          assertThat(h.genreId()).isEqualTo("emetteur");
+          assertThat(h.categoryId()).isEqualTo("emetteur");
           assertThat(h.color()).isEqualTo("#22c55e");
         });
     assertThat(highlights)

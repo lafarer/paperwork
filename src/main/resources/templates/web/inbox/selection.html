@@ -45,12 +45,12 @@
                         Date manquante
                     </sl:badge>
                     <sl:badge variant="secondary"
-                              th:if="${!row.missingGenreNames().isEmpty()}"
-                              th:text="#{inbox_selection_reason_values(${#strings.listJoin(row.missingGenreNames(), ', ')})}">
+                              th:if="${!row.missingCategoryNames().isEmpty()}"
+                              th:text="#{inbox_selection_reason_values(${#strings.listJoin(row.missingCategoryNames(), ', ')})}">
                         Valeurs manquantes
                     </sl:badge>
                     <sl:badge variant="secondary"
-                              th:if="${!row.dateMissing() and row.missingGenreNames().isEmpty()}"
+                              th:if="${!row.dateMissing() and row.missingCategoryNames().isEmpty()}"
                               th:text="#{inbox_selection_reason_vanished}">
                         Document introuvable
                     </sl:badge>

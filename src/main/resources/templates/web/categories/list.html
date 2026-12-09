@@ -1,25 +1,25 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org"
       xmlns:sl="https://shadleaf.dev/sl"
-      th:replace="~{web/layout/main :: layout(title=~{::title}, pageTitle=#{genres_title}, breadcrumb=~{::breadcrumb}, content=~{::main}, titleActions=~{::titleActions})}">
+      th:replace="~{web/layout/main :: layout(title=~{::title}, pageTitle=#{categories_title}, breadcrumb=~{::breadcrumb}, content=~{::main}, titleActions=~{::titleActions})}">
 <head>
     <title th:text="#{app_title}">Paperwork</title>
 </head>
 <body>
 <th:block th:ref="breadcrumb">
     <sl:breadcrumb-item>
-        <sl:breadcrumb-page th:text="#{genres_title}">Genres</sl:breadcrumb-page>
+        <sl:breadcrumb-page th:text="#{categories_title}">Categories</sl:breadcrumb-page>
     </sl:breadcrumb-item>
 </th:block>
 <th:block th:ref="titleActions">
-    <sl:button as="a" th:href="@{/genres/new(returnUrl='/genres')}" th:text="#{genres_create}">Créer un genre</sl:button>
+    <sl:button as="a" th:href="@{/categories/new(returnUrl='/categories')}" th:text="#{categories_create}">Créer un category</sl:button>
 </th:block>
 
 <main>
-    <form method="get" th:action="@{/genres}" class="inbox-toolbar">
+    <form method="get" th:action="@{/categories}" class="inbox-toolbar">
         <div class="field-inline">
-            <label for="genres-filter-status" th:text="#{definitions_filter_status_label}">Statut</label>
-            <sl:select id="genres-filter-status" name="status" onchange="this.form.requestSubmit()">
+            <label for="categories-filter-status" th:text="#{definitions_filter_status_label}">Statut</label>
+            <sl:select id="categories-filter-status" name="status" onchange="this.form.requestSubmit()">
                 <sl:select-item value="all" th:selected="${status == 'all'}" th:text="#{definitions_filter_status_all}">Tous</sl:select-item>
                 <sl:select-item value="active" th:selected="${status == 'active'}" th:text="#{definitions_filter_status_active}">Actifs</sl:select-item>
                 <sl:select-item value="inactive" th:selected="${status == 'inactive'}" th:text="#{definitions_filter_status_inactive}">Inactifs</sl:select-item>
@@ -33,7 +33,7 @@
 
     <sl:empty th:if="${rows.isEmpty()}">
         <sl:empty-header>
-            <sl:empty-title level="2" th:text="#{genres_empty}">Aucun genre pour l'instant.</sl:empty-title>
+            <sl:empty-title level="2" th:text="#{categories_empty}">Aucun category pour l'instant.</sl:empty-title>
         </sl:empty-header>
     </sl:empty>
 
@@ -42,7 +42,7 @@
             <sl:item-content>
                 <sl:item-title level="3" th:text="${item.row().definition().name()}">habitation</sl:item-title>
                 <sl:item-description>
-                    <span th:text="#{genres_column_color} + ':'">Couleur:</span>
+                    <span th:text="#{categories_column_color} + ':'">Couleur:</span>
                     <span th:style="'display:inline-block;width:1em;height:1em;border-radius:50%;background-color:' + ${item.row().definition().color()}"></span>
                     <span th:text="${item.row().definition().color()}">#22c55e</span>
                     <div class="definition-card-meta">
@@ -60,7 +60,7 @@
                         </span>
                         <span class="definition-card-meta-item">
                             <sl:icon name="tag" size="16"/>
-                            <span th:text="#{genres_column_tag_count} + ': ' + ${item.citingTagNames().size()}">Tags : 0</span>
+                            <span th:text="#{categories_column_tag_count} + ': ' + ${item.citingTagNames().size()}">Tags : 0</span>
                         </span>
                         <span class="definition-card-meta-item" th:unless="${item.row().definition().active()}">
                             <sl:icon name="power-off" size="16"/>
@@ -75,12 +75,12 @@
             </sl:item-content>
             <sl:item-actions>
                 <sl:button as="a" size="icon-sm" variant="outline"
-                           th:href="@{/genres/{id}/edit(id=${item.row().definition().id()}, returnUrl='/genres')}"
+                           th:href="@{/categories/{id}/edit(id=${item.row().definition().id()}, returnUrl='/categories')}"
                            th:attr="aria-label=#{definitions_action_edit}, title=#{definitions_action_edit}">
                     <sl:icon name="pencil"/>
                 </sl:button>
 
-                <form method="post" th:action="@{'/genres/' + ${item.row().definition().id()} + '/active'}">
+                <form method="post" th:action="@{'/categories/' + ${item.row().definition().id()} + '/active'}">
                     <input type="hidden" name="active" th:value="${!item.row().definition().active()}"/>
                     <input type="hidden" name="status" th:value="${status}"/>
                     <input type="hidden" name="neverUsed" th:value="${neverUsed}"/>
@@ -92,31 +92,31 @@
                 </form>
 
                 <sl:button size="icon-sm" variant="destructive"
-                           th:attr="command='show-modal', commandfor=|delete-genre-${rowStat.index}|, aria-label=#{definitions_action_delete}, title=#{definitions_action_delete}">
+                           th:attr="command='show-modal', commandfor=|delete-category-${rowStat.index}|, aria-label=#{definitions_action_delete}, title=#{definitions_action_delete}">
                     <sl:icon name="trash-2"/>
                 </sl:button>
 
-                <sl:alert-dialog th:id="|delete-genre-${rowStat.index}|">
+                <sl:alert-dialog th:id="|delete-category-${rowStat.index}|">
                     <sl:alert-dialog-header>
                         <sl:alert-dialog-title th:text="${item.row().definition().name()}">habitation</sl:alert-dialog-title>
                         <sl:alert-dialog-description th:unless="${item.cited()}" th:text="#{definitions_delete_confirm}">
                             Supprimer cette définition ?
                         </sl:alert-dialog-description>
                         <sl:alert-dialog-description th:if="${item.cited()}"
-                                                      th:text="#{genres_delete_cited(${#strings.listJoin(item.citingTagNames(), ', ')}, ${#strings.listJoin(item.citingRuleNames(), ', ')})}">
+                                                      th:text="#{categories_delete_cited(${#strings.listJoin(item.citingTagNames(), ', ')}, ${#strings.listJoin(item.citingRuleNames(), ', ')})}">
                             Utilisé par des tags et des règles.
                         </sl:alert-dialog-description>
                     </sl:alert-dialog-header>
                     <sl:alert-dialog-footer>
                         <sl:alert-dialog-cancel/>
                         <form th:unless="${item.cited()}" method="post"
-                              th:action="@{'/genres/' + ${item.row().definition().id()} + '/delete'}">
+                              th:action="@{'/categories/' + ${item.row().definition().id()} + '/delete'}">
                             <input type="hidden" name="status" th:value="${status}"/>
                             <input type="hidden" name="neverUsed" th:value="${neverUsed}"/>
                             <sl:button variant="destructive" type="submit" th:text="#{definitions_action_delete}">Supprimer</sl:button>
                         </form>
                         <form th:if="${item.cited()}" method="post"
-                              th:action="@{'/genres/' + ${item.row().definition().id()} + '/active'}">
+                              th:action="@{'/categories/' + ${item.row().definition().id()} + '/active'}">
                             <input type="hidden" name="active" value="false"/>
                             <input type="hidden" name="status" th:value="${status}"/>
                             <input type="hidden" name="neverUsed" th:value="${neverUsed}"/>

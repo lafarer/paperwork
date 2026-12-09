@@ -9,14 +9,14 @@ import java.util.stream.Collectors;
  * Immutable snapshot of every definition, replaced as a whole after each change (architecture.md
  * 6.3).
  */
-public record Definitions(int version, List<Type> types, List<Rule> rules, List<Genre> genres, List<Tag> tags) {
+public record Definitions(int version, List<Type> types, List<Rule> rules, List<Category> categories, List<Tag> tags) {
 
   public static final int CURRENT_VERSION = 1;
 
   public Definitions {
     types = List.copyOf(types);
     rules = List.copyOf(rules);
-    genres = List.copyOf(genres);
+    categories = List.copyOf(categories);
     tags = List.copyOf(tags);
   }
 
@@ -40,14 +40,14 @@ public record Definitions(int version, List<Type> types, List<Rule> rules, List<
     return rules.stream().filter(Rule::active).toList();
   }
 
-  public List<Genre> activeGenres() {
-    return genres.stream().filter(Genre::active).toList();
+  public List<Category> activeCategories() {
+    return categories.stream().filter(Category::active).toList();
   }
 
-  /** A tag counts only if both it and its genre are active; an inactive genre hides all its tags. */
+  /** A tag counts only if both it and its category are active; an inactive category hides all its tags. */
   public List<Tag> activeTags() {
-    Map<String, Boolean> genreActiveById = genres.stream().collect(Collectors.toMap(Genre::id, Genre::active));
-    return tags.stream().filter(Tag::active).filter(tag -> Boolean.TRUE.equals(genreActiveById.get(tag.genreId()))).toList();
+    Map<String, Boolean> categoryActiveById = categories.stream().collect(Collectors.toMap(Category::id, Category::active));
+    return tags.stream().filter(Tag::active).filter(tag -> Boolean.TRUE.equals(categoryActiveById.get(tag.categoryId()))).toList();
   }
 
   public Optional<Type> typeById(String id) {
@@ -62,8 +62,8 @@ public record Definitions(int version, List<Type> types, List<Rule> rules, List<
     return rules.stream().filter(rule -> rule.id().equals(id)).findFirst();
   }
 
-  public Optional<Genre> genreById(String id) {
-    return genres.stream().filter(genre -> genre.id().equals(id)).findFirst();
+  public Optional<Category> categoryById(String id) {
+    return categories.stream().filter(category -> category.id().equals(id)).findFirst();
   }
 
   public Optional<Tag> tagById(String id) {

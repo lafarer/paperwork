@@ -19,7 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import be.lafargue.paperwork.archiving.ArchivingService;
-import be.lafargue.paperwork.core.detection.GenreSelection;
+import be.lafargue.paperwork.core.detection.CategorySelection;
 import be.lafargue.paperwork.core.detection.KeywordMatch;
 import be.lafargue.paperwork.core.detection.Proposition;
 import be.lafargue.paperwork.core.detection.RuleCandidate;
@@ -67,7 +67,7 @@ class InboxControllerTest {
     given(reviewService.propositionFor(anyString())).willReturn(Proposition.NONE);
     given(reviewService.activeTypeNames()).willReturn(List.of());
     given(reviewService.highlightsFor(anyString())).willReturn(List.of());
-    given(reviewService.activeGenres()).willReturn(List.of());
+    given(reviewService.activeCategories()).willReturn(List.of());
     given(reviewService.retainedTagIds(any())).willReturn(java.util.Set.of());
   }
 
@@ -503,7 +503,7 @@ class InboxControllerTest {
         .perform(
             post("/inbox/choose-tag")
                 .param("relativePath", "facture.pdf")
-                .param("genreId", "habitation")
+                .param("categoryId", "habitation")
                 .param("value", "Rue de la Paix"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("hx-swap-oob")))
@@ -570,18 +570,19 @@ class InboxControllerTest {
                 List.of(),
                 null,
                 List.of(
-                    new GenreSelection(
+                    new CategorySelection(
                         "habitation",
                         "habitation",
                         List.of(new TagCandidate("rue-de-la-paix", "Rue de la Paix")),
                         "rue-de-la-paix")),
+                List.of(),
                 List.of()));
 
     mockMvc
         .perform(
             post("/inbox/choose-tag")
                 .param("relativePath", "facture.pdf")
-                .param("genreId", "habitation")
+                .param("categoryId", "habitation")
                 .param("value", "Rue de la Paix"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("Rue de la Paix")));
@@ -594,7 +595,7 @@ class InboxControllerTest {
     given(inboxScanner.entries()).willReturn(List.of());
 
     mockMvc
-        .perform(post("/inbox/choose-tag").param("relativePath", "facture.pdf").param("genreId", "habitation"))
+        .perform(post("/inbox/choose-tag").param("relativePath", "facture.pdf").param("categoryId", "habitation"))
         .andExpect(status().isNotFound());
   }
 
@@ -761,8 +762,9 @@ class InboxControllerTest {
             List.of(),
             null,
             List.of(
-                new GenreSelection(
+                new CategorySelection(
                     "habitation", "habitation", List.of(new TagCandidate("rue-de-la-paix", "Rue de la Paix")), "rue-de-la-paix")),
+            List.of(),
             List.of());
     given(reviewService.propositionFor("sha-rue")).willReturn(ruePropositon);
     given(reviewService.propositionFor("sha-avenue")).willReturn(Proposition.NONE);
@@ -798,6 +800,7 @@ class InboxControllerTest {
         selectedRuleId,
         selectedTagIds,
         ready,
+        List.of(),
         List.of(),
         null);
   }

@@ -3,7 +3,7 @@ package be.lafargue.paperwork.core.detection;
 import be.lafargue.paperwork.core.dates.DateRecognizer;
 import be.lafargue.paperwork.core.dates.DetectedDate;
 import be.lafargue.paperwork.core.definitions.Definitions;
-import be.lafargue.paperwork.core.definitions.Genre;
+import be.lafargue.paperwork.core.definitions.Category;
 import be.lafargue.paperwork.core.definitions.Rule;
 import be.lafargue.paperwork.core.definitions.Tag;
 import be.lafargue.paperwork.core.definitions.Type;
@@ -27,9 +27,9 @@ import java.util.stream.Collectors;
  * Detection (analyse-fonctionnelle.md 5.3): a pure, deterministic function of the extracted text,
  * the current definitions, the user's own choices (which always win over a fresh count) and
  * today's date (architecture.md 4.2). Tags are detected independently of the rule (step 2), since
- * a rule's "demande" (requested genres) depends on them (step 4): among rules otherwise equally
- * matching (same type, same optional "contains"), the ones with a resolved genre win over the
- * ones without — a rule alone is never excluded for an unresolved genre, it is reported missing
+ * a rule's "demande" (requested categories) depends on them (step 4): among rules otherwise equally
+ * matching (same type, same optional "contains"), the ones with a resolved category win over the
+ * ones without — a rule alone is never excluded for an unresolved category, it is reported missing
  * instead.
  */
 public final class Detector {
@@ -40,7 +40,7 @@ public final class Detector {
     List<TypeCandidate> typeCandidates = matchTypes(text, definitions.activeTypes());
     String selectedType = userChoices.type() != null ? userChoices.type() : preselectType(typeCandidates);
 
-    List<GenreSelection> tagSelections = matchTags(text, definitions, userChoices.tagChoices());
+    List<CategorySelection> tagSelections = matchTags(text, definitions, userChoices.tagChoices());
 
     // A rule's own preferred date label needs the selected rule to pick a date, which needs the
     // rule candidates, which need a date to resolve their own {date}/{annee}/... preview tokens.
@@ -49,14 +49,28 @@ public final class Detector {
     List<DetectedDate> dateCandidates = DateRecognizer.findAll(text.pages(), today);
     LocalDate provisionalDate = userChoices.date() != null ? userChoices.date() : preselectDate(dateCandidates, null);
 
-    List<RuleCandidate> ruleCandidates = matchRules(text, definitions, selectedType, tagSelections, provisionalDate);
+    List<RuleCandidate> ruleCandidates =
+        matchRules(text, definitions.activeRules(), definitions, selectedType, tagSelections, provisionalDate);
     String selectedRuleId = resolveSelectedRule(ruleCandidates, userChoices.ruleId());
     Optional<Rule> selectedRule = selectedRuleId != null ? definitions.ruleById(selectedRuleId) : Optional.empty();
 
     LocalDate selectedDate =
         userChoices.date() != null ? userChoices.date() : preselectDate(dateCandidates, selectedRule.orElse(null));
 
-    List<String> missingRequestedGenreNames = missingRequestedGenreNames(selectedRule.orElse(null), definitions, tagSelections);
+    List<String> missingRequestedCategoryNames = missingRequestedCategoryNames(selectedRule.orElse(null), definitions, tagSelections);
+
+    // Only worth computing once nothing active matches: otherwise a deactivated rule's own
+    // preview is never shown anywhere, so there is nothing to warn the inbox list about.
+    List<RuleCandidate> inactiveRuleCandidates =
+        ruleCandidates.isEmpty()
+            ? matchRules(
+                text,
+                definitions.rules().stream().filter(rule -> !rule.active()).toList(),
+                definitions,
+                selectedType,
+                tagSelections,
+                provisionalDate)
+            : List.of();
 
     return new Proposition(
         typeCandidates,
@@ -66,7 +80,8 @@ public final class Detector {
         dateCandidates,
         selectedDate,
         tagSelections,
-        missingRequestedGenreNames);
+        missingRequestedCategoryNames,
+        inactiveRuleCandidates);
   }
 
   private static List<TypeCandidate> matchTypes(ExtractedText text, List<Type> activeTypes) {
@@ -94,14 +109,14 @@ public final class Detector {
     return withMaxCount.size() == 1 ? withMaxCount.get(0).name() : null;
   }
 
-  /** One tag found per genre is retained automatically; several leaves none retained until the user chooses. */
-  private static List<GenreSelection> matchTags(ExtractedText text, Definitions definitions, Map<String, String> tagChoices) {
+  /** One tag found per category is retained automatically; several leaves none retained until the user chooses. */
+  private static List<CategorySelection> matchTags(ExtractedText text, Definitions definitions, Map<String, String> tagChoices) {
     String paddedText = PhraseMatcher.pad(text.normalizedText());
-    List<GenreSelection> selections = new ArrayList<>();
-    for (Genre genre : definitions.activeGenres()) {
+    List<CategorySelection> selections = new ArrayList<>();
+    for (Category category : definitions.activeCategories()) {
       List<TagCandidate> candidates = new ArrayList<>();
       for (Tag tag : definitions.activeTags()) {
-        if (!tag.genreId().equals(genre.id())) {
+        if (!tag.categoryId().equals(category.id())) {
           continue;
         }
         Optional<List<String>> matchedAlternative = tag.searchValues().matchingAlternative(paddedText);
@@ -111,34 +126,36 @@ public final class Detector {
           candidates.add(new TagCandidate(tag.id(), tag.name(), positions));
         }
       }
-      String saved = tagChoices.get(genre.id());
+      String saved = tagChoices.get(category.id());
       String selectedValue = saved != null ? saved : (candidates.size() == 1 ? candidates.get(0).id() : null);
-      selections.add(new GenreSelection(genre.id(), genre.name(), candidates, selectedValue));
+      selections.add(new CategorySelection(category.id(), category.name(), candidates, selectedValue));
     }
     return selections;
   }
 
-  /** Only a selection whose value is an actual tag of its own genre counts as a "retained tag" (free text does not). */
-  public static Set<String> retainedTagIds(List<GenreSelection> tagSelections, Definitions definitions) {
+  /** Only a selection whose value is an actual tag of its own category counts as a "retained tag" (free text does not). */
+  public static Set<String> retainedTagIds(List<CategorySelection> tagSelections, Definitions definitions) {
     Set<String> ids = new HashSet<>();
-    for (GenreSelection selection : tagSelections) {
+    for (CategorySelection selection : tagSelections) {
       String value = selection.selectedValue();
       if (value == null) {
         continue;
       }
       definitions
           .tagById(value)
-          .filter(tag -> tag.genreId().equals(selection.genreId()))
+          .filter(tag -> tag.categoryId().equals(selection.categoryId()))
           .ifPresent(tag -> ids.add(tag.id()));
     }
     return ids;
   }
 
+  /** Matches {@code rulePool} (active or inactive rules) against the type, text and resolved categories. */
   private static List<RuleCandidate> matchRules(
       ExtractedText text,
+      List<Rule> rulePool,
       Definitions definitions,
       String selectedType,
-      List<GenreSelection> tagSelections,
+      List<CategorySelection> tagSelections,
       LocalDate previewDate) {
     if (selectedType == null) {
       return List.of();
@@ -150,18 +167,18 @@ public final class Detector {
     }
     String paddedText = PhraseMatcher.pad(text.normalizedText());
     Map<String, String> previewValues = templateValues(selectedType, tagSelections, definitions, previewDate);
-    Map<String, GenreSelection> selectionByGenreId = selectionByGenreId(tagSelections);
+    Map<String, CategorySelection> selectionByCategoryId = selectionByCategoryId(tagSelections);
 
     List<Rule> typeAndTextMatches =
-        definitions.activeRules().stream()
+        rulePool.stream()
             .filter(rule -> rule.typeIds().contains(selectedTypeId.get()))
             .filter(rule -> rule.contains() == null || rule.contains().matches(paddedText))
             .toList();
-    boolean anyGenresResolved =
-        typeAndTextMatches.stream().anyMatch(rule -> requestedGenresResolved(rule, selectionByGenreId, definitions));
+    boolean anyCategoriesResolved =
+        typeAndTextMatches.stream().anyMatch(rule -> requestedCategoriesResolved(rule, selectionByCategoryId, definitions));
     List<Rule> matchingRules =
-        anyGenresResolved
-            ? typeAndTextMatches.stream().filter(rule -> requestedGenresResolved(rule, selectionByGenreId, definitions)).toList()
+        anyCategoriesResolved
+            ? typeAndTextMatches.stream().filter(rule -> requestedCategoriesResolved(rule, selectionByCategoryId, definitions)).toList()
             : typeAndTextMatches;
 
     List<RuleCandidate> candidates = new ArrayList<>();
@@ -177,21 +194,21 @@ public final class Detector {
   }
 
   /**
-   * {@code {type}}, one entry per genre whose value is known, keyed by the genre's own name
+   * {@code {type}}, one entry per category whose value is known, keyed by the category's own name
    * slugified (analyse-fonctionnelle.md 4.3) — a rule always writes {@code {personne}}, never
-   * {@code {Personne}}, whatever case or accent the genre was named with — and, when {@code date}
+   * {@code {Personne}}, whatever case or accent the category was named with — and, when {@code date}
    * is known, the date tokens in their French/English/Dutch spelling.
    */
   public static Map<String, String> templateValues(
-      String selectedType, List<GenreSelection> tagSelections, Definitions definitions, LocalDate date) {
+      String selectedType, List<CategorySelection> tagSelections, Definitions definitions, LocalDate date) {
     Map<String, String> values = new HashMap<>();
     if (selectedType != null) {
       values.put("type", Slugifier.slugify(selectedType));
     }
-    for (GenreSelection selection : tagSelections) {
+    for (CategorySelection selection : tagSelections) {
       String resolved = resolvedValue(selection, definitions);
       if (resolved != null) {
-        values.put(Slugifier.slugify(selection.genreName()), Slugifier.slugify(resolved));
+        values.put(Slugifier.slugify(selection.categoryName()), Slugifier.slugify(resolved));
       }
     }
     if (date != null) {
@@ -209,15 +226,15 @@ public final class Detector {
     }
   }
 
-  /** The tag's own name when the selection is an actual tag of this genre, otherwise the free text as typed, or {@code null}. */
-  private static String resolvedValue(GenreSelection selection, Definitions definitions) {
+  /** The tag's own name when the selection is an actual tag of this category, otherwise the free text as typed, or {@code null}. */
+  private static String resolvedValue(CategorySelection selection, Definitions definitions) {
     String value = selection.selectedValue();
     if (value == null || value.isBlank()) {
       return null;
     }
     return definitions
         .tagById(value)
-        .filter(tag -> tag.genreId().equals(selection.genreId()))
+        .filter(tag -> tag.categoryId().equals(selection.categoryId()))
         .map(Tag::name)
         .orElse(value);
   }
@@ -261,32 +278,32 @@ public final class Detector {
     return label.equals("date") || label.endsWith(" le") || label.contains("emission") || label.contains("emis");
   }
 
-  /** A requested genre (analyse-fonctionnelle.md 3.4) whose value is neither a retained tag nor free text is missing. */
-  private static List<String> missingRequestedGenreNames(Rule selectedRule, Definitions definitions, List<GenreSelection> tagSelections) {
-    if (selectedRule == null || selectedRule.requestedGenres().isEmpty()) {
+  /** A requested category (analyse-fonctionnelle.md 3.4) whose value is neither a retained tag nor free text is missing. */
+  private static List<String> missingRequestedCategoryNames(Rule selectedRule, Definitions definitions, List<CategorySelection> tagSelections) {
+    if (selectedRule == null || selectedRule.requestedCategories().isEmpty()) {
       return List.of();
     }
-    Map<String, GenreSelection> selectionByGenreId = selectionByGenreId(tagSelections);
+    Map<String, CategorySelection> selectionByCategoryId = selectionByCategoryId(tagSelections);
     List<String> missing = new ArrayList<>();
-    for (String genreId : selectedRule.requestedGenres()) {
-      GenreSelection selection = selectionByGenreId.get(genreId);
+    for (String categoryId : selectedRule.requestedCategories()) {
+      CategorySelection selection = selectionByCategoryId.get(categoryId);
       String resolved = selection != null ? resolvedValue(selection, definitions) : null;
       if (resolved == null) {
-        definitions.genreById(genreId).ifPresent(genre -> missing.add(genre.name()));
+        definitions.categoryById(categoryId).ifPresent(category -> missing.add(category.name()));
       }
     }
     return missing;
   }
 
   /**
-   * Whether every genre a rule requests (analyse-fonctionnelle.md 3.4) has a resolved value. Used
+   * Whether every category a rule requests (analyse-fonctionnelle.md 3.4) has a resolved value. Used
    * to break a tie between rules that otherwise equally match (same type, same "contains"): among
-   * those, the ones with a resolved genre win over the ones without. A rule alone is never
+   * those, the ones with a resolved category win over the ones without. A rule alone is never
    * excluded by this — see {@code matchRules}.
    */
-  private static boolean requestedGenresResolved(Rule rule, Map<String, GenreSelection> selectionByGenreId, Definitions definitions) {
-    for (String genreId : rule.requestedGenres()) {
-      GenreSelection selection = selectionByGenreId.get(genreId);
+  private static boolean requestedCategoriesResolved(Rule rule, Map<String, CategorySelection> selectionByCategoryId, Definitions definitions) {
+    for (String categoryId : rule.requestedCategories()) {
+      CategorySelection selection = selectionByCategoryId.get(categoryId);
       if (selection == null || resolvedValue(selection, definitions) == null) {
         return false;
       }
@@ -294,7 +311,7 @@ public final class Detector {
     return true;
   }
 
-  private static Map<String, GenreSelection> selectionByGenreId(List<GenreSelection> tagSelections) {
-    return tagSelections.stream().collect(Collectors.toMap(GenreSelection::genreId, selection -> selection));
+  private static Map<String, CategorySelection> selectionByCategoryId(List<CategorySelection> tagSelections) {
+    return tagSelections.stream().collect(Collectors.toMap(CategorySelection::categoryId, selection -> selection));
   }
 }

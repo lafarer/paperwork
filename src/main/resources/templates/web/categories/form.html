@@ -1,19 +1,19 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org"
       xmlns:sl="https://shadleaf.dev/sl"
-      th:replace="~{web/layout/main :: layout(title=~{::title}, pageTitle=${genreId == null} ? #{genres_create} : ${genreName}, breadcrumb=~{::breadcrumb}, content=~{::main})}">
+      th:replace="~{web/layout/main :: layout(title=~{::title}, pageTitle=${categoryId == null} ? #{categories_create} : ${categoryName}, breadcrumb=~{::breadcrumb}, content=~{::main})}">
 <head>
     <title th:text="#{app_title}">Paperwork</title>
 </head>
 <body>
 <th:block th:ref="breadcrumb">
     <sl:breadcrumb-item>
-        <sl:breadcrumb-link th:href="@{/genres}" th:text="#{genres_title}">Genres</sl:breadcrumb-link>
+        <sl:breadcrumb-link th:href="@{/categories}" th:text="#{categories_title}">Categories</sl:breadcrumb-link>
     </sl:breadcrumb-item>
     <sl:breadcrumb-separator/>
     <sl:breadcrumb-item>
-        <sl:breadcrumb-page th:if="${genreId == null}" th:text="#{genres_create}">Créer un genre</sl:breadcrumb-page>
-        <sl:breadcrumb-page th:unless="${genreId == null}" th:text="${genreName}">habitation</sl:breadcrumb-page>
+        <sl:breadcrumb-page th:if="${categoryId == null}" th:text="#{categories_create}">Créer un category</sl:breadcrumb-page>
+        <sl:breadcrumb-page th:unless="${categoryId == null}" th:text="${categoryName}">habitation</sl:breadcrumb-page>
     </sl:breadcrumb-item>
 </th:block>
 
@@ -22,15 +22,15 @@
         <sl:alert-description th:text="${formError}">message</sl:alert-description>
     </sl:alert>
 
-    <div th:replace="~{::genreFormFragment}"></div>
+    <div th:replace="~{::categoryFormFragment}"></div>
 </main>
 
-<th:block th:fragment="genreFormFragment">
-    <sl:form id="genre-form" th:object="${genreForm}" method="post" th:action="${formAction}" th:validate="${validateUrl}">
+<th:block th:fragment="categoryFormFragment">
+    <sl:form id="category-form" th:object="${categoryForm}" method="post" th:action="${formAction}" th:validate="${validateUrl}">
         <input type="hidden" name="returnUrl" th:value="${returnUrl}"/>
         <sl:card>
             <sl:card-content>
-                <div th:replace="~{web/genres/fields :: genreFormFields('genre-form')}"></div>
+                <div th:replace="~{web/categories/fields :: categoryFormFields('category-form')}"></div>
             </sl:card-content>
             <sl:card-footer border>
                 <sl:button as="a" variant="outline" th:href="${returnUrl}" th:text="#{inbox_tag_cancel}">Annuler</sl:button>

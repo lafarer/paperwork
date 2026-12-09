@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import be.lafargue.paperwork.core.definitions.ContainsExpression;
 import be.lafargue.paperwork.core.definitions.Definitions;
-import be.lafargue.paperwork.core.definitions.Genre;
+import be.lafargue.paperwork.core.definitions.Category;
 import be.lafargue.paperwork.core.definitions.Rule;
 import be.lafargue.paperwork.core.definitions.Tag;
 import be.lafargue.paperwork.core.definitions.Type;
@@ -120,58 +120,58 @@ class DefinitionManagementServiceTest {
     assertThat(usageStore.find("facture")).isEmpty();
   }
 
-  // ---- Genres ----
+  // ---- Categories ----
 
   @Test
-  void createGenreRecordsItsCreationDate() throws IOException {
-    service.createGenre("habitation", "#22c55e");
+  void createCategoryRecordsItsCreationDate() throws IOException {
+    service.createCategory("habitation", "#22c55e");
 
-    Genre created = definitionsStore.current().genres().get(0);
+    Category created = definitionsStore.current().categories().get(0);
     assertThat(created.id()).isEqualTo("habitation");
     assertThat(created.color()).isEqualTo("#22c55e");
     assertThat(usageStore.find("habitation").orElseThrow().createdAt()).isEqualTo(Instant.parse("2026-12-02T10:00:00Z"));
   }
 
   @Test
-  void tagNamesOfGenreListsOnlyTagsOfThatGenre() throws IOException {
-    service.createGenre("habitation", "#22c55e");
-    service.createGenre("vehicule", "#f97316");
+  void tagNamesOfCategoryListsOnlyTagsOfThatCategory() throws IOException {
+    service.createCategory("habitation", "#22c55e");
+    service.createCategory("vehicule", "#f97316");
     service.createTag("Rue de la Paix", "habitation", "rue de la paix", false);
     service.createTag("Kia EV6", "vehicule", "kia ev6", false);
 
-    assertThat(service.tagNamesOfGenre("habitation")).containsExactly("Rue de la Paix");
+    assertThat(service.tagNamesOfCategory("habitation")).containsExactly("Rue de la Paix");
   }
 
   @Test
-  void rulesCitingGenreListsRulesRequestingIt() throws IOException {
+  void rulesCitingCategoryListsRulesRequestingIt() throws IOException {
     service.createType("Facture", "facture");
-    service.createGenre("habitation", "#22c55e");
+    service.createCategory("habitation", "#22c55e");
     service.createRule("Facture generique", List.of("facture"), "facture", false, "personnes/{habitation}", null, null, List.of("habitation"));
 
-    assertThat(service.rulesCitingGenre("habitation")).containsExactly("Facture generique");
+    assertThat(service.rulesCitingCategory("habitation")).containsExactly("Facture generique");
   }
 
   @Test
-  void deleteGenreRemovesItAndItsUsageStatistics() throws IOException {
-    service.createGenre("habitation", "#22c55e");
+  void deleteCategoryRemovesItAndItsUsageStatistics() throws IOException {
+    service.createCategory("habitation", "#22c55e");
 
-    service.deleteGenre("habitation");
+    service.deleteCategory("habitation");
 
-    assertThat(definitionsStore.current().genres()).isEmpty();
+    assertThat(definitionsStore.current().categories()).isEmpty();
     assertThat(usageStore.find("habitation")).isEmpty();
   }
 
   // ---- Tags ----
 
   @Test
-  void createTagRequiresAKnownGenre() {
+  void createTagRequiresAKnownCategory() {
     assertThatThrownBy(() -> service.createTag("Rue de la Paix", "inconnu", "rue de la paix", false))
         .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
   void createTagParsesACommaSeparatedListAsOneAndGroup() throws IOException {
-    service.createGenre("habitation", "#22c55e");
+    service.createCategory("habitation", "#22c55e");
 
     service.createTag("Rue de la Paix", "habitation", "rue de la paix, bruxelles", false);
 
@@ -182,7 +182,7 @@ class DefinitionManagementServiceTest {
 
   @Test
   void createTagParsesACommaSeparatedListAsSeparateAlternativesInAnyMode() throws IOException {
-    service.createGenre("personne", "#22c55e");
+    service.createCategory("personne", "#22c55e");
 
     service.createTag("Eric", "personne", "eric, e. lafargue", true);
 
@@ -191,8 +191,8 @@ class DefinitionManagementServiceTest {
   }
 
   @Test
-  void updateTagRejectsAnUnknownGenre() throws IOException {
-    service.createGenre("habitation", "#22c55e");
+  void updateTagRejectsAnUnknownCategory() throws IOException {
+    service.createCategory("habitation", "#22c55e");
     service.createTag("Rue de la Paix", "habitation", "rue de la paix", false);
 
     assertThatThrownBy(() -> service.updateTag("rue-de-la-paix", "Rue de la Paix", "inconnu", "rue de la paix", false))
@@ -201,7 +201,7 @@ class DefinitionManagementServiceTest {
 
   @Test
   void deleteTagRemovesItAndItsUsageStatistics() throws IOException {
-    service.createGenre("habitation", "#22c55e");
+    service.createCategory("habitation", "#22c55e");
     service.createTag("Rue de la Paix", "habitation", "rue de la paix", false);
 
     service.deleteTag("rue-de-la-paix");

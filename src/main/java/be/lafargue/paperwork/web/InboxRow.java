@@ -35,15 +35,22 @@ public record InboxRow(
     List<String> selectedTagIds,
     boolean ready,
     List<RuleCandidate> ruleCandidates,
+    List<RuleCandidate> inactiveRuleCandidates,
     String fallbackPreview) {
 
   public InboxRow {
     selectedTagIds = List.copyOf(selectedTagIds);
     ruleCandidates = List.copyOf(ruleCandidates);
+    inactiveRuleCandidates = List.copyOf(inactiveRuleCandidates);
   }
 
   public boolean supported() {
     return format != null;
+  }
+
+  /** Names of the inactive rules that would otherwise match, shown as a warning when {@code ruleCandidates} is empty. */
+  public List<String> inactiveRuleNames() {
+    return inactiveRuleCandidates.stream().map(RuleCandidate::name).toList();
   }
 
   public boolean canReanalyze() {
@@ -71,6 +78,7 @@ public record InboxRow(
         List.copyOf(retainedTagIds),
         proposition.ready(),
         proposition.ruleCandidates(),
+        proposition.inactiveRuleCandidates(),
         fallbackPreview);
   }
 

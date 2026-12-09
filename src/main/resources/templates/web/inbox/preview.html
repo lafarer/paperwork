@@ -54,7 +54,7 @@
                  th:alt="${row.relativePath()}"/>
             <div th:each="h : ${highlights}" th:if="${h.page() == 1}"
                  th:class="'highlight highlight-' + ${h.kind()} + (${h.visibleByDefault()} ? '' : ' highlight-hidden')"
-                 th:attr="data-genre=${h.genreId()}, data-date=${h.dateValue()}, data-candidate=${h.candidateKey()}"
+                 th:attr="data-category=${h.categoryId()}, data-date=${h.dateValue()}, data-candidate=${h.candidateKey()}"
                  th:style="|left:${h.rectangle().x0() * 100}%; top:${h.rectangle().y0() * 100}%; width:${(h.rectangle().x1() - h.rectangle().x0()) * 100}%; height:${(h.rectangle().y1() - h.rectangle().y0()) * 100}%; ${h.color() != null ? 'background-color:' + h.color() + ';' : ''}|">
             </div>
         </div>
@@ -63,7 +63,7 @@
                   th:id="'highlights-page-' + ${pageNumber}">
             <div th:each="h : ${highlights}" th:if="${h.page() == pageNumber}"
                  th:class="'highlight highlight-' + ${h.kind()} + (${h.visibleByDefault()} ? '' : ' highlight-hidden')"
-                 th:attr="data-genre=${h.genreId()}, data-date=${h.dateValue()}, data-candidate=${h.candidateKey()}"
+                 th:attr="data-category=${h.categoryId()}, data-date=${h.dateValue()}, data-candidate=${h.candidateKey()}"
                  th:style="|left:${h.rectangle().x0() * 100}%; top:${h.rectangle().y0() * 100}%; width:${(h.rectangle().x1() - h.rectangle().x0()) * 100}%; height:${(h.rectangle().y1() - h.rectangle().y0()) * 100}%; ${h.color() != null ? 'background-color:' + h.color() + ';' : ''}|">
             </div>
         </template>
@@ -79,8 +79,8 @@
     <sl:alert th:if="${dateMissing}" variant="destructive">
         <sl:alert-description th:text="#{inbox_validate_date_missing}">La date est obligatoire.</sl:alert-description>
     </sl:alert>
-    <sl:alert th:if="${missingGenreNames != null and !missingGenreNames.isEmpty()}" variant="destructive">
-        <sl:alert-description th:text="#{inbox_validate_missing_values(${#strings.listJoin(missingGenreNames, ', ')})}">
+    <sl:alert th:if="${missingCategoryNames != null and !missingCategoryNames.isEmpty()}" variant="destructive">
+        <sl:alert-description th:text="#{inbox_validate_missing_values(${#strings.listJoin(missingCategoryNames, ', ')})}">
             Valeur manquante : personne
         </sl:alert-description>
     </sl:alert>
@@ -388,47 +388,47 @@
                   previewUrl=@{'/inbox/preview/' + ${row.encodedPath()}}"
          th:attr="hx-swap-oob=${oob} ? 'true' : null">
         <sl:card size="sm" th:each="selection : ${proposition.tagSelections()}"
-                 th:if="${row.supported() and (proposition.selectedRuleId() == null or requiredGenreIds.contains(selection.genreId()) or selection.selectedValue() != null)}">
+                 th:if="${row.supported() and (proposition.selectedRuleId() == null or requiredCategoryIds.contains(selection.categoryId()) or selection.selectedValue() != null)}">
             <sl:card-header>
-                <sl:card-title level="2" th:text="${selection.genreName()}">genre</sl:card-title>
+                <sl:card-title level="2" th:text="${selection.categoryName()}">category</sl:card-title>
             </sl:card-header>
             <sl:card-content>
                 <form>
                     <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
-                    <input type="hidden" name="genreId" th:value="${selection.genreId()}"/>
+                    <input type="hidden" name="categoryId" th:value="${selection.categoryId()}"/>
                     <div class="field-inline">
                         <sl:select name="value" th:disabled="${waiting}"
                                    th:attr="hx-post=@{/inbox/choose-tag}"
                                    hx-trigger="change" hx-include="closest form"
                                    hx-target="closest #tag-section" hx-swap="outerHTML">
-                            <sl:select-item value="" th:selected="${tagDisplayByGenreId.get(selection.genreId()) == null}"
+                            <sl:select-item value="" th:selected="${tagDisplayByCategoryId.get(selection.categoryId()) == null}"
                                             th:text="#{inbox_select_none}">—</sl:select-item>
                             <sl:select-group th:if="${!selection.candidates().isEmpty()}" th:attr="label=#{inbox_group_candidates}">
                                 <sl:select-item th:each="candidate : ${selection.candidates()}" th:value="${candidate.name()}"
-                                                th:selected="${candidate.name() == tagDisplayByGenreId.get(selection.genreId())}"
+                                                th:selected="${candidate.name() == tagDisplayByCategoryId.get(selection.categoryId())}"
                                                 th:text="${candidate.name()}">
                                     Tag
                                 </sl:select-item>
                             </sl:select-group>
-                            <sl:select-group th:if="${!otherTagsByGenreId.get(selection.genreId()).isEmpty()}"
+                            <sl:select-group th:if="${!otherTagsByCategoryId.get(selection.categoryId()).isEmpty()}"
                                              th:attr="label=#{inbox_group_others}">
-                                <sl:select-item th:each="tag : ${otherTagsByGenreId.get(selection.genreId())}" th:value="${tag.name()}"
-                                                th:selected="${tag.name() == tagDisplayByGenreId.get(selection.genreId())}"
+                                <sl:select-item th:each="tag : ${otherTagsByCategoryId.get(selection.categoryId())}" th:value="${tag.name()}"
+                                                th:selected="${tag.name() == tagDisplayByCategoryId.get(selection.categoryId())}"
                                                 th:text="${tag.name()}">
                                     Autre
                                 </sl:select-item>
                             </sl:select-group>
                         </sl:select>
                         <sl:button as="a" size="icon-xs" variant="ghost"
-                                   th:disabled="${selectedTagByGenreId.get(selection.genreId()) == null or waiting}"
+                                   th:disabled="${selectedTagByCategoryId.get(selection.categoryId()) == null or waiting}"
                                    th:href="@{/tags/{id}/edit(
-                                            id=${selectedTagByGenreId.get(selection.genreId()) != null ? selectedTagByGenreId.get(selection.genreId()).id() : ''},
+                                            id=${selectedTagByCategoryId.get(selection.categoryId()) != null ? selectedTagByCategoryId.get(selection.categoryId()).id() : ''},
                                             returnUrl=${previewUrl}, forSha256=${row.sha256()})}"
                                    th:attr="aria-label=#{definitions_action_edit}">
                             <sl:icon name="pencil"/>
                         </sl:button>
                         <sl:button as="a" size="icon-xs" variant="ghost" th:disabled="${waiting}"
-                                   th:href="@{/tags/new(genreId=${selection.genreId()}, returnUrl=${previewUrl}, forSha256=${row.sha256()})}"
+                                   th:href="@{/tags/new(categoryId=${selection.categoryId()}, returnUrl=${previewUrl}, forSha256=${row.sha256()})}"
                                    th:attr="aria-label=#{inbox_tag_create}">
                             <sl:icon name="plus"/>
                         </sl:button>
@@ -436,8 +436,8 @@
                     <div class="candidate-badges" th:if="${!selection.candidates().isEmpty()}">
                         <sl:badge th:each="candidate : ${selection.candidates()}"
                                   class="candidate-badge"
-                                  th:classappend="${candidate.name() == tagDisplayByGenreId.get(selection.genreId())} ? 'candidate-badge-active' : ''"
-                                  th:style="'--badge-bg:' + ${genreColorById.get(selection.genreId())}"
+                                  th:classappend="${candidate.name() == tagDisplayByCategoryId.get(selection.categoryId())} ? 'candidate-badge-active' : ''"
+                                  th:style="'--badge-bg:' + ${categoryColorById.get(selection.categoryId())}"
                                   th:attr="data-kind='tag', data-candidate=${candidate.id()}"
                                   th:text="${candidate.name()}">
                             Tag
@@ -457,8 +457,8 @@
   rules even qualify) — see RuleCandidate.pathPreview/fileNamePreview (analyse-fonctionnelle.md
   5.3, 6.2). Each of these three choices, picked on its own, also refreshes #rule-section out of
   band so its preview never goes stale. Type and rule, in turn, can change which rule ends up
-  selected, and the genre cards shown depend on that rule's own requested genres and precise tags
-  (ReviewService.requiredGenreIds) — so choosing a type, or the rule itself, also refreshes
+  selected, and the category cards shown depend on that rule's own requested categories and precise tags
+  (ReviewService.requiredCategoryIds) — so choosing a type, or the rule itself, also refreshes
   #tag-section out of band. Choosing a date never changes which rule matches, so it does not.
   Kept outside <main> so it is never also pulled in whole when the page itself renders
   (content=~{::main} would otherwise capture it a second time, the way the title actions once were).

@@ -1,6 +1,6 @@
 package be.lafargue.paperwork.web;
 
-import be.lafargue.paperwork.core.definitions.Genre;
+import be.lafargue.paperwork.core.definitions.Category;
 import be.lafargue.paperwork.core.definitions.Tag;
 import jakarta.validation.Valid;
 import java.io.IOException;
@@ -35,9 +35,9 @@ public class TagController {
       @RequestParam(defaultValue = "all") String status,
       @RequestParam(defaultValue = "false") boolean neverUsed,
       @RequestParam(defaultValue = "false") boolean inInbox,
-      @RequestParam(required = false) List<String> genreIds,
+      @RequestParam(required = false) List<String> categoryIds,
       Model model) {
-    addRows(model, status, neverUsed, inInbox, genreIds);
+    addRows(model, status, neverUsed, inInbox, categoryIds);
     return "web/tags/list";
   }
 
@@ -45,11 +45,11 @@ public class TagController {
   public String createForm(
       @RequestParam(required = false) String returnUrl,
       @RequestParam(required = false) String forSha256,
-      @RequestParam(required = false) String genreId,
+      @RequestParam(required = false) String categoryId,
       Model model) {
-    model.addAttribute("tagForm", new TagForm("", genreId == null ? "" : genreId, ""));
+    model.addAttribute("tagForm", new TagForm("", categoryId == null ? "" : categoryId, ""));
     model.addAttribute("searchValuesMatchAny", false);
-    model.addAttribute("genres", definitions.allGenres());
+    model.addAttribute("categories", definitions.allCategories());
     addFormContext(model, null, null, ReturnUrl.resolve(returnUrl, "/tags"), forSha256);
     return "web/tags/form";
   }
@@ -61,9 +61,9 @@ public class TagController {
       @RequestParam(required = false) String forSha256,
       Model model) {
     Tag current = tagOf(id);
-    model.addAttribute("tagForm", new TagForm(current.name(), current.genreId(), String.join(", ", current.searchValues().flattenedTexts())));
+    model.addAttribute("tagForm", new TagForm(current.name(), current.categoryId(), String.join(", ", current.searchValues().flattenedTexts())));
     model.addAttribute("searchValuesMatchAny", current.searchValues().isAnyOfSingleTexts());
-    model.addAttribute("genres", definitions.allGenres());
+    model.addAttribute("categories", definitions.allCategories());
     addFormContext(model, id, current.name(), ReturnUrl.resolve(returnUrl, "/tags"), forSha256);
     return "web/tags/form";
   }
@@ -80,26 +80,26 @@ public class TagController {
     boolean searchValuesMatchAny = "any".equals(searchValuesMode);
     if (bindingResult.hasErrors()) {
       model.addAttribute("searchValuesMatchAny", searchValuesMatchAny);
-      model.addAttribute("genres", definitions.allGenres());
+      model.addAttribute("categories", definitions.allCategories());
       addFormContext(model, null, null, resolvedReturnUrl, forSha256);
       return "web/tags/form";
     }
     try {
-      definitions.createTag(tagForm.name(), tagForm.genreId(), tagForm.searchValues(), searchValuesMatchAny);
+      definitions.createTag(tagForm.name(), tagForm.categoryId(), tagForm.searchValues(), searchValuesMatchAny);
       if (forSha256 != null) {
-        reviewService.chooseTag(forSha256, tagForm.genreId(), tagForm.name());
+        reviewService.chooseTag(forSha256, tagForm.categoryId(), tagForm.name());
       }
     } catch (IllegalArgumentException e) {
       model.addAttribute("formError", e.getMessage());
       model.addAttribute("searchValuesMatchAny", searchValuesMatchAny);
-      model.addAttribute("genres", definitions.allGenres());
+      model.addAttribute("categories", definitions.allCategories());
       addFormContext(model, null, null, resolvedReturnUrl, forSha256);
       return "web/tags/form";
     } catch (IOException e) {
       log.warn("Could not save the new tag", e);
       model.addAttribute("formError", "Could not save the tag, please try again.");
       model.addAttribute("searchValuesMatchAny", searchValuesMatchAny);
-      model.addAttribute("genres", definitions.allGenres());
+      model.addAttribute("categories", definitions.allCategories());
       addFormContext(model, null, null, resolvedReturnUrl, forSha256);
       return "web/tags/form";
     }
@@ -114,7 +114,7 @@ public class TagController {
       @RequestParam(required = false) String forSha256,
       Model model) {
     model.addAttribute("searchValuesMatchAny", false);
-    model.addAttribute("genres", definitions.allGenres());
+    model.addAttribute("categories", definitions.allCategories());
     addFormContext(model, null, null, ReturnUrl.resolve(returnUrl, "/tags"), forSha256);
     return "web/tags/form :: tagFormFragment";
   }
@@ -132,26 +132,26 @@ public class TagController {
     boolean searchValuesMatchAny = "any".equals(searchValuesMode);
     if (bindingResult.hasErrors()) {
       model.addAttribute("searchValuesMatchAny", searchValuesMatchAny);
-      model.addAttribute("genres", definitions.allGenres());
+      model.addAttribute("categories", definitions.allCategories());
       addFormContext(model, id, tagOf(id).name(), resolvedReturnUrl, forSha256);
       return "web/tags/form";
     }
     try {
-      definitions.updateTag(id, tagForm.name(), tagForm.genreId(), tagForm.searchValues(), searchValuesMatchAny);
+      definitions.updateTag(id, tagForm.name(), tagForm.categoryId(), tagForm.searchValues(), searchValuesMatchAny);
       if (forSha256 != null) {
-        reviewService.chooseTag(forSha256, tagForm.genreId(), tagForm.name());
+        reviewService.chooseTag(forSha256, tagForm.categoryId(), tagForm.name());
       }
     } catch (IllegalArgumentException e) {
       model.addAttribute("formError", e.getMessage());
       model.addAttribute("searchValuesMatchAny", searchValuesMatchAny);
-      model.addAttribute("genres", definitions.allGenres());
+      model.addAttribute("categories", definitions.allCategories());
       addFormContext(model, id, tagOf(id).name(), resolvedReturnUrl, forSha256);
       return "web/tags/form";
     } catch (IOException e) {
       log.warn("Could not update the tag {}", id, e);
       model.addAttribute("formError", "Could not save the tag, please try again.");
       model.addAttribute("searchValuesMatchAny", searchValuesMatchAny);
-      model.addAttribute("genres", definitions.allGenres());
+      model.addAttribute("categories", definitions.allCategories());
       addFormContext(model, id, tagOf(id).name(), resolvedReturnUrl, forSha256);
       return "web/tags/form";
     }
@@ -167,7 +167,7 @@ public class TagController {
       @RequestParam(required = false) String forSha256,
       Model model) {
     model.addAttribute("searchValuesMatchAny", false);
-    model.addAttribute("genres", definitions.allGenres());
+    model.addAttribute("categories", definitions.allCategories());
     addFormContext(model, id, tagOf(id).name(), ReturnUrl.resolve(returnUrl, "/tags"), forSha256);
     return "web/tags/form :: tagFormFragment";
   }
@@ -179,14 +179,14 @@ public class TagController {
       @RequestParam(defaultValue = "all") String status,
       @RequestParam(defaultValue = "false") boolean neverUsed,
       @RequestParam(defaultValue = "false") boolean inInbox,
-      @RequestParam(required = false) List<String> genreIds,
+      @RequestParam(required = false) List<String> categoryIds,
       Model model) {
     try {
       definitions.setTagActive(id, active);
     } catch (IOException e) {
       log.warn("Could not change the active state of tag {}", id, e);
     }
-    addRows(model, status, neverUsed, inInbox, genreIds);
+    addRows(model, status, neverUsed, inInbox, categoryIds);
     return "web/tags/list";
   }
 
@@ -196,14 +196,14 @@ public class TagController {
       @RequestParam(defaultValue = "all") String status,
       @RequestParam(defaultValue = "false") boolean neverUsed,
       @RequestParam(defaultValue = "false") boolean inInbox,
-      @RequestParam(required = false) List<String> genreIds,
+      @RequestParam(required = false) List<String> categoryIds,
       Model model) {
     try {
       definitions.deleteTag(id);
     } catch (IOException e) {
       log.warn("Could not delete the tag {}", id, e);
     }
-    addRows(model, status, neverUsed, inInbox, genreIds);
+    addRows(model, status, neverUsed, inInbox, categoryIds);
     return "web/tags/list";
   }
 
@@ -221,24 +221,24 @@ public class TagController {
     model.addAttribute("validateUrl", tagId == null ? "/tags/validate" : "/tags/" + tagId + "/validate");
   }
 
-  private void addRows(Model model, String status, boolean neverUsed, boolean inInbox, List<String> genreIds) {
-    List<String> selectedGenreIds = genreIds == null ? List.of() : genreIds;
+  private void addRows(Model model, String status, boolean neverUsed, boolean inInbox, List<String> categoryIds) {
+    List<String> selectedCategoryIds = categoryIds == null ? List.of() : categoryIds;
     Map<String, Long> tagCountsInInbox = reviewService.tagCountsInInbox();
     List<DefinitionRow<Tag>> rows =
         definitions.listTags().stream()
             .filter(item -> matchesStatus(item, status))
             .filter(item -> !neverUsed || item.neverUsed())
             .filter(item -> !inInbox || tagCountsInInbox.getOrDefault(item.definition().id(), 0L) > 0)
-            .filter(item -> selectedGenreIds.isEmpty() || selectedGenreIds.contains(item.definition().genreId()))
+            .filter(item -> selectedCategoryIds.isEmpty() || selectedCategoryIds.contains(item.definition().categoryId()))
             .toList();
     model.addAttribute("rows", rows);
-    model.addAttribute("genres", definitions.allGenres());
-    model.addAttribute("genreNameById", definitions.allGenres().stream().collect(Collectors.toMap(Genre::id, Genre::name)));
+    model.addAttribute("categories", definitions.allCategories());
+    model.addAttribute("categoryNameById", definitions.allCategories().stream().collect(Collectors.toMap(Category::id, Category::name)));
     model.addAttribute("tagCountsInInbox", tagCountsInInbox);
     model.addAttribute("status", status);
     model.addAttribute("neverUsed", neverUsed);
     model.addAttribute("inInbox", inInbox);
-    model.addAttribute("genreIds", selectedGenreIds);
+    model.addAttribute("categoryIds", selectedCategoryIds);
   }
 
   private static boolean matchesStatus(DefinitionRow<Tag> item, String status) {
