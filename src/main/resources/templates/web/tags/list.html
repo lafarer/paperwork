@@ -33,6 +33,15 @@
             <sl:switch name="inInbox" value="true" th:checked="${inInbox}" onchange="this.form.requestSubmit()"/>
             <span th:text="#{definitions_filter_in_inbox}">Dans l'inbox uniquement</span>
         </sl:label>
+        <div class="field-inline">
+            <label for="tags-filter-genre" th:text="#{tags_column_genre}">Genre</label>
+            <sl:combobox id="tags-filter-genre" name="genreIds" multiple onchange="this.form.requestSubmit()"
+                         th:attr="placeholder=#{inbox_rule_requested_genres_placeholder}">
+                <sl:combobox-item th:each="genre : ${genres}" th:value="${genre.id()}"
+                                  th:selected="${genreIds.contains(genre.id())}"
+                                  th:text="${genre.name()}">habitation</sl:combobox-item>
+            </sl:combobox>
+        </div>
     </form>
 
     <sl:empty th:if="${rows.isEmpty()}">
@@ -102,6 +111,7 @@
                     <input type="hidden" name="status" th:value="${status}"/>
                     <input type="hidden" name="neverUsed" th:value="${neverUsed}"/>
                     <input type="hidden" name="inInbox" th:value="${inInbox}"/>
+                    <input type="hidden" name="genreIds" th:each="g : ${genreIds}" th:value="${g}"/>
                     <sl:button size="icon-sm" variant="outline" type="submit"
                                th:attr="aria-label=${item.definition().active()} ? #{definitions_action_deactivate} : #{definitions_action_reactivate},
                                         title=${item.definition().active()} ? #{definitions_action_deactivate} : #{definitions_action_reactivate}">
@@ -130,6 +140,7 @@
                             <input type="hidden" name="status" th:value="${status}"/>
                             <input type="hidden" name="neverUsed" th:value="${neverUsed}"/>
                             <input type="hidden" name="inInbox" th:value="${inInbox}"/>
+                            <input type="hidden" name="genreIds" th:each="g : ${genreIds}" th:value="${g}"/>
                             <sl:button variant="destructive" type="submit" th:text="#{definitions_action_delete}">Supprimer</sl:button>
                         </form>
                     </sl:alert-dialog-footer>

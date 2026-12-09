@@ -35,8 +35,9 @@ public class TagController {
       @RequestParam(defaultValue = "all") String status,
       @RequestParam(defaultValue = "false") boolean neverUsed,
       @RequestParam(defaultValue = "false") boolean inInbox,
+      @RequestParam(required = false) List<String> genreIds,
       Model model) {
-    addRows(model, status, neverUsed, inInbox);
+    addRows(model, status, neverUsed, inInbox, genreIds);
     return "web/tags/list";
   }
 
@@ -178,13 +179,14 @@ public class TagController {
       @RequestParam(defaultValue = "all") String status,
       @RequestParam(defaultValue = "false") boolean neverUsed,
       @RequestParam(defaultValue = "false") boolean inInbox,
+      @RequestParam(required = false) List<String> genreIds,
       Model model) {
     try {
       definitions.setTagActive(id, active);
     } catch (IOException e) {
       log.warn("Could not change the active state of tag {}", id, e);
     }
-    addRows(model, status, neverUsed, inInbox);
+    addRows(model, status, neverUsed, inInbox, genreIds);
     return "web/tags/list";
   }
 
@@ -194,13 +196,14 @@ public class TagController {
       @RequestParam(defaultValue = "all") String status,
       @RequestParam(defaultValue = "false") boolean neverUsed,
       @RequestParam(defaultValue = "false") boolean inInbox,
+      @RequestParam(required = false) List<String> genreIds,
       Model model) {
     try {
       definitions.deleteTag(id);
     } catch (IOException e) {
       log.warn("Could not delete the tag {}", id, e);
     }
-    addRows(model, status, neverUsed, inInbox);
+    addRows(model, status, neverUsed, inInbox, genreIds);
     return "web/tags/list";
   }
 
@@ -218,13 +221,15 @@ public class TagController {
     model.addAttribute("validateUrl", tagId == null ? "/tags/validate" : "/tags/" + tagId + "/validate");
   }
 
-  private void addRows(Model model, String status, boolean neverUsed, boolean inInbox) {
+  private void addRows(Model model, String status, boolean neverUsed, boolean inInbox, List<String> genreIds) {
+    List<String> selectedGenreIds = genreIds == null ? List.of() : genreIds;
     Map<String, Long> tagCountsInInbox = reviewService.tagCountsInInbox();
     List<DefinitionRow<Tag>> rows =
         definitions.listTags().stream()
             .filter(item -> matchesStatus(item, status))
             .filter(item -> !neverUsed || item.neverUsed())
             .filter(item -> !inInbox || tagCountsInInbox.getOrDefault(item.definition().id(), 0L) > 0)
+            .filter(item -> selectedGenreIds.isEmpty() || selectedGenreIds.contains(item.definition().genreId()))
             .toList();
     model.addAttribute("rows", rows);
     model.addAttribute("genres", definitions.allGenres());
@@ -233,6 +238,7 @@ public class TagController {
     model.addAttribute("status", status);
     model.addAttribute("neverUsed", neverUsed);
     model.addAttribute("inInbox", inInbox);
+    model.addAttribute("genreIds", selectedGenreIds);
   }
 
   private static boolean matchesStatus(DefinitionRow<Tag> item, String status) {
