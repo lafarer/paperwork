@@ -4,6 +4,7 @@ import be.lafargue.paperwork.core.definitions.Type;
 import jakarta.validation.Valid;
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -28,8 +29,12 @@ public class TypeController {
   }
 
   @GetMapping("/types")
-  public String list(Model model) {
-    addRows(model);
+  public String list(
+      @RequestParam(defaultValue = "all") String status,
+      @RequestParam(defaultValue = "false") boolean neverUsed,
+      @RequestParam(defaultValue = "false") boolean inInbox,
+      Model model) {
+    addRows(model, status, neverUsed, inInbox);
     return "web/types/list";
   }
 
@@ -130,24 +135,35 @@ public class TypeController {
   }
 
   @PostMapping("/types/{id}/active")
-  public String setActive(@PathVariable String id, @RequestParam boolean active, Model model) {
+  public String setActive(
+      @PathVariable String id,
+      @RequestParam boolean active,
+      @RequestParam(defaultValue = "all") String status,
+      @RequestParam(defaultValue = "false") boolean neverUsed,
+      @RequestParam(defaultValue = "false") boolean inInbox,
+      Model model) {
     try {
       definitions.setTypeActive(id, active);
     } catch (IOException e) {
       log.warn("Could not change the active state of type {}", id, e);
     }
-    addRows(model);
+    addRows(model, status, neverUsed, inInbox);
     return "web/types/list";
   }
 
   @PostMapping("/types/{id}/delete")
-  public String delete(@PathVariable String id, Model model) {
+  public String delete(
+      @PathVariable String id,
+      @RequestParam(defaultValue = "all") String status,
+      @RequestParam(defaultValue = "false") boolean neverUsed,
+      @RequestParam(defaultValue = "false") boolean inInbox,
+      Model model) {
     try {
       definitions.deleteType(id);
     } catch (IOException e) {
       log.warn("Could not delete the type {}", id, e);
     }
-    addRows(model);
+    addRows(model, status, neverUsed, inInbox);
     return "web/types/list";
   }
 
@@ -169,12 +185,27 @@ public class TypeController {
     model.addAttribute("validateUrl", typeId == null ? "/types/validate" : "/types/" + typeId + "/validate");
   }
 
-  private void addRows(Model model) {
+  private void addRows(Model model, String status, boolean neverUsed, boolean inInbox) {
+    Map<String, Long> typeCountsInInbox = reviewService.typeCountsInInbox();
     List<TypeAdminRow> rows =
         definitions.listTypes().stream()
             .map(row -> new TypeAdminRow(row, definitions.rulesCitingType(row.definition().id())))
+            .filter(item -> matchesStatus(item, status))
+            .filter(item -> !neverUsed || item.row().neverUsed())
+            .filter(item -> !inInbox || typeCountsInInbox.getOrDefault(item.row().definition().name(), 0L) > 0)
             .toList();
     model.addAttribute("rows", rows);
-    model.addAttribute("typeCountsInInbox", reviewService.typeCountsInInbox());
+    model.addAttribute("typeCountsInInbox", typeCountsInInbox);
+    model.addAttribute("status", status);
+    model.addAttribute("neverUsed", neverUsed);
+    model.addAttribute("inInbox", inInbox);
+  }
+
+  private static boolean matchesStatus(TypeAdminRow item, String status) {
+    return switch (status) {
+      case "active" -> item.row().definition().active();
+      case "inactive" -> !item.row().definition().active();
+      default -> true;
+    };
   }
 }
