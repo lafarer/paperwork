@@ -30,16 +30,24 @@
                 <sl:item-description>
                     <span th:text="#{types_column_keywords}">Mots-clés</span>
                     <span th:text="${#strings.listJoin(item.row().definition().keywords(), ', ')}">facture, invoice</span>
-                    <dl class="definition-card-stats">
-                        <dt th:text="#{definitions_column_created}">Créé le</dt>
-                        <dd th:text="${item.row().createdAtDisplay()}">—</dd>
-                        <dt th:text="#{definitions_column_last_used}">Dernière utilisation</dt>
-                        <dd th:text="${item.row().lastUsedAtDisplay()}">—</dd>
-                        <dt th:text="#{definitions_column_use_count}">Utilisations</dt>
-                        <dd th:text="${item.row().useCount()}">0</dd>
-                        <dt th:text="#{definitions_column_inbox_count}">Dans l'inbox</dt>
-                        <dd th:text="${inboxCount}">0</dd>
-                    </dl>
+                    <div class="definition-card-meta">
+                        <span class="definition-card-meta-item">
+                            <sl:icon name="calendar" size="16"/>
+                            <span th:text="#{definitions_column_created} + ': ' + ${item.row().createdAtDisplay()}">Créé le : —</span>
+                        </span>
+                        <span class="definition-card-meta-item">
+                            <sl:icon name="clock" size="16"/>
+                            <span th:text="#{definitions_column_last_used} + ': ' + ${item.row().lastUsedAtDisplay()}">Dernière utilisation : —</span>
+                        </span>
+                        <span class="definition-card-meta-item">
+                            <sl:icon name="repeat" size="16"/>
+                            <span th:text="#{definitions_column_use_count} + ': ' + ${item.row().useCount()}">Utilisations : 0</span>
+                        </span>
+                        <span class="definition-card-meta-item">
+                            <sl:icon name="inbox" size="16"/>
+                            <span th:text="#{definitions_column_inbox_count} + ': ' + ${inboxCount}">Dans l'inbox : 0</span>
+                        </span>
+                    </div>
                 </sl:item-description>
                 <sl:item-footer>
                     <div class="definition-card-meta">
