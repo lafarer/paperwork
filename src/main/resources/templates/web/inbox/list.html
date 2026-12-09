@@ -102,34 +102,16 @@
         <th:block th:each="row, rowStat : ${rows}">
             <sl:item-separator th:unless="${rowStat.first}"></sl:item-separator>
             <sl:item class="inbox-row" size="sm" th:attr="data-path=${row.relativePath()}">
-                <sl:item-media variant="icon">
-                    <sl:icon name="file-text"/>
+                <sl:item-media th:if="${row.supported()}">
+                    <sl:checkbox hx-trigger="change"
+                                 th:checked="${selectedPaths.contains(row.relativePath())}"
+                                 th:attr="hx-post=@{/inbox/selection/toggle(status=${status}, type=${type}, rule=${rule}, tags=${tags})}"
+                                 hx-vals="js:{relativePath: this.closest('.inbox-row').dataset.path, checked: event.target.checked}"
+                                 hx-target="#inbox-list" hx-swap="outerHTML"/>
                 </sl:item-media>
                 <sl:item-content>
                     <sl:item-header>
-                        <sl:item-title level="2">
-                            <div class="inbox-row-title">
-                                <sl:checkbox th:if="${row.supported()}" hx-trigger="change"
-                                             th:checked="${selectedPaths.contains(row.relativePath())}"
-                                             th:attr="hx-post=@{/inbox/selection/toggle(status=${status}, type=${type}, rule=${rule}, tags=${tags})}"
-                                             hx-vals="js:{relativePath: this.closest('.inbox-row').dataset.path, checked: event.target.checked}"
-                                             hx-target="#inbox-list" hx-swap="outerHTML"/>
-                                <span th:text="${row.relativePath()}">document.pdf</span>
-                            </div>
-                        </sl:item-title>
-                        <sl:item-actions>
-                            <div class="inbox-row-meta">
-                                <span th:text="${#numbers.formatInteger(row.size(), 1, 'DEFAULT')} + ' ' + #{inbox_unit_bytes}">1 024 o</span>
-                                <sl:badge th:if="${!row.supported()}" variant="secondary"
-                                          th:text="#{inbox_unsupported(${row.unsupportedExtension()})}">
-                                    Format non supporté
-                                </sl:badge>
-                                <sl:badge th:if="${row.duplicate()}" variant="outline" th:text="#{inbox_duplicate}">
-                                    Doublon
-                                </sl:badge>
-                                <span th:replace="~{web/inbox/status :: statusBadges}"></span>
-                            </div>
-                        </sl:item-actions>
+                        <sl:item-title level="2" th:text="${row.relativePath()}">document.pdf</sl:item-title>
                     </sl:item-header>
                     <div class="inbox-row-rule">
                         <sl:badge variant="secondary" th:text="#{inbox_rule_matching_count(${row.ruleCandidates().size()})}">
@@ -144,45 +126,58 @@
                         </span>
                     </div>
                     <sl:item-footer>
-                        <div class="inbox-row-actions">
-                            <sl:button as="a" size="sm" variant="outline"
-                                       th:if="${row.supported()}"
-                                       th:href="@{'/inbox/preview/' + ${row.encodedPath()}}"
-                                       th:text="#{inbox_action_preview}">
-                                Prévisualiser
-                            </sl:button>
-                            <th:block th:replace="~{web/inbox/status :: reanalyzeButton(target='#inbox-list', refreshMain=false, id=null, oob=null, size='sm')}"></th:block>
-                            <sl:button size="sm" variant="destructive"
-                                       th:attr="command='show-modal', commandfor=|delete-${rowStat.index}|"
-                                       th:text="#{inbox_action_delete}">
-                                Supprimer
-                            </sl:button>
-                            <sl:alert-dialog th:id="|delete-${rowStat.index}|" size="sm">
-                                <sl:alert-dialog-header>
-                                    <sl:alert-dialog-media variant="destructive">
-                                        <sl:icon name="trash-2"/>
-                                    </sl:alert-dialog-media>
-                                    <sl:alert-dialog-title th:text="#{inbox_delete_confirm_title}">
-                                        Supprimer ce document ?
-                                    </sl:alert-dialog-title>
-                                    <sl:alert-dialog-description th:text="${row.relativePath()}">
-                                        document.pdf
-                                    </sl:alert-dialog-description>
-                                </sl:alert-dialog-header>
-                                <sl:alert-dialog-footer>
-                                    <sl:alert-dialog-cancel/>
-                                    <sl:button variant="destructive"
-                                               th:attr="hx-delete=@{'/inbox/file/' + ${row.encodedPath()}}"
-                                               hx-target="closest .inbox-row"
-                                               hx-swap="outerHTML swap:300ms"
-                                               th:text="#{inbox_action_delete}">
-                                        Supprimer
-                                    </sl:button>
-                                </sl:alert-dialog-footer>
-                            </sl:alert-dialog>
+                        <div class="inbox-row-meta">
+                            <span th:text="${#numbers.formatInteger(row.size(), 1, 'DEFAULT')} + ' ' + #{inbox_unit_bytes}">1 024 o</span>
+                            <sl:badge th:if="${!row.supported()}" variant="secondary"
+                                      th:text="#{inbox_unsupported(${row.unsupportedExtension()})}">
+                                Format non supporté
+                            </sl:badge>
+                            <sl:badge th:if="${row.duplicate()}" variant="outline" th:text="#{inbox_duplicate}">
+                                Doublon
+                            </sl:badge>
+                            <span th:replace="~{web/inbox/status :: statusBadges}"></span>
                         </div>
                     </sl:item-footer>
                 </sl:item-content>
+                <sl:item-actions>
+                    <div class="inbox-row-actions">
+                        <sl:button as="a" size="sm" variant="outline"
+                                   th:if="${row.supported()}"
+                                   th:href="@{'/inbox/preview/' + ${row.encodedPath()}}"
+                                   th:text="#{inbox_action_preview}">
+                            Prévisualiser
+                        </sl:button>
+                        <th:block th:replace="~{web/inbox/status :: reanalyzeButton(target='#inbox-list', refreshMain=false, id=null, oob=null, size='sm')}"></th:block>
+                        <sl:button size="sm" variant="destructive"
+                                   th:attr="command='show-modal', commandfor=|delete-${rowStat.index}|"
+                                   th:text="#{inbox_action_delete}">
+                            Supprimer
+                        </sl:button>
+                        <sl:alert-dialog th:id="|delete-${rowStat.index}|" size="sm">
+                            <sl:alert-dialog-header>
+                                <sl:alert-dialog-media variant="destructive">
+                                    <sl:icon name="trash-2"/>
+                                </sl:alert-dialog-media>
+                                <sl:alert-dialog-title th:text="#{inbox_delete_confirm_title}">
+                                    Supprimer ce document ?
+                                </sl:alert-dialog-title>
+                                <sl:alert-dialog-description th:text="${row.relativePath()}">
+                                    document.pdf
+                                </sl:alert-dialog-description>
+                            </sl:alert-dialog-header>
+                            <sl:alert-dialog-footer>
+                                <sl:alert-dialog-cancel/>
+                                <sl:button variant="destructive"
+                                           th:attr="hx-delete=@{'/inbox/file/' + ${row.encodedPath()}}"
+                                           hx-target="closest .inbox-row"
+                                           hx-swap="outerHTML swap:300ms"
+                                           th:text="#{inbox_action_delete}">
+                                    Supprimer
+                                </sl:button>
+                            </sl:alert-dialog-footer>
+                        </sl:alert-dialog>
+                    </div>
+                </sl:item-actions>
             </sl:item>
         </th:block>
     </sl:item-group>

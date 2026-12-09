@@ -85,7 +85,6 @@
     margin: 0;
 }
 
-.inbox-row-title,
 .inbox-row-meta,
 .inbox-row-rule,
 .inbox-row-actions {
@@ -95,7 +94,7 @@
     gap: 0.5rem;
 }
 
-.inbox-row-title span {
+.inbox-row sl-item-title {
     overflow-wrap: anywhere;
 }
 
