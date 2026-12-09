@@ -85,12 +85,6 @@
     margin: 0;
 }
 
-.inbox-rows {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-}
-
 .inbox-row-title,
 .inbox-row-meta,
 .inbox-row-rule,
