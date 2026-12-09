@@ -25,7 +25,7 @@
         <sl:field-error/>
     </sl:field>
     <sl:field>
-        <sl:field-label th:text="#{inbox_rule_contains_label}">Contient (facultatif, virgule = et)</sl:field-label>
+        <sl:field-label th:text="#{inbox_rule_contains_label}">Contient (facultatif)</sl:field-label>
         <div class="contains-row">
             <sl:select name="containsMode" th:attr="aria-label=#{contains_mode_label}">
                 <sl:select-item value="all" th:selected="${!containsMatchAny}" th:text="#{contains_match_all}">All</sl:select-item>
@@ -34,6 +34,7 @@
             <input class="input" type="text" name="contains" th:value="${containsText}"
                    th:attr="placeholder=#{inbox_rule_contains_placeholder}"/>
         </div>
+        <sl:field-description th:text="#{inbox_rule_contains_description}">Séparés par des virgules...</sl:field-description>
     </sl:field>
     <sl:field th:field="*{path}" th:attr="for=${idPrefix} + '-path'">
         <sl:field-label th:text="#{inbox_rule_path_label}">Chemin</sl:field-label>
@@ -49,6 +50,7 @@
         <sl:field-label th:text="#{inbox_rule_preferred_date_label}">Libellé de date préféré (facultatif)</sl:field-label>
         <input class="input" type="text" name="preferredDateLabel" th:value="${preferredDateLabel}"
                th:attr="placeholder=#{inbox_rule_date_label_placeholder}"/>
+        <sl:field-description th:text="#{inbox_rule_preferred_date_description}">Sinon...</sl:field-description>
     </sl:field>
     <sl:field>
         <sl:field-label th:text="#{inbox_rule_requested_categories_label}">Categories demandés (facultatif)</sl:field-label>
