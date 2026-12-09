@@ -237,10 +237,18 @@
     flex-wrap: wrap;
 }
 
-.definition-card-badges {
+.definition-card-meta {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: 1rem;
+    font-size: 0.875rem;
+    color: var(--muted-foreground, #6b7280);
+}
+
+.definition-card-meta-item {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
 }
 
 .definition-card-stats {
