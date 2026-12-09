@@ -47,10 +47,6 @@
                             <sl:icon name="inbox" size="16"/>
                             <span th:text="#{definitions_column_inbox_count} + ': ' + ${inboxCount}">Dans l'inbox : 0</span>
                         </span>
-                    </div>
-                </sl:item-description>
-                <sl:item-footer>
-                    <div class="definition-card-meta">
                         <span class="definition-card-meta-item" th:unless="${item.row().definition().active()}">
                             <sl:icon name="power-off" size="16"/>
                             <span th:text="#{definitions_inactive}">Inactif</span>
@@ -60,7 +56,7 @@
                             <span th:text="#{definitions_never_used}">Jamais utilisé</span>
                         </span>
                     </div>
-                </sl:item-footer>
+                </sl:item-description>
             </sl:item-content>
             <sl:item-actions>
                 <sl:button as="a" size="icon-sm" variant="outline"
