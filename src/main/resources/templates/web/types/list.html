@@ -30,12 +30,6 @@
                 <sl:item-description>
                     <span th:text="#{types_column_keywords}">Mots-clés</span>
                     <span th:text="${#strings.listJoin(item.row().definition().keywords(), ', ')}">facture, invoice</span>
-                </sl:item-description>
-                <sl:item-footer>
-                    <div class="definition-card-badges">
-                        <sl:badge th:unless="${item.row().definition().active()}" variant="secondary" th:text="#{definitions_inactive}">Inactif</sl:badge>
-                        <sl:badge th:if="${item.row().neverUsed()}" variant="outline" th:text="#{definitions_never_used}">Jamais utilisé</sl:badge>
-                    </div>
                     <dl class="definition-card-stats">
                         <dt th:text="#{definitions_column_created}">Créé le</dt>
                         <dd th:text="${item.row().createdAtDisplay()}">—</dd>
@@ -46,6 +40,12 @@
                         <dt th:text="#{definitions_column_inbox_count}">Dans l'inbox</dt>
                         <dd th:text="${inboxCount}">0</dd>
                     </dl>
+                </sl:item-description>
+                <sl:item-footer>
+                    <div class="definition-card-badges">
+                        <sl:badge th:unless="${item.row().definition().active()}" variant="secondary" th:text="#{definitions_inactive}">Inactif</sl:badge>
+                        <sl:badge th:if="${item.row().neverUsed()}" variant="outline" th:text="#{definitions_never_used}">Jamais utilisé</sl:badge>
+                    </div>
                 </sl:item-footer>
             </sl:item-content>
             <sl:item-actions>
