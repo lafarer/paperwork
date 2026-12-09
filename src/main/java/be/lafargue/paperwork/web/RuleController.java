@@ -5,6 +5,7 @@ import be.lafargue.paperwork.core.definitions.Type;
 import jakarta.validation.Valid;
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Controller;
@@ -30,8 +31,12 @@ public class RuleController {
   }
 
   @GetMapping("/rules")
-  public String list(Model model) {
-    addRows(model);
+  public String list(
+      @RequestParam(defaultValue = "all") String status,
+      @RequestParam(defaultValue = "false") boolean neverUsed,
+      @RequestParam(defaultValue = "false") boolean inInbox,
+      Model model) {
+    addRows(model, status, neverUsed, inInbox);
     return "web/rules/list";
   }
 
@@ -169,24 +174,35 @@ public class RuleController {
   }
 
   @PostMapping("/rules/{id}/active")
-  public String setActive(@PathVariable String id, @RequestParam boolean active, Model model) {
+  public String setActive(
+      @PathVariable String id,
+      @RequestParam boolean active,
+      @RequestParam(defaultValue = "all") String status,
+      @RequestParam(defaultValue = "false") boolean neverUsed,
+      @RequestParam(defaultValue = "false") boolean inInbox,
+      Model model) {
     try {
       definitions.setRuleActive(id, active);
     } catch (IOException e) {
       log.warn("Could not change the active state of rule {}", id, e);
     }
-    addRows(model);
+    addRows(model, status, neverUsed, inInbox);
     return "web/rules/list";
   }
 
   @PostMapping("/rules/{id}/delete")
-  public String delete(@PathVariable String id, Model model) {
+  public String delete(
+      @PathVariable String id,
+      @RequestParam(defaultValue = "all") String status,
+      @RequestParam(defaultValue = "false") boolean neverUsed,
+      @RequestParam(defaultValue = "false") boolean inInbox,
+      Model model) {
     try {
       definitions.deleteRule(id);
     } catch (IOException e) {
       log.warn("Could not delete the rule {}", id, e);
     }
-    addRows(model);
+    addRows(model, status, neverUsed, inInbox);
     return "web/rules/list";
   }
 
@@ -216,12 +232,29 @@ public class RuleController {
     model.addAttribute("requestedGenreIds", requestedGenreIds);
   }
 
-  private void addRows(Model model) {
-    List<DefinitionRow<Rule>> rows = definitions.listRules();
+  private void addRows(Model model, String status, boolean neverUsed, boolean inInbox) {
+    Map<String, Long> ruleCountsInInbox = reviewService.ruleCountsInInbox();
+    List<DefinitionRow<Rule>> rows =
+        definitions.listRules().stream()
+            .filter(item -> matchesStatus(item, status))
+            .filter(item -> !neverUsed || item.neverUsed())
+            .filter(item -> !inInbox || ruleCountsInInbox.getOrDefault(item.definition().id(), 0L) > 0)
+            .toList();
     model.addAttribute("rows", rows);
     model.addAttribute("types", definitions.allTypes());
     model.addAttribute("genres", definitions.allGenres());
     model.addAttribute("typeNameById", definitions.allTypes().stream().collect(Collectors.toMap(Type::id, Type::name)));
-    model.addAttribute("ruleCountsInInbox", reviewService.ruleCountsInInbox());
+    model.addAttribute("ruleCountsInInbox", ruleCountsInInbox);
+    model.addAttribute("status", status);
+    model.addAttribute("neverUsed", neverUsed);
+    model.addAttribute("inInbox", inInbox);
+  }
+
+  private static boolean matchesStatus(DefinitionRow<Rule> item, String status) {
+    return switch (status) {
+      case "active" -> item.definition().active();
+      case "inactive" -> !item.definition().active();
+      default -> true;
+    };
   }
 }

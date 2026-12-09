@@ -4,6 +4,8 @@ import be.lafargue.paperwork.core.definitions.Genre;
 import be.lafargue.paperwork.core.definitions.Tag;
 import jakarta.validation.Valid;
 import java.io.IOException;
+import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Controller;
@@ -29,8 +31,12 @@ public class TagController {
   }
 
   @GetMapping("/tags")
-  public String list(Model model) {
-    addRows(model);
+  public String list(
+      @RequestParam(defaultValue = "all") String status,
+      @RequestParam(defaultValue = "false") boolean neverUsed,
+      @RequestParam(defaultValue = "false") boolean inInbox,
+      Model model) {
+    addRows(model, status, neverUsed, inInbox);
     return "web/tags/list";
   }
 
@@ -166,24 +172,35 @@ public class TagController {
   }
 
   @PostMapping("/tags/{id}/active")
-  public String setActive(@PathVariable String id, @RequestParam boolean active, Model model) {
+  public String setActive(
+      @PathVariable String id,
+      @RequestParam boolean active,
+      @RequestParam(defaultValue = "all") String status,
+      @RequestParam(defaultValue = "false") boolean neverUsed,
+      @RequestParam(defaultValue = "false") boolean inInbox,
+      Model model) {
     try {
       definitions.setTagActive(id, active);
     } catch (IOException e) {
       log.warn("Could not change the active state of tag {}", id, e);
     }
-    addRows(model);
+    addRows(model, status, neverUsed, inInbox);
     return "web/tags/list";
   }
 
   @PostMapping("/tags/{id}/delete")
-  public String delete(@PathVariable String id, Model model) {
+  public String delete(
+      @PathVariable String id,
+      @RequestParam(defaultValue = "all") String status,
+      @RequestParam(defaultValue = "false") boolean neverUsed,
+      @RequestParam(defaultValue = "false") boolean inInbox,
+      Model model) {
     try {
       definitions.deleteTag(id);
     } catch (IOException e) {
       log.warn("Could not delete the tag {}", id, e);
     }
-    addRows(model);
+    addRows(model, status, neverUsed, inInbox);
     return "web/tags/list";
   }
 
@@ -201,10 +218,28 @@ public class TagController {
     model.addAttribute("validateUrl", tagId == null ? "/tags/validate" : "/tags/" + tagId + "/validate");
   }
 
-  private void addRows(Model model) {
-    model.addAttribute("rows", definitions.listTags());
+  private void addRows(Model model, String status, boolean neverUsed, boolean inInbox) {
+    Map<String, Long> tagCountsInInbox = reviewService.tagCountsInInbox();
+    List<DefinitionRow<Tag>> rows =
+        definitions.listTags().stream()
+            .filter(item -> matchesStatus(item, status))
+            .filter(item -> !neverUsed || item.neverUsed())
+            .filter(item -> !inInbox || tagCountsInInbox.getOrDefault(item.definition().id(), 0L) > 0)
+            .toList();
+    model.addAttribute("rows", rows);
     model.addAttribute("genres", definitions.allGenres());
     model.addAttribute("genreNameById", definitions.allGenres().stream().collect(Collectors.toMap(Genre::id, Genre::name)));
-    model.addAttribute("tagCountsInInbox", reviewService.tagCountsInInbox());
+    model.addAttribute("tagCountsInInbox", tagCountsInInbox);
+    model.addAttribute("status", status);
+    model.addAttribute("neverUsed", neverUsed);
+    model.addAttribute("inInbox", inInbox);
+  }
+
+  private static boolean matchesStatus(DefinitionRow<Tag> item, String status) {
+    return switch (status) {
+      case "active" -> item.definition().active();
+      case "inactive" -> !item.definition().active();
+      default -> true;
+    };
   }
 }

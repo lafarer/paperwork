@@ -26,8 +26,11 @@ public class GenreController {
   }
 
   @GetMapping("/genres")
-  public String list(Model model) {
-    addRows(model);
+  public String list(
+      @RequestParam(defaultValue = "all") String status,
+      @RequestParam(defaultValue = "false") boolean neverUsed,
+      Model model) {
+    addRows(model, status, neverUsed);
     return "web/genres/list";
   }
 
@@ -113,24 +116,33 @@ public class GenreController {
   }
 
   @PostMapping("/genres/{id}/active")
-  public String setActive(@PathVariable String id, @RequestParam boolean active, Model model) {
+  public String setActive(
+      @PathVariable String id,
+      @RequestParam boolean active,
+      @RequestParam(defaultValue = "all") String status,
+      @RequestParam(defaultValue = "false") boolean neverUsed,
+      Model model) {
     try {
       definitions.setGenreActive(id, active);
     } catch (IOException e) {
       log.warn("Could not change the active state of genre {}", id, e);
     }
-    addRows(model);
+    addRows(model, status, neverUsed);
     return "web/genres/list";
   }
 
   @PostMapping("/genres/{id}/delete")
-  public String delete(@PathVariable String id, Model model) {
+  public String delete(
+      @PathVariable String id,
+      @RequestParam(defaultValue = "all") String status,
+      @RequestParam(defaultValue = "false") boolean neverUsed,
+      Model model) {
     try {
       definitions.deleteGenre(id);
     } catch (IOException e) {
       log.warn("Could not delete the genre {}", id, e);
     }
-    addRows(model);
+    addRows(model, status, neverUsed);
     return "web/genres/list";
   }
 
@@ -151,7 +163,7 @@ public class GenreController {
     model.addAttribute("validateUrl", genreId == null ? "/genres/validate" : "/genres/" + genreId + "/validate");
   }
 
-  private void addRows(Model model) {
+  private void addRows(Model model, String status, boolean neverUsed) {
     List<GenreAdminRow> rows =
         definitions.listGenres().stream()
             .map(
@@ -160,7 +172,19 @@ public class GenreController {
                         row,
                         definitions.tagNamesOfGenre(row.definition().id()),
                         definitions.rulesCitingGenre(row.definition().id())))
+            .filter(item -> matchesStatus(item, status))
+            .filter(item -> !neverUsed || item.row().neverUsed())
             .toList();
     model.addAttribute("rows", rows);
+    model.addAttribute("status", status);
+    model.addAttribute("neverUsed", neverUsed);
+  }
+
+  private static boolean matchesStatus(GenreAdminRow item, String status) {
+    return switch (status) {
+      case "active" -> item.row().definition().active();
+      case "inactive" -> !item.row().definition().active();
+      default -> true;
+    };
   }
 }
