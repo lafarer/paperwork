@@ -110,21 +110,17 @@
                                  hx-target="#inbox-list" hx-swap="outerHTML"/>
                 </sl:item-media>
                 <sl:item-content>
-                    <sl:item-header>
-                        <sl:item-title level="2" th:text="${row.relativePath()}">document.pdf</sl:item-title>
-                    </sl:item-header>
-                    <div class="inbox-row-rule">
-                        <sl:badge variant="secondary" th:text="#{inbox_rule_matching_count(${row.ruleCandidates().size()})}">
-                            3 matching rules
-                        </sl:badge>
-                        <span th:if="${row.ruleCandidates().size() == 1}"
-                              th:text="${row.ruleCandidates().get(0).pathPreview()} + '/' + ${row.ruleCandidates().get(0).fileNamePreview()}">
-                            divers/eau/2026-10-15_facture
-                        </span>
-                        <span th:if="${row.ruleCandidates().isEmpty()}" th:text="${row.fallbackPreview()}">
-                            divers/a-classer/2026-10-15_facture
-                        </span>
-                    </div>
+                    <sl:item-title level="2" th:text="${row.relativePath()}">document.pdf</sl:item-title>
+                    <sl:badge variant="secondary" th:text="#{inbox_rule_matching_count(${row.ruleCandidates().size()})}">
+                        3 matching rules
+                    </sl:badge>
+                    <span th:if="${row.ruleCandidates().size() == 1}"
+                          th:text="${row.ruleCandidates().get(0).pathPreview()} + '/' + ${row.ruleCandidates().get(0).fileNamePreview()}">
+                        divers/eau/2026-10-15_facture
+                    </span>
+                    <span th:if="${row.ruleCandidates().isEmpty()}" th:text="${row.fallbackPreview()}">
+                        divers/a-classer/2026-10-15_facture
+                    </span>
                     <sl:item-footer>
                         <div class="inbox-row-meta">
                             <span th:text="${#numbers.formatInteger(row.size(), 1, 'DEFAULT')} + ' ' + #{inbox_unit_bytes}">1 024 o</span>

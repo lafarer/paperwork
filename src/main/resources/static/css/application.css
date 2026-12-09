@@ -86,7 +86,6 @@
 }
 
 .inbox-row-meta,
-.inbox-row-rule,
 .inbox-row-actions {
     display: flex;
     align-items: center;
