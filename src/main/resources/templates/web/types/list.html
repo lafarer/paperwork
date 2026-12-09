@@ -28,7 +28,7 @@
             <sl:item-content>
                 <sl:item-title level="3" th:text="${item.row().definition().name()}">Facture</sl:item-title>
                 <sl:item-description>
-                    <span th:text="#{types_column_keywords}">Mots-clés</span>
+                    <span th:text="#{types_column_keywords} + ':'">Mots-clés:</span>
                     <span th:text="${#strings.listJoin(item.row().definition().keywords(), ', ')}">facture, invoice</span>
                     <div class="definition-card-meta">
                         <span class="definition-card-meta-item">
