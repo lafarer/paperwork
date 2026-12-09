@@ -58,6 +58,10 @@
                             <sl:icon name="repeat" size="16"/>
                             <span th:text="#{definitions_column_use_count} + ': ' + ${item.row().useCount()}">Utilisations : 0</span>
                         </span>
+                        <span class="definition-card-meta-item">
+                            <sl:icon name="tag" size="16"/>
+                            <span th:text="#{genres_column_tag_count} + ': ' + ${item.citingTagNames().size()}">Tags : 0</span>
+                        </span>
                         <span class="definition-card-meta-item" th:unless="${item.row().definition().active()}">
                             <sl:icon name="power-off" size="16"/>
                             <span th:text="#{definitions_inactive}">Inactif</span>
