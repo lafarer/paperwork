@@ -22,7 +22,7 @@
         </sl:empty-header>
     </sl:empty>
 
-    <sl:item-group layout="grid" th:unless="${rows.isEmpty()}">
+    <sl:item-group th:unless="${rows.isEmpty()}">
         <sl:item th:each="item, rowStat : ${rows}" size="sm"
                  th:with="inboxCount=${typeCountsInInbox.get(item.row().definition().name()) ?: 0}">
             <sl:item-content>
