@@ -6,7 +6,7 @@
   Used by the dedicated /rules create/edit screen (web/rules/form.html), both for the page itself
   and for the /rules/validate, /rules/{id}/validate validation-as-you-type responses. th:object
   must name a real model attribute ("ruleForm") for th:field's error lookup to work, see
-  web/types/fields.html's typeFormFields comment for why. Only name, typeId and path are required,
+  web/types/fields.html's typeFormFields comment for why. Only name, typeIds and path are required,
   so only those three are bound via th:object/th:field; the rest (contains, fileName,
   preferredDateLabel, requestedGenreIds) stays as plain, unbound inputs read as request
   parameters, populated by RuleController from the persisted rule or the submitted values.
@@ -17,11 +17,11 @@
         <sl:input th:attr="placeholder=#{inbox_rule_name_placeholder}"/>
         <sl:field-error/>
     </sl:field>
-    <sl:field th:field="*{typeId}" th:attr="for=${idPrefix} + '-type'">
+    <sl:field th:field="*{typeIds}" th:attr="for=${idPrefix} + '-type'">
         <sl:field-label th:text="#{inbox_rule_type_label}">Type</sl:field-label>
-        <sl:select>
-            <sl:select-item th:each="type : ${types}" th:value="${type.id()}" th:text="${type.name()}">Facture</sl:select-item>
-        </sl:select>
+        <sl:combobox multiple th:attr="placeholder=#{inbox_rule_type_placeholder}">
+            <sl:combobox-item th:each="type : ${types}" th:value="${type.id()}" th:text="${type.name()}">Facture</sl:combobox-item>
+        </sl:combobox>
         <sl:field-error/>
     </sl:field>
     <sl:field>

@@ -141,7 +141,7 @@ class ArchivingServiceTest {
                 new Rule(
                     "eau-swde",
                     "Eau SWDE",
-                    "facture",
+                                        List.of("facture"),
                     new ContainsExpression(List.of(List.of("swde"))),
                     "divers/eau",
                     null,
@@ -164,7 +164,7 @@ class ArchivingServiceTest {
                 new Rule(
                     "acme",
                     "Fiches de paie Acme",
-                    "paie",
+                                        List.of("paie"),
                     new ContainsExpression(List.of(List.of("acme sa"))),
                     "personnes/jean/travail/acme/fiches-de-paie/{annee}",
                     "{date}_fiche-de-paie_acme",
@@ -188,7 +188,7 @@ class ArchivingServiceTest {
                 new Rule(
                     "eau-swde",
                     "Eau SWDE",
-                    "facture",
+                                        List.of("facture"),
                     new ContainsExpression(List.of(List.of("swde"))),
                     "divers/eau/{annee}/{mois}/{jour}",
                     null,
@@ -211,7 +211,7 @@ class ArchivingServiceTest {
                 new Rule(
                     "eau-swde",
                     "Eau SWDE",
-                    "facture",
+                                        List.of("facture"),
                     new ContainsExpression(List.of(List.of("swde"))),
                     "divers/eau/{year}/{month}/{day}",
                     "{datum}_eau",
@@ -234,7 +234,7 @@ class ArchivingServiceTest {
                 new Rule(
                     "eau-swde",
                     "Eau SWDE",
-                    "facture",
+                                        List.of("facture"),
                     new ContainsExpression(List.of(List.of("swde"))),
                     "divers/eau",
                     null,
@@ -257,7 +257,7 @@ class ArchivingServiceTest {
                 new Rule(
                     "eau-swde",
                     "Eau SWDE",
-                    "facture",
+                                        List.of("facture"),
                     new ContainsExpression(List.of(List.of("swde"))),
                     "habitations/{habitation}",
                     null,
@@ -285,7 +285,7 @@ class ArchivingServiceTest {
         new Rule(
             "eau-swde",
             "Eau SWDE",
-            "facture",
+                        List.of("facture"),
             new ContainsExpression(List.of(List.of("swde"))),
             "habitations/{habitation}",
             null,
@@ -387,7 +387,7 @@ class ArchivingServiceTest {
                 new Rule(
                     "eau-swde",
                     "Eau SWDE",
-                    "facture",
+                                        List.of("facture"),
                     new ContainsExpression(List.of(List.of("swde"))),
                     "divers/eau",
                     null,
@@ -417,7 +417,7 @@ class ArchivingServiceTest {
         new Rule(
             "eau-swde",
             "Eau SWDE",
-            "facture",
+                        List.of("facture"),
             new ContainsExpression(List.of(List.of("swde"))),
             "habitations/{habitation}",
             null,
@@ -488,7 +488,7 @@ class ArchivingServiceTest {
                 new Rule(
                     "eau-swde",
                     "Eau SWDE",
-                    "facture",
+                                        List.of("facture"),
                     new ContainsExpression(List.of(List.of("swde"))),
                     "habitations/{habitation}",
                     null,

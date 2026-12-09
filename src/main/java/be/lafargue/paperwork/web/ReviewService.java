@@ -355,7 +355,7 @@ public class ReviewService {
   public Proposition createRule(
       String sha256,
       String ruleName,
-      String typeId,
+      List<String> typeIds,
       String containsInput,
       boolean containsMatchAny,
       String path,
@@ -364,13 +364,13 @@ public class ReviewService {
       List<String> requestedGenreIds)
       throws IOException {
     Definitions definitions = definitionsStore.current();
-    Type type = definitions.typeById(typeId).orElseThrow(() -> new IllegalArgumentException("Unknown type " + typeId));
+    Type type = firstKnownType(definitions, typeIds);
 
     Rule newRule =
         new Rule(
             Slugifier.slugify(ruleName),
             ruleName,
-            typeId,
+            typeIds,
             parseOptionalContains(containsInput, containsMatchAny),
             path,
             blankToNull(fileNameInput),
@@ -396,7 +396,7 @@ public class ReviewService {
       String sha256,
       String ruleId,
       String ruleName,
-      String typeId,
+      List<String> typeIds,
       String containsInput,
       boolean containsMatchAny,
       String path,
@@ -406,13 +406,13 @@ public class ReviewService {
       throws IOException {
     Definitions definitions = definitionsStore.current();
     Rule existing = definitions.ruleById(ruleId).orElseThrow(() -> new NoSuchElementException("No rule " + ruleId));
-    Type type = definitions.typeById(typeId).orElseThrow(() -> new IllegalArgumentException("Unknown type " + typeId));
+    Type type = firstKnownType(definitions, typeIds);
 
     Rule updated =
         new Rule(
             ruleId,
             ruleName,
-            typeId,
+            typeIds,
             parseOptionalContains(containsInput, containsMatchAny),
             path,
             blankToNull(fileNameInput),
@@ -432,6 +432,16 @@ public class ReviewService {
 
   private Analysis analysisOf(String sha256) {
     return analysisStore.find(sha256).orElseThrow(() -> new NoSuchElementException("No analysis for " + sha256));
+  }
+
+  /** Validates every typeId and returns the first one, used as the document's selected type. */
+  private static Type firstKnownType(Definitions definitions, List<String> typeIds) {
+    for (String typeId : typeIds) {
+      if (definitions.typeById(typeId).isEmpty()) {
+        throw new IllegalArgumentException("Unknown type " + typeId);
+      }
+    }
+    return definitions.typeById(typeIds.get(0)).orElseThrow();
   }
 
   /**

@@ -38,7 +38,7 @@ public class RuleController {
   @GetMapping("/rules/new")
   public String createForm(
       @RequestParam(required = false) String returnUrl, @RequestParam(required = false) String forSha256, Model model) {
-    model.addAttribute("ruleForm", new RuleForm("", "", ""));
+    model.addAttribute("ruleForm", new RuleForm("", List.of(), ""));
     addContainsFields(model, "", false, "", "", null);
     addFormContext(model, null, null, ReturnUrl.resolve(returnUrl, "/rules"), forSha256);
     return "web/rules/form";
@@ -51,7 +51,7 @@ public class RuleController {
       @RequestParam(required = false) String forSha256,
       Model model) {
     Rule current = ruleOf(id);
-    model.addAttribute("ruleForm", new RuleForm(current.name(), current.typeId(), current.path()));
+    model.addAttribute("ruleForm", new RuleForm(current.name(), current.typeIds(), current.path()));
     addContainsFields(
         model,
         current.contains() != null ? String.join(", ", current.contains().flattenedTexts()) : "",
@@ -84,7 +84,7 @@ public class RuleController {
     try {
       String createdId =
           definitions.createRule(
-              ruleForm.name(), ruleForm.typeId(), contains, "any".equals(containsMode), ruleForm.path(), fileName, preferredDateLabel, requestedGenreIds);
+              ruleForm.name(), ruleForm.typeIds(), contains, "any".equals(containsMode), ruleForm.path(), fileName, preferredDateLabel, requestedGenreIds);
       if (forSha256 != null) {
         reviewService.chooseRule(forSha256, createdId);
       }
@@ -136,7 +136,7 @@ public class RuleController {
     }
     try {
       definitions.updateRule(
-          id, ruleForm.name(), ruleForm.typeId(), contains, "any".equals(containsMode), ruleForm.path(), fileName, preferredDateLabel, requestedGenreIds);
+          id, ruleForm.name(), ruleForm.typeIds(), contains, "any".equals(containsMode), ruleForm.path(), fileName, preferredDateLabel, requestedGenreIds);
       if (forSha256 != null) {
         reviewService.chooseRule(forSha256, id);
       }
@@ -206,7 +206,7 @@ public class RuleController {
     model.addAttribute("genres", definitions.allGenres());
   }
 
-  /** The rule fields not covered by RuleForm (name/typeId/path), rendered by web/rules/fields.html's ruleFormFields. */
+  /** The rule fields not covered by RuleForm (name/typeIds/path), rendered by web/rules/fields.html's ruleFormFields. */
   private void addContainsFields(
       Model model, String containsText, boolean containsMatchAny, String fileName, String preferredDateLabel, List<String> requestedGenreIds) {
     model.addAttribute("containsText", containsText);

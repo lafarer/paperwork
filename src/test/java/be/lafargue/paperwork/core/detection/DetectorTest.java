@@ -220,6 +220,23 @@ class DetectorTest {
   }
 
   @Test
+  void aRuleWithSeveralTypesIsACandidateForEachOfItsTypes() {
+    Rule rule = ruleWithTypes("eau-swde", "Eau SWDE", List.of("facture", "paie"), "divers/eau", null, "swde");
+    Definitions definitionsForFacture =
+        new Definitions(
+            Definitions.CURRENT_VERSION, List.of(type("facture", "Facture", "facture")), List.of(rule));
+    Definitions definitionsForPaie =
+        new Definitions(
+            Definitions.CURRENT_VERSION, List.of(type("paie", "Fiche de paie", "fiche de paie")), List.of(rule));
+
+    assertThat(Detector.detect(textOf("facture swde du mois"), definitionsForFacture, NO_CHOICE, TODAY).ruleCandidates())
+        .hasSize(1);
+    assertThat(
+            Detector.detect(textOf("fiche de paie swde du mois"), definitionsForPaie, NO_CHOICE, TODAY).ruleCandidates())
+        .hasSize(1);
+  }
+
+  @Test
   void twoValidRulesPreselectsNone() {
     ExtractedText text = textOf("facture engie borne de recharge du mois");
     Definitions definitions =
@@ -245,7 +262,13 @@ class DetectorTest {
             List.of(type("facture", "Facture", "facture")),
             List.of(
                 new Rule(
-                    "eau-swde", "Eau SWDE", "facture", new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, false)));
+                    "eau-swde",
+                    "Eau SWDE",
+                    List.of("facture"),
+                    new ContainsExpression(List.of(List.of("swde"))),
+                    "divers/eau",
+                    null,
+                    false)));
 
     Proposition proposition = Detector.detect(text, definitions, NO_CHOICE, TODAY);
 
@@ -456,7 +479,7 @@ class DetectorTest {
   @Test
   void aRuleWithoutContainsMatchesOnTypeAlone() {
     ExtractedText text = textOf("un document quelconque");
-    Rule rule = new Rule("r1", "Facture generique", "facture", null, "divers/a-classer", null, true);
+    Rule rule = new Rule("r1", "Facture generique", List.of("facture"), null, "divers/a-classer", null, true);
     Definitions definitions =
         new Definitions(Definitions.CURRENT_VERSION, List.of(type("facture", "Facture", "facture")), List.of(rule));
     UserChoices choice = new UserChoices("Facture", null, null, Map.of());
@@ -506,7 +529,7 @@ class DetectorTest {
         new Rule(
             "r1",
             "Rue de la Paix",
-            "facture",
+            List.of("facture"),
             new ContainsExpression(List.of(List.of("facture"))),
             "habitations/{habitation}",
             "{date}_facture_{habitation}",
@@ -534,7 +557,7 @@ class DetectorTest {
         new Rule(
             "r1",
             "Facture generique",
-            "facture",
+            List.of("facture"),
             new ContainsExpression(List.of(List.of("facture"))),
             "personnes/{personne}",
             null,
@@ -580,7 +603,8 @@ class DetectorTest {
   }
 
   private static Rule ruleWithRequestedGenres(String id, String name, String typeId, String path, List<String> requestedGenres) {
-    return new Rule(id, name, typeId, new ContainsExpression(List.of(List.of("facture"))), path, null, null, requestedGenres, true);
+    return new Rule(
+        id, name, List.of(typeId), new ContainsExpression(List.of(List.of("facture"))), path, null, null, requestedGenres, true);
   }
 
   private static Type type(String id, String name, String... keywords) {
@@ -588,13 +612,17 @@ class DetectorTest {
   }
 
   private static Rule rule(String id, String name, String typeId, String path, String fileName, String... containsTexts) {
-    return new Rule(id, name, typeId, new ContainsExpression(List.of(List.of(containsTexts))), path, fileName, true);
+    return new Rule(id, name, List.of(typeId), new ContainsExpression(List.of(List.of(containsTexts))), path, fileName, true);
+  }
+
+  private static Rule ruleWithTypes(String id, String name, List<String> typeIds, String path, String fileName, String... containsTexts) {
+    return new Rule(id, name, typeIds, new ContainsExpression(List.of(List.of(containsTexts))), path, fileName, true);
   }
 
   private static Rule ruleWithPreferredDateLabel(
       String id, String name, String typeId, String path, String preferredDateLabel, String... containsTexts) {
     return new Rule(
-        id, name, typeId, new ContainsExpression(List.of(List.of(containsTexts))), path, null, preferredDateLabel, true);
+        id, name, List.of(typeId), new ContainsExpression(List.of(List.of(containsTexts))), path, null, preferredDateLabel, true);
   }
 
   private static Definitions definitionsOf(Type... types) {

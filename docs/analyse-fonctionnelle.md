@@ -70,7 +70,7 @@ Les tags servent aux sujets (personnes, habitations, véhicules, comptes), actue
 
 - **Nom** (par exemple « Fiches de paie Acme ») ;
 - **conditions** (toutes doivent être vraies) :
-  - **type** ;
+  - **types** (un ou plusieurs) : la règle s'applique dès que le document a l'un de ces types — utile pour éviter de dupliquer la même règle (même chemin, même nom) quand plusieurs types doivent aboutir au même endroit (par exemple une facture et un avis d'échéance du même fournisseur). `{type}` dans le chemin ou le nom désigne toujours le type effectivement retenu pour le document, pas un type particulier parmi ceux de la règle ;
   - **contient** (facultatif) : une expression « contient » (voir 3.5). La plupart des règles s'en passent : type et genres demandés suffisent à les distinguer. Utile pour le cas plus rare où c'est la nature du document, et non son sujet, qui distingue deux règles du même type et du même émetteur (par exemple une facture d'électricité classique d'une facture de recharge de véhicule, toutes deux émises par le même fournisseur) ;
   - **genres demandés** : les genres utilisés dans le chemin ou le nom (`{personne}`, `{vehicule}`). Entre plusieurs règles qui conviennent par ailleurs (même type, même « contient »), seules celles dont chaque genre demandé a une valeur résolue (tag retenu ou texte libre) restent candidates — c'est ce qui distingue, par exemple, une facture pour un véhicule d'une facture pour une habitation. Une règle seule n'est jamais écartée pour autant : si aucun tag de son genre n'est retenu, la review demande la valeur plutôt que d'écarter la règle d'emblée ;
 - **chemin** : modèle avec du texte fixe et des valeurs ;
@@ -306,6 +306,12 @@ Le jour est toujours lu avant le mois.
 > type Facture · contient « swde » · demande `{habitation}`
 > → `habitations/{habitation}/eau/`
 
+> **Gaz Engie**
+> types Facture, Avis d'échéance · contient « engie » · demande `{habitation}`
+> → `habitations/{habitation}/energie/gaz/`
+>
+> Une facture et un avis d'échéance du même fournisseur archivent au même endroit : une seule règle, plutôt qu'une par type.
+
 > **Fiches de paie Acme**
 > type Fiche de paie · contient « acme sa » · demande `{personne}` · date préférée « Période du »
 > → `personnes/{personne}/travail/acme/fiches-de-paie/{annee}/` · nom `{date}_fiche-de-paie_acme`
@@ -342,7 +348,7 @@ Deux sortes de configuration, séparées :
 
 ### 9.2 Contenu de `PAPERWORK_DATA`
 
-- `definitions/` : `types.yaml`, `genres.yaml`, `tags.yaml`, `regles.yaml`, lisibles et modifiables à la main ;
+- `definitions/` : `types.yaml`, `genres.yaml`, `tags.yaml`, `rules.yaml`, lisibles et modifiables à la main ;
 - `usage.json` : les statistiques d'utilisation (voir 3.7), indexées par l'identifiant de chaque définition ;
 - `analyses/` : pour chaque document de l'inbox, le résultat de l'extraction (voir 5.2) et les choix de l'utilisateur (voir 5.4). Jetés à la validation ou à la suppression.
 
@@ -350,25 +356,25 @@ Les définitions et les statistiques sont personnelles. Elles ne sont jamais dan
 
 ### 9.3 Fichiers de définitions
 
-- **YAML, un fichier par sorte.** Les textes sont toujours écrits entre guillemets, pour éviter les pièges du YAML.
+- **YAML, un fichier par sorte.** Les textes sont toujours écrits entre guillemets, pour éviter les pièges du YAML. Les clés reprennent les noms anglais des champs du modèle (`name`, `active`, `typeIds`...).
 - Les commentaires écrits à la main sont perdus quand l'application réécrit un fichier.
 - **Écriture atomique** : fichier temporaire, puis renommage.
-- **Copie de la version précédente** (`regles.yaml.bak`, etc.) à chaque écriture.
+- **Copie de la version précédente** (`rules.yaml.bak`, etc.) à chaque écriture.
 - **Rechargement automatique** après une modification à la main. Si le fichier est invalide, l'erreur est affichée et la dernière version valide est conservée.
 
 Exemple :
 
 ```yaml
 - id: r-014
-  nom: Fiches de paie Acme
-  actif: true
-  type: fiche-de-paie
-  contient:
+  name: Fiches de paie Acme
+  active: true
+  typeIds: [fiche-de-paie]
+  contains:
     - ["acme sa"]
-  demande: [personne]
-  date-preferee: "Période du"
-  chemin: "personnes/{personne}/travail/acme/fiches-de-paie/{annee}"
-  nom-fichier: "{date}_fiche-de-paie_acme"
+  requestedGenres: [personne]
+  preferredDateLabel: "Période du"
+  path: "personnes/{personne}/travail/acme/fiches-de-paie/{annee}"
+  fileName: "{date}_fiche-de-paie_acme"
 ```
 
 ### 9.4 Formats acceptés

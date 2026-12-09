@@ -107,7 +107,7 @@ class GenreControllerTest {
         new Rule(
             "facture-generique",
             "Facture générique",
-            "facture",
+            List.of("facture"),
             new ContainsExpression(List.of(List.of("facture"))),
             "personnes/{habitation}",
             null,

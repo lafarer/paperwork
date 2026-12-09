@@ -110,10 +110,10 @@ class ArchivingEndToEndTest {
         .andExpect(status().isOk());
 
     Path typesFile = tempDir.resolve("data/definitions/types.yaml");
-    assertThat(Files.readString(typesFile)).contains("\"facture\"", "\"Facture\"", "actif: true");
+    assertThat(Files.readString(typesFile)).contains("\"facture\"", "\"Facture\"", "active: true");
 
     Files.writeString(
-        typesFile, "- id: \"facture\"\n  nom: \"Facture\"\n  mots-cles: [\"facture\"]\n  actif: true\n");
+        typesFile, "- id: \"facture\"\n  name: \"Facture\"\n  keywords: [\"facture\"]\n  active: true\n");
 
     writeFictitiousPdf(inbox.resolve("deuxieme.pdf"));
     awaitUntil(() -> bodyOf("/inbox").contains("deuxieme.pdf"));
@@ -136,7 +136,7 @@ class ArchivingEndToEndTest {
         .andExpect(status().isOk());
 
     Path typesFile = tempDir.resolve("data/definitions/types.yaml");
-    Files.writeString(typesFile, "- id: \"facture\"\n  nom: \"Facture\"\n  mots-cles: [\"facture\"]\n  actif: true\n");
+    Files.writeString(typesFile, "- id: \"facture\"\n  name: \"Facture\"\n  keywords: [\"facture\"]\n  active: true\n");
     // The saved type choice already shows "Facture" regardless of the keyword reload; wait for
     // the freshly detected candidate badge instead, since createRule() below re-persists whatever
     // types the store currently holds and must not race ahead of the hand-edited keyword.
@@ -146,13 +146,13 @@ class ArchivingEndToEndTest {
         .perform(
             post("/rules")
                 .param("name", "Eau SWDE")
-                .param("typeId", "facture")
+                .param("typeIds", "facture")
                 .param("contains", "swde")
                 .param("path", "divers/eau")
                 .param("forSha256", sha256Of("facture-swde-1.pdf")))
         .andExpect(status().is3xxRedirection());
 
-    Path rulesFile = tempDir.resolve("data/definitions/regles.yaml");
+    Path rulesFile = tempDir.resolve("data/definitions/rules.yaml");
     assertThat(Files.readString(rulesFile)).contains("\"eau-swde\"", "\"Eau SWDE\"", "\"swde\"", "\"divers/eau\"");
 
     chooseDate("facture-swde-1.pdf", "2026-10-20");
@@ -211,7 +211,7 @@ class ArchivingEndToEndTest {
         .perform(
             post("/rules")
                 .param("name", "Loyer Rue de la Paix")
-                .param("typeId", "facture")
+                .param("typeIds", "facture")
                 .param("contains", "paix")
                 .param("path", "habitations/{habitation}")
                 .param("requestedGenres", "habitation")

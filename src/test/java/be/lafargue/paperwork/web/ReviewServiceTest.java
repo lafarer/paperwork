@@ -167,7 +167,7 @@ class ReviewServiceTest {
             List.of(new Type("facture", "Facture", List.of("facture"), true)),
             List.of(
                 new Rule(
-                    "eau-swde", "Eau SWDE", "facture", new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, true))));
+                    "eau-swde", "Eau SWDE", List.of("facture"), new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, true))));
     analysisStore.save(
         Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now())
             .withUserChoices(new UserChoices("Facture")));
@@ -220,11 +220,12 @@ class ReviewServiceTest {
         new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture"), true))));
     analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now()));
 
-    Proposition proposition = reviewService.createRule("sha-1", "Eau SWDE", "facture", "swde", false, "divers/eau", null, null, null);
+    Proposition proposition =
+        reviewService.createRule("sha-1", "Eau SWDE", List.of("facture"), "swde", false, "divers/eau", null, null, null);
 
     Rule created = definitionsStore.current().rules().get(0);
     assertThat(created.id()).isEqualTo("eau-swde");
-    assertThat(created.typeId()).isEqualTo("facture");
+    assertThat(created.typeIds()).containsExactly("facture");
     assertThat(created.path()).isEqualTo("divers/eau");
     assertThat(created.fileName()).isNull();
     assertThat(created.preferredDateLabel()).isNull();
@@ -240,7 +241,7 @@ class ReviewServiceTest {
         new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture"), true))));
     analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("un document sans mot-cle"), Instant.now()));
 
-    reviewService.createRule("sha-1", "Eau SWDE", "facture", "swde", false, "divers/eau", null, null, null);
+    reviewService.createRule("sha-1", "Eau SWDE", List.of("facture"), "swde", false, "divers/eau", null, null, null);
 
     assertThat(analysisStore.find("sha-1").orElseThrow().userChoices().type()).isEqualTo("Facture");
     assertThat(analysisStore.find("sha-1").orElseThrow().userChoices().ruleId()).isEqualTo("eau-swde");
@@ -250,7 +251,8 @@ class ReviewServiceTest {
   void createRuleRejectsAnUnknownType() {
     analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now()));
 
-    assertThatThrownBy(() -> reviewService.createRule("sha-1", "Eau SWDE", "inconnu", "swde", false, "divers/eau", null, null, null))
+    assertThatThrownBy(
+            () -> reviewService.createRule("sha-1", "Eau SWDE", List.of("inconnu"), "swde", false, "divers/eau", null, null, null))
         .isInstanceOf(IllegalArgumentException.class);
   }
 
@@ -261,12 +263,13 @@ class ReviewServiceTest {
             Definitions.CURRENT_VERSION,
             List.of(new Type("facture", "Facture", List.of("facture"), true), new Type("paie", "Fiche de paie", List.of("paie"), true))));
     analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now()));
-    reviewService.createRule("sha-1", "Eau SWDE", "facture", "swde", false, "divers/eau", null, null, null);
+    reviewService.createRule("sha-1", "Eau SWDE", List.of("facture"), "swde", false, "divers/eau", null, null, null);
 
-    reviewService.updateRule("sha-1", "eau-swde", "Eau SWDE", "paie", "swde", false, "divers/eau", null, null, null);
+    reviewService.updateRule(
+        "sha-1", "eau-swde", "Eau SWDE", List.of("paie"), "swde", false, "divers/eau", null, null, null);
 
     Rule updated = definitionsStore.current().ruleById("eau-swde").orElseThrow();
-    assertThat(updated.typeId()).isEqualTo("paie");
+    assertThat(updated.typeIds()).containsExactly("paie");
     assertThat(analysisStore.find("sha-1").orElseThrow().userChoices().type()).isEqualTo("Fiche de paie");
     assertThat(analysisStore.find("sha-1").orElseThrow().userChoices().ruleId()).isEqualTo("eau-swde");
   }
@@ -276,10 +279,12 @@ class ReviewServiceTest {
     definitionsStore.save(
         new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture"), true))));
     analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now()));
-    reviewService.createRule("sha-1", "Eau SWDE", "facture", "swde", false, "divers/eau", null, null, null);
+    reviewService.createRule("sha-1", "Eau SWDE", List.of("facture"), "swde", false, "divers/eau", null, null, null);
 
     assertThatThrownBy(
-            () -> reviewService.updateRule("sha-1", "eau-swde", "Eau SWDE", "inconnu", "swde", false, "divers/eau", null, null, null))
+            () ->
+                reviewService.updateRule(
+                    "sha-1", "eau-swde", "Eau SWDE", List.of("inconnu"), "swde", false, "divers/eau", null, null, null))
         .isInstanceOf(IllegalArgumentException.class);
   }
 
@@ -291,7 +296,7 @@ class ReviewServiceTest {
         Analysis.extracted("sha-1", "facture.pdf", textOf("facture engie borne de recharge"), Instant.now()));
 
     reviewService.createRule(
-        "sha-1", "Recharge Kia Engie", "facture", "engie, borne de recharge", false, "vehicules/entretien", null, null, null);
+        "sha-1", "Recharge Kia Engie", List.of("facture"), "engie, borne de recharge", false, "vehicules/entretien", null, null, null);
 
     Rule created = definitionsStore.current().rules().get(0);
     assertThat(created.contains().alternatives()).containsExactly(List.of("engie", "borne de recharge"));
@@ -303,7 +308,8 @@ class ReviewServiceTest {
         new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture"), true))));
     analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture electrabel du mois"), Instant.now()));
 
-    reviewService.createRule("sha-1", "Electricite", "facture", "engie, electrabel", true, "divers/energie", null, null, null);
+    reviewService.createRule(
+        "sha-1", "Electricite", List.of("facture"), "engie, electrabel", true, "divers/energie", null, null, null);
 
     Rule created = definitionsStore.current().rules().get(0);
     assertThat(created.contains().alternatives()).containsExactly(List.of("engie"), List.of("electrabel"));
@@ -315,7 +321,8 @@ class ReviewServiceTest {
         new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture"), true))));
     analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now()));
 
-    reviewService.createRule("sha-1", "Eau SWDE", "facture", "swde", false, "divers/eau", null, "Periode du", null);
+    reviewService.createRule(
+        "sha-1", "Eau SWDE", List.of("facture"), "swde", false, "divers/eau", null, "Periode du", null);
 
     Rule created = definitionsStore.current().rules().get(0);
     assertThat(created.preferredDateLabel()).isEqualTo("Periode du");
@@ -416,7 +423,8 @@ class ReviewServiceTest {
         new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture"), true))));
     analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now()));
 
-    reviewService.createRule("sha-1", "Eau SWDE", "facture", "swde", false, "divers/eau", null, null, List.of("personne", "habitation"));
+    reviewService.createRule(
+        "sha-1", "Eau SWDE", List.of("facture"), "swde", false, "divers/eau", null, null, List.of("personne", "habitation"));
 
     Rule created = definitionsStore.current().rules().get(0);
     assertThat(created.requestedGenres()).containsExactly("personne", "habitation");
@@ -428,7 +436,8 @@ class ReviewServiceTest {
         new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture"), true))));
     analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now()));
 
-    reviewService.createRule("sha-1", "Facture generique", "facture", "", false, "divers/a-classer", null, null, null);
+    reviewService.createRule(
+        "sha-1", "Facture generique", List.of("facture"), "", false, "divers/a-classer", null, null, null);
 
     Rule created = definitionsStore.current().rules().get(0);
     assertThat(created.contains()).isNull();
@@ -452,7 +461,8 @@ class ReviewServiceTest {
     analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now()));
 
     reviewService.chooseType("sha-1", "Facture");
-    reviewService.createRule("sha-1", "Eau SWDE", "facture", "swde", false, "divers/eau", null, null, null);
+    reviewService.createRule(
+        "sha-1", "Eau SWDE", List.of("facture"), "swde", false, "divers/eau", null, null, null);
 
     assertThat(definitionsStore.current().genres()).hasSize(1);
     assertThat(definitionsStore.current().tags()).hasSize(1);

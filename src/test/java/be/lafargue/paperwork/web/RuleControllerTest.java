@@ -41,7 +41,7 @@ class RuleControllerTest {
         new Definitions(
             Definitions.CURRENT_VERSION,
             List.of(new Type("facture", "Facture", List.of("facture"), true)),
-            List.of(new Rule("eau-swde", "Eau SWDE", "facture", new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, true))));
+            List.of(new Rule("eau-swde", "Eau SWDE", List.of("facture"), new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, true))));
 
     mockMvc
         .perform(get("/rules"))
@@ -56,7 +56,7 @@ class RuleControllerTest {
         .perform(
             post("/rules")
                 .param("name", "Eau SWDE")
-                .param("typeId", "facture")
+                .param("typeIds", "facture")
                 .param("contains", "swde")
                 .param("path", "divers/eau"))
         .andExpect(status().is3xxRedirection())
@@ -64,8 +64,30 @@ class RuleControllerTest {
 
     Rule created = definitionsStore.current().rules().get(0);
     assertThat(created.id()).isEqualTo("eau-swde");
-    assertThat(created.typeId()).isEqualTo("facture");
+    assertThat(created.typeIds()).containsExactly("facture");
     assertThat(usageStore.find("eau-swde")).isPresent();
+  }
+
+  @Test
+  void createsANewRuleWithSeveralTypes() throws Exception {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(new Type("facture", "Facture", List.of("facture"), true), new Type("paie", "Fiche de paie", List.of("paie"), true))));
+
+    mockMvc
+        .perform(
+            post("/rules")
+                .param("name", "Eau SWDE")
+                .param("typeIds", "facture")
+                .param("typeIds", "paie")
+                .param("contains", "swde")
+                .param("path", "divers/eau"))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/rules"));
+
+    Rule created = definitionsStore.current().rules().get(0);
+    assertThat(created.typeIds()).containsExactly("facture", "paie");
   }
 
   @Test
@@ -74,7 +96,7 @@ class RuleControllerTest {
         .perform(
             post("/rules")
                 .param("name", "Eau SWDE")
-                .param("typeId", "facture")
+                .param("typeIds", "facture")
                 .param("contains", "swde")
                 .param("path", "divers/eau")
                 .param("returnUrl", "/somewhere"))
@@ -88,7 +110,7 @@ class RuleControllerTest {
         .perform(
             post("/rules")
                 .param("name", "Eau SWDE")
-                .param("typeId", "facture")
+                .param("typeIds", "facture")
                 .param("contains", "swde")
                 .param("path", "divers/eau")
                 .param("returnUrl", "//evil.example"))
@@ -99,7 +121,7 @@ class RuleControllerTest {
   @Test
   void createWithAnEmptyNameRedisplaysTheFormWithTheErrorInsteadOfRedirecting() throws Exception {
     mockMvc
-        .perform(post("/rules").param("name", "").param("typeId", "facture").param("path", "divers/eau"))
+        .perform(post("/rules").param("name", "").param("typeIds", "facture").param("path", "divers/eau"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("required")));
   }
@@ -107,7 +129,7 @@ class RuleControllerTest {
   @Test
   void createRejectsAnUnknownTypeWithAnError() throws Exception {
     mockMvc
-        .perform(post("/rules").param("name", "Eau SWDE").param("typeId", "inconnu").param("contains", "swde").param("path", "divers/eau"))
+        .perform(post("/rules").param("name", "Eau SWDE").param("typeIds", "inconnu").param("contains", "swde").param("path", "divers/eau"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("Unknown type")));
 
@@ -120,7 +142,7 @@ class RuleControllerTest {
         new Definitions(
             Definitions.CURRENT_VERSION,
             List.of(new Type("facture", "Facture", List.of("facture"), true)),
-            List.of(new Rule("eau-swde", "Eau SWDE", "facture", new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, true))));
+            List.of(new Rule("eau-swde", "Eau SWDE", List.of("facture"), new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, true))));
 
     mockMvc.perform(get("/rules/eau-swde/edit")).andExpect(status().isOk()).andExpect(content().string(containsString("Eau SWDE")));
   }
@@ -131,7 +153,7 @@ class RuleControllerTest {
         new Definitions(
             Definitions.CURRENT_VERSION,
             List.of(new Type("facture", "Facture", List.of("facture"), true)),
-            List.of(new Rule("eau-swde", "Eau SWDE", "facture", new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, true))));
+            List.of(new Rule("eau-swde", "Eau SWDE", List.of("facture"), new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, true))));
 
     mockMvc.perform(post("/rules/eau-swde/active").param("active", "false")).andExpect(status().isOk());
 
@@ -144,7 +166,7 @@ class RuleControllerTest {
         new Definitions(
             Definitions.CURRENT_VERSION,
             List.of(new Type("facture", "Facture", List.of("facture"), true)),
-            List.of(new Rule("eau-swde", "Eau SWDE", "facture", new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, true))));
+            List.of(new Rule("eau-swde", "Eau SWDE", List.of("facture"), new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, true))));
 
     mockMvc.perform(post("/rules/eau-swde/delete")).andExpect(status().isOk());
 

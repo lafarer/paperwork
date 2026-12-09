@@ -68,7 +68,7 @@ public class DefinitionManagementService {
   }
 
   public List<String> rulesCitingType(String id) {
-    return ruleNamesWhere(rule -> rule.typeId().equals(id));
+    return ruleNamesWhere(rule -> rule.typeIds().contains(id));
   }
 
   public void deleteType(String id) throws IOException {
@@ -205,7 +205,7 @@ public class DefinitionManagementService {
   /** Returns the generated id, so a caller that also needs to select this rule for a document (e.g. from the review) can do so. */
   public String createRule(
       String name,
-      String typeId,
+      List<String> typeIds,
       String containsInput,
       boolean containsMatchAny,
       String path,
@@ -214,15 +214,13 @@ public class DefinitionManagementService {
       List<String> requestedGenreIds)
       throws IOException {
     Definitions definitions = definitionsStore.current();
-    if (definitions.typeById(typeId).isEmpty()) {
-      throw new IllegalArgumentException("Unknown type " + typeId);
-    }
+    requireKnownTypes(definitions, typeIds);
     String id = freshId(name, definitions.rules().stream().map(Rule::id).toList());
     Rule newRule =
         new Rule(
             id,
             name,
-            typeId,
+            typeIds,
             parseOptionalContains(containsInput, containsMatchAny),
             path,
             blankToNull(fileName),
@@ -239,7 +237,7 @@ public class DefinitionManagementService {
   public void updateRule(
       String id,
       String name,
-      String typeId,
+      List<String> typeIds,
       String containsInput,
       boolean containsMatchAny,
       String path,
@@ -248,14 +246,12 @@ public class DefinitionManagementService {
       List<String> requestedGenreIds)
       throws IOException {
     Rule existing = ruleOf(id);
-    if (definitionsStore.current().typeById(typeId).isEmpty()) {
-      throw new IllegalArgumentException("Unknown type " + typeId);
-    }
+    requireKnownTypes(definitionsStore.current(), typeIds);
     replaceRule(
         new Rule(
             id,
             name,
-            typeId,
+            typeIds,
             parseOptionalContains(containsInput, containsMatchAny),
             path,
             blankToNull(fileName),
@@ -270,13 +266,21 @@ public class DefinitionManagementService {
         new Rule(
             id,
             existing.name(),
-            existing.typeId(),
+            existing.typeIds(),
             existing.contains(),
             existing.path(),
             existing.fileName(),
             existing.preferredDateLabel(),
             existing.requestedGenres(),
             active));
+  }
+
+  private static void requireKnownTypes(Definitions definitions, List<String> typeIds) {
+    for (String typeId : typeIds) {
+      if (definitions.typeById(typeId).isEmpty()) {
+        throw new IllegalArgumentException("Unknown type " + typeId);
+      }
+    }
   }
 
   /** A rule is never cited by anything else: it can always be deleted directly. */

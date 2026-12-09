@@ -62,7 +62,7 @@ public class YamlDefinitionsStore implements DefinitionsStore {
     this.properties = properties;
     Path definitionsFolder = Path.of(properties.data()).resolve("definitions");
     this.typesFile = definitionsFolder.resolve("types.yaml");
-    this.rulesFile = definitionsFolder.resolve("regles.yaml");
+    this.rulesFile = definitionsFolder.resolve("rules.yaml");
     this.genresFile = definitionsFolder.resolve("genres.yaml");
     this.tagsFile = definitionsFolder.resolve("tags.yaml");
   }
@@ -92,7 +92,7 @@ public class YamlDefinitionsStore implements DefinitionsStore {
   public void save(Definitions definitions) throws IOException {
     synchronized (writeLock) {
       writeFile(typesFile, "types", writeTypes(definitions));
-      writeFile(rulesFile, "regles", writeRules(definitions));
+      writeFile(rulesFile, "rules", writeRules(definitions));
       writeFile(genresFile, "genres", writeGenres(definitions.genres()));
       writeFile(tagsFile, "tags", writeTags(definitions));
       snapshot.set(definitions);
@@ -176,44 +176,44 @@ public class YamlDefinitionsStore implements DefinitionsStore {
 
   private static Type toType(Map<?, ?> map) {
     String id = requireString(map, "id");
-    String name = requireString(map, "nom");
-    boolean active = requireBoolean(map, "actif");
-    List<String> keywords = stringList(map.get("mots-cles"));
+    String name = requireString(map, "name");
+    boolean active = requireBoolean(map, "active");
+    List<String> keywords = stringList(map.get("keywords"));
     return new Type(id, name, keywords, active);
   }
 
   private static Genre toGenre(Map<?, ?> map) {
     String id = requireString(map, "id");
-    String name = requireString(map, "nom");
-    String color = requireString(map, "couleur");
-    boolean active = requireBoolean(map, "actif");
+    String name = requireString(map, "name");
+    String color = requireString(map, "color");
+    boolean active = requireBoolean(map, "active");
     return new Genre(id, name, color, active);
   }
 
   private static Tag toTag(Map<?, ?> map) {
     String id = requireString(map, "id");
-    String name = requireString(map, "nom");
-    String genreId = requireString(map, "genre");
-    ContainsExpression searchValues = toContains(map.get("recherche"));
-    boolean active = requireBoolean(map, "actif");
+    String name = requireString(map, "name");
+    String genreId = requireString(map, "genreId");
+    ContainsExpression searchValues = toContains(map.get("searchValues"));
+    boolean active = requireBoolean(map, "active");
     return new Tag(id, name, genreId, searchValues, active);
   }
 
   private static Rule toRule(Map<?, ?> map) {
     String id = requireString(map, "id");
-    String name = requireString(map, "nom");
-    boolean active = requireBoolean(map, "actif");
-    String typeId = requireString(map, "type");
-    Object rawContains = map.get("contient");
+    String name = requireString(map, "name");
+    boolean active = requireBoolean(map, "active");
+    List<String> typeIds = requireNonEmptyStringList(map, "typeIds");
+    Object rawContains = map.get("contains");
     ContainsExpression contains = rawContains != null ? toContains(rawContains) : null;
-    String path = requireString(map, "chemin");
-    Object fileName = map.get("nom-fichier");
-    Object preferredDateLabel = map.get("date-preferee");
-    List<String> requestedGenres = stringList(map.get("demande"));
+    String path = requireString(map, "path");
+    Object fileName = map.get("fileName");
+    Object preferredDateLabel = map.get("preferredDateLabel");
+    List<String> requestedGenres = stringList(map.get("requestedGenres"));
     return new Rule(
         id,
         name,
-        typeId,
+        typeIds,
         contains,
         path,
         fileName instanceof String s ? s : null,
@@ -224,12 +224,12 @@ public class YamlDefinitionsStore implements DefinitionsStore {
 
   private static ContainsExpression toContains(Object raw) {
     if (!(raw instanceof List<?> alternatives) || alternatives.isEmpty()) {
-      throw new IllegalArgumentException("Missing or invalid \"contient\"/\"recherche\"");
+      throw new IllegalArgumentException("Missing or invalid \"contains\"/\"searchValues\"");
     }
     List<List<String>> parsed = new ArrayList<>();
     for (Object alternative : alternatives) {
       if (!(alternative instanceof List<?> texts) || texts.isEmpty()) {
-        throw new IllegalArgumentException("Invalid \"contient\"/\"recherche\" alternative");
+        throw new IllegalArgumentException("Invalid \"contains\"/\"searchValues\" alternative");
       }
       parsed.add(texts.stream().map(String::valueOf).toList());
     }
@@ -262,16 +262,24 @@ public class YamlDefinitionsStore implements DefinitionsStore {
     return list.stream().map(String::valueOf).toList();
   }
 
+  private static List<String> requireNonEmptyStringList(Map<?, ?> map, String key) {
+    Object value = map.get(key);
+    if (!(value instanceof List<?> list) || list.isEmpty()) {
+      throw new IllegalArgumentException("Missing or invalid \"" + key + "\"");
+    }
+    return list.stream().map(String::valueOf).toList();
+  }
+
   private static String writeTypes(Definitions definitions) {
     StringBuilder content = new StringBuilder();
     for (Type type : definitions.types()) {
       content
           .append("- id: ").append(quote(type.id())).append('\n')
-          .append("  nom: ").append(quote(type.name())).append('\n')
-          .append("  mots-cles: [")
+          .append("  name: ").append(quote(type.name())).append('\n')
+          .append("  keywords: [")
           .append(type.keywords().stream().map(YamlDefinitionsStore::quote).collect(Collectors.joining(", ")))
           .append("]\n")
-          .append("  actif: ").append(type.active()).append('\n');
+          .append("  active: ").append(type.active()).append('\n');
     }
     return content.toString();
   }
@@ -281,9 +289,9 @@ public class YamlDefinitionsStore implements DefinitionsStore {
     for (Genre genre : genres) {
       content
           .append("- id: ").append(quote(genre.id())).append('\n')
-          .append("  nom: ").append(quote(genre.name())).append('\n')
-          .append("  couleur: ").append(quote(genre.color())).append('\n')
-          .append("  actif: ").append(genre.active()).append('\n');
+          .append("  name: ").append(quote(genre.name())).append('\n')
+          .append("  color: ").append(quote(genre.color())).append('\n')
+          .append("  active: ").append(genre.active()).append('\n');
     }
     return content.toString();
   }
@@ -293,10 +301,10 @@ public class YamlDefinitionsStore implements DefinitionsStore {
     for (Tag tag : definitions.tags()) {
       content
           .append("- id: ").append(quote(tag.id())).append('\n')
-          .append("  nom: ").append(quote(tag.name())).append('\n')
-          .append("  genre: ").append(quote(tag.genreId())).append('\n')
-          .append("  recherche: ").append(containsLiteral(tag.searchValues())).append('\n')
-          .append("  actif: ").append(tag.active()).append('\n');
+          .append("  name: ").append(quote(tag.name())).append('\n')
+          .append("  genreId: ").append(quote(tag.genreId())).append('\n')
+          .append("  searchValues: ").append(containsLiteral(tag.searchValues())).append('\n')
+          .append("  active: ").append(tag.active()).append('\n');
     }
     return content.toString();
   }
@@ -306,21 +314,21 @@ public class YamlDefinitionsStore implements DefinitionsStore {
     for (Rule rule : definitions.rules()) {
       content
           .append("- id: ").append(quote(rule.id())).append('\n')
-          .append("  nom: ").append(quote(rule.name())).append('\n')
-          .append("  actif: ").append(rule.active()).append('\n')
-          .append("  type: ").append(quote(rule.typeId())).append('\n');
+          .append("  name: ").append(quote(rule.name())).append('\n')
+          .append("  active: ").append(rule.active()).append('\n')
+          .append("  typeIds: ").append(bareList(rule.typeIds())).append('\n');
       if (rule.contains() != null) {
-        content.append("  contient: ").append(containsLiteral(rule.contains())).append('\n');
+        content.append("  contains: ").append(containsLiteral(rule.contains())).append('\n');
       }
-      content.append("  chemin: ").append(quote(rule.path())).append('\n');
+      content.append("  path: ").append(quote(rule.path())).append('\n');
       if (rule.fileName() != null) {
-        content.append("  nom-fichier: ").append(quote(rule.fileName())).append('\n');
+        content.append("  fileName: ").append(quote(rule.fileName())).append('\n');
       }
       if (rule.preferredDateLabel() != null) {
-        content.append("  date-preferee: ").append(quote(rule.preferredDateLabel())).append('\n');
+        content.append("  preferredDateLabel: ").append(quote(rule.preferredDateLabel())).append('\n');
       }
       if (!rule.requestedGenres().isEmpty()) {
-        content.append("  demande: ").append(bareList(rule.requestedGenres())).append('\n');
+        content.append("  requestedGenres: ").append(bareList(rule.requestedGenres())).append('\n');
       }
     }
     return content.toString();

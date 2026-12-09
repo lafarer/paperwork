@@ -35,7 +35,10 @@
             <sl:card-content>
                 <p>
                     <strong th:text="#{rules_column_type}">Type</strong>
-                    <span th:text="${typeNameById.get(item.definition().typeId())}">Facture</span>
+                    <span>
+                        <th:block th:each="typeId, iter : ${item.definition().typeIds()}"
+                                  ><span th:text="${typeNameById.get(typeId)}">Facture</span><span th:unless="${iter.last}">, </span></th:block>
+                    </span>
                 </p>
                 <p>
                     <strong th:text="#{rules_column_path}">Chemin</strong>

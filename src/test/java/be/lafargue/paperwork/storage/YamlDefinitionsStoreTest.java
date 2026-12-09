@@ -43,7 +43,7 @@ class YamlDefinitionsStoreTest {
             "tesseract",
             "fra+nld+eng");
     typesFile = tempDir.resolve("data").resolve("definitions").resolve("types.yaml");
-    rulesFile = tempDir.resolve("data").resolve("definitions").resolve("regles.yaml");
+    rulesFile = tempDir.resolve("data").resolve("definitions").resolve("rules.yaml");
     store = new YamlDefinitionsStore(properties);
     store.start();
   }
@@ -97,7 +97,7 @@ class YamlDefinitionsStoreTest {
     store.save(new Definitions(Definitions.CURRENT_VERSION, List.of(type)));
 
     assertThat(store.current().types()).containsExactly(type);
-    assertThat(Files.readString(typesFile)).contains("\"facture\"", "\"Facture\"", "\"invoice\"", "actif: true");
+    assertThat(Files.readString(typesFile)).contains("\"facture\"", "\"Facture\"", "\"invoice\"", "active: true");
   }
 
   @Test
@@ -114,7 +114,7 @@ class YamlDefinitionsStoreTest {
 
   @Test
   void reloadsAHandEditedFile() throws IOException {
-    Files.writeString(typesFile, "- id: \"facture\"\n  nom: \"Facture\"\n  mots-cles: [\"facture\"]\n  actif: true\n");
+    Files.writeString(typesFile, "- id: \"facture\"\n  name: \"Facture\"\n  keywords: [\"facture\"]\n  active: true\n");
 
     store.reload();
 
@@ -126,7 +126,7 @@ class YamlDefinitionsStoreTest {
     Type valid = new Type("facture", "Facture", List.of("facture"), true);
     store.save(new Definitions(Definitions.CURRENT_VERSION, List.of(valid)));
 
-    Files.writeString(typesFile, "- id: \"facture\"\n  nom: \"Facture\"\n");
+    Files.writeString(typesFile, "- id: \"facture\"\n  name: \"Facture\"\n");
 
     store.reload();
 
@@ -147,14 +147,14 @@ class YamlDefinitionsStoreTest {
   void savesAndReadsBackARule() throws IOException {
     Rule rule =
         new Rule(
-            "eau-swde", "Eau SWDE", "facture", new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, true);
+            "eau-swde", "Eau SWDE", List.of("facture"), new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, true);
 
     store.save(new Definitions(Definitions.CURRENT_VERSION, List.of(), List.of(rule)));
 
     assertThat(store.current().rules()).containsExactly(rule);
     assertThat(Files.readString(rulesFile))
-        .contains("\"eau-swde\"", "\"Eau SWDE\"", "\"facture\"", "[[\"swde\"]]", "\"divers/eau\"")
-        .doesNotContain("nom-fichier", "libelle-date-preferee");
+        .contains("\"eau-swde\"", "\"Eau SWDE\"", "typeIds: [facture]", "[[\"swde\"]]", "\"divers/eau\"")
+        .doesNotContain("fileName", "preferredDateLabel");
   }
 
   @Test
@@ -163,7 +163,7 @@ class YamlDefinitionsStoreTest {
         new Rule(
             "eau-swde",
             "Eau SWDE",
-            "facture",
+            List.of("facture"),
             new ContainsExpression(List.of(List.of("swde"))),
             "divers/eau",
             null,
@@ -173,7 +173,7 @@ class YamlDefinitionsStoreTest {
     store.save(new Definitions(Definitions.CURRENT_VERSION, List.of(), List.of(rule)));
 
     assertThat(store.current().rules()).containsExactly(rule);
-    assertThat(Files.readString(rulesFile)).contains("date-preferee: \"Periode du\"");
+    assertThat(Files.readString(rulesFile)).contains("preferredDateLabel: \"Periode du\"");
   }
 
   @Test
@@ -182,7 +182,7 @@ class YamlDefinitionsStoreTest {
         new Rule(
             "acme",
             "Fiches de paie Acme",
-            "paie",
+            List.of("paie"),
             new ContainsExpression(List.of(List.of("acme sa"))),
             "personnes/{personne}/travail/acme/fiches-de-paie",
             null,
@@ -193,7 +193,7 @@ class YamlDefinitionsStoreTest {
     store.save(new Definitions(Definitions.CURRENT_VERSION, List.of(), List.of(rule)));
 
     assertThat(store.current().rules()).containsExactly(rule);
-    assertThat(Files.readString(rulesFile)).contains("demande: [personne]");
+    assertThat(Files.readString(rulesFile)).contains("requestedGenres: [personne]");
   }
 
   @Test
@@ -202,7 +202,7 @@ class YamlDefinitionsStoreTest {
         new Rule(
             "facture-generique",
             "Facture generique",
-            "facture",
+            List.of("facture"),
             null,
             "divers/a-classer",
             null,
@@ -213,7 +213,7 @@ class YamlDefinitionsStoreTest {
     store.save(new Definitions(Definitions.CURRENT_VERSION, List.of(), List.of(rule)));
 
     assertThat(store.current().rules()).containsExactly(rule);
-    assertThat(Files.readString(rulesFile)).doesNotContain("contient:");
+    assertThat(Files.readString(rulesFile)).doesNotContain("contains:");
   }
 
   @Test
@@ -222,7 +222,7 @@ class YamlDefinitionsStoreTest {
         new Rule(
             "engie",
             "Electricite Engie",
-            "facture",
+            List.of("facture"),
             new ContainsExpression(List.of(List.of("engie"), List.of("electrabel"))),
             "habitations/energie/engie",
             "{date}_facture_engie",
@@ -237,15 +237,22 @@ class YamlDefinitionsStoreTest {
   @Test
   void writesABakCopyOfTheRulesFile() throws IOException {
     Rule first =
-        new Rule("eau-swde", "Eau SWDE", "facture", new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, true);
+        new Rule(
+            "eau-swde", "Eau SWDE", List.of("facture"), new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, true);
     Rule second =
         new Rule(
-            "eau-swde", "Eau SWDE", "facture", new ContainsExpression(List.of(List.of("swde", "compteur"))), "divers/eau", null, true);
+            "eau-swde",
+            "Eau SWDE",
+            List.of("facture"),
+            new ContainsExpression(List.of(List.of("swde", "compteur"))),
+            "divers/eau",
+            null,
+            true);
 
     store.save(new Definitions(Definitions.CURRENT_VERSION, List.of(), List.of(first)));
     store.save(new Definitions(Definitions.CURRENT_VERSION, List.of(), List.of(second)));
 
-    Path bak = rulesFile.resolveSibling("regles.yaml.bak");
+    Path bak = rulesFile.resolveSibling("rules.yaml.bak");
     assertThat(Files.readString(bak)).contains("[[\"swde\"]]").doesNotContain("compteur");
   }
 
@@ -253,23 +260,30 @@ class YamlDefinitionsStoreTest {
   void reloadsAHandEditedRulesFile() throws IOException {
     Files.writeString(
         rulesFile,
-        "- id: \"eau-swde\"\n  nom: \"Eau SWDE\"\n  actif: true\n  type: \"facture\"\n  contient: [[\"swde\"]]\n  chemin: \"divers/eau\"\n");
+        "- id: \"eau-swde\"\n  name: \"Eau SWDE\"\n  active: true\n  typeIds: [facture]\n  contains: [[\"swde\"]]\n  path: \"divers/eau\"\n");
 
     store.reload();
 
     assertThat(store.current().rules())
         .containsExactly(
             new Rule(
-                "eau-swde", "Eau SWDE", "facture", new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, true));
+                "eau-swde",
+                "Eau SWDE",
+                List.of("facture"),
+                new ContainsExpression(List.of(List.of("swde"))),
+                "divers/eau",
+                null,
+                true));
   }
 
   @Test
   void anInvalidRulesFileKeepsThePreviousDefinitionsAndReportsAnError() throws IOException {
     Rule valid =
-        new Rule("eau-swde", "Eau SWDE", "facture", new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, true);
+        new Rule(
+            "eau-swde", "Eau SWDE", List.of("facture"), new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, true);
     store.save(new Definitions(Definitions.CURRENT_VERSION, List.of(), List.of(valid)));
 
-    Files.writeString(rulesFile, "- id: \"eau-swde\"\n  nom: \"Eau SWDE\"\n");
+    Files.writeString(rulesFile, "- id: \"eau-swde\"\n  name: \"Eau SWDE\"\n");
 
     store.reload();
 
@@ -285,7 +299,7 @@ class YamlDefinitionsStoreTest {
 
     assertThat(store.current().genres()).containsExactly(genre);
     Path genresFile = tempDir.resolve("data").resolve("definitions").resolve("genres.yaml");
-    assertThat(Files.readString(genresFile)).contains("\"vehicule\"", "\"véhicule\"", "\"#f97316\"", "actif: true");
+    assertThat(Files.readString(genresFile)).contains("\"vehicule\"", "\"véhicule\"", "\"#f97316\"", "active: true");
   }
 
   @Test

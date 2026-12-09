@@ -115,7 +115,7 @@ class TypeControllerTest {
                 new Rule(
                     "eau-swde",
                     "Eau SWDE",
-                    "facture",
+                    List.of("facture"),
                     new be.lafargue.paperwork.core.definitions.ContainsExpression(List.of(List.of("swde"))),
                     "divers/eau",
                     null,

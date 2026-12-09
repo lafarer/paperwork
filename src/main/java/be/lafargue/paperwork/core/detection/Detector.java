@@ -154,7 +154,7 @@ public final class Detector {
 
     List<Rule> typeAndTextMatches =
         definitions.activeRules().stream()
-            .filter(rule -> rule.typeId().equals(selectedTypeId.get()))
+            .filter(rule -> rule.typeIds().contains(selectedTypeId.get()))
             .filter(rule -> rule.contains() == null || rule.contains().matches(paddedText))
             .toList();
     boolean anyGenresResolved =
