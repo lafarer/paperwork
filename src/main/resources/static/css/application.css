@@ -237,6 +237,12 @@
     flex-wrap: wrap;
 }
 
+.definition-card-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
 .definition-card-stats {
     display: grid;
     grid-template-columns: auto 1fr;
