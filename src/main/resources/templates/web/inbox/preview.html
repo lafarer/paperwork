@@ -181,21 +181,23 @@
                 }
             }
 
-            // #viewer (not #viewerContainer, which has its own overflow:auto and absorbs its
-            // content's overflow before it could ever reach the iframe) grows freely with its
-            // pages - its scrollHeight is the PDF's real total height, known from "pagesinit"
-            // onward (pages get their final CSS size before the canvas itself is painted).
-            // Sizing the iframe to that height (plus the toolbar it sits under) means
-            // #viewerContainer never needs to scroll on its own: only the browser window does.
+            // Sized to one page, not the whole document: a single-page PDF then shows fully with
+            // no wasted space and no scrollbar of its own, while a multi-page one keeps pdf.js's
+            // own continuous-scroll viewer (#viewerContainer) to move between pages, the same way
+            // any other embedded PDF viewer works - stacking every page's height instead would
+            // make the iframe as tall as the whole document, which is correct for one page but
+            // absurd for a 50-page one. The first page's own div (data-page-number="1", confirmed
+            // in the vendored viewer.mjs) gets its final CSS size from "pagesinit" onward, before
+            // its canvas is even painted.
             function resizeFrameToContent() {
                 const doc = pdfFrame.contentDocument;
-                const viewer = doc.getElementById('viewer');
-                if (!viewer) {
+                const firstPage = doc.querySelector('#viewer .page[data-page-number="1"]');
+                if (!firstPage) {
                     return;
                 }
                 const toolbarHeight =
                     parseFloat(getComputedStyle(doc.documentElement).getPropertyValue('--toolbar-height')) || 32;
-                pdfFrame.style.height = (viewer.scrollHeight + toolbarHeight) + 'px';
+                pdfFrame.style.height = (firstPage.getBoundingClientRect().height + toolbarHeight) + 'px';
             }
 
             function wireUpPdfViewer() {
