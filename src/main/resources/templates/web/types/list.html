@@ -42,7 +42,7 @@
     </sl:empty>
 
     <sl:item-group th:unless="${rows.isEmpty()}">
-        <sl:item th:each="item, rowStat : ${rows}" size="sm"
+        <sl:item th:each="item, rowStat : ${rows}" size="sm" variant="outline"
                  th:with="inboxCount=${typeCountsInInbox.get(item.row().definition().name()) ?: 0}">
             <sl:item-content>
                 <sl:item-title level="3" th:text="${item.row().definition().name()}">Facture</sl:item-title>

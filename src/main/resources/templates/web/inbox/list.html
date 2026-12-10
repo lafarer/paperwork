@@ -100,8 +100,7 @@
     </sl:empty>
     <sl:item-group th:unless="${rows.isEmpty()}">
         <th:block th:each="row, rowStat : ${rows}">
-            <sl:item-separator th:unless="${rowStat.first}"></sl:item-separator>
-            <sl:item class="inbox-row" size="sm" th:attr="data-path=${row.relativePath()}">
+            <sl:item class="inbox-row" size="sm" variant="outline" th:attr="data-path=${row.relativePath()}">
                 <sl:item-media th:if="${row.supported()}">
                     <sl:checkbox hx-trigger="change"
                                  th:checked="${selectedPaths.contains(row.relativePath())}"
