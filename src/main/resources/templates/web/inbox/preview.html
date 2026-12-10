@@ -181,21 +181,41 @@
                 }
             }
 
+            // #viewer (not #viewerContainer, which has its own overflow:auto and absorbs its
+            // content's overflow before it could ever reach the iframe) grows freely with its
+            // pages - its scrollHeight is the PDF's real total height, known from "pagesinit"
+            // onward (pages get their final CSS size before the canvas itself is painted).
+            // Sizing the iframe to that height (plus the toolbar it sits under) means
+            // #viewerContainer never needs to scroll on its own: only the browser window does.
+            function resizeFrameToContent() {
+                const doc = pdfFrame.contentDocument;
+                const viewer = doc.getElementById('viewer');
+                if (!viewer) {
+                    return;
+                }
+                const toolbarHeight =
+                    parseFloat(getComputedStyle(doc.documentElement).getPropertyValue('--toolbar-height')) || 32;
+                pdfFrame.style.height = (viewer.scrollHeight + toolbarHeight) + 'px';
+            }
+
             function wireUpPdfViewer() {
                 const app = pdfFrame.contentWindow.PDFViewerApplication;
                 if (!app || !app.eventBus) {
                     return false;
                 }
                 pdfFrame.contentDocument.addEventListener('click', onDateHighlightClick);
+                app.eventBus.on('pagesinit', resizeFrameToContent);
                 app.eventBus.on('pagerendered', ({pageNumber, source}) => {
                     injectHighlights(pageNumber, source.div);
                     syncHighlights();
+                    resizeFrameToContent();
                 });
                 (app.pdfViewer?._pages ?? []).forEach((page, index) => {
                     if (page.div.dataset.loaded === 'true') {
                         injectHighlights(index + 1, page.div);
                     }
                 });
+                resizeFrameToContent();
                 syncHighlights();
                 return true;
             }
