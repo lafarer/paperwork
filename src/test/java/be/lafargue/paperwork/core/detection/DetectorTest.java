@@ -122,9 +122,9 @@ class DetectorTest {
   @Test
   void theUsersChoiceWinsOverTheFreshDetection() {
     ExtractedText text = textOf("Voici votre facture du mois");
-    Definitions definitions = definitionsOf(type("facture", "Facture", "facture"));
+    Definitions definitions = definitionsOf(type("facture", "Facture", "facture"), type("autre", "Autre chose"));
 
-    Proposition proposition = Detector.detect(text, definitions, new UserChoices("Autre chose"), TODAY);
+    Proposition proposition = Detector.detect(text, definitions, new UserChoices("autre"), TODAY);
 
     assertThat(proposition.selectedType()).isEqualTo("Autre chose");
   }
@@ -311,10 +311,10 @@ class DetectorTest {
                 rule("engie", "Electricite Engie", "facture", "habitations/energie/engie", null, "engie"),
                 rule("recharge", "Recharge borne", "facture", "vehicules/entretien", null, "borne de recharge")));
 
-    Proposition keepsChoice = Detector.detect(text, definitions, new UserChoices("Facture", "recharge"), TODAY);
+    Proposition keepsChoice = Detector.detect(text, definitions, new UserChoices("facture", "recharge"), TODAY);
     assertThat(keepsChoice.selectedRuleId()).isEqualTo("recharge");
 
-    Proposition dropsStaleChoice = Detector.detect(text, definitions, new UserChoices("Fiche de paie", "recharge"), TODAY);
+    Proposition dropsStaleChoice = Detector.detect(text, definitions, new UserChoices("paie", "recharge"), TODAY);
     assertThat(dropsStaleChoice.ruleCandidates()).isEmpty();
     assertThat(dropsStaleChoice.selectedRuleId()).isNull();
   }
@@ -507,7 +507,7 @@ class DetectorTest {
     Rule rule = new Rule("r1", "Facture generique", List.of("facture"), null, "divers/a-classer", null, true);
     Definitions definitions =
         new Definitions(Definitions.CURRENT_VERSION, List.of(type("facture", "Facture", "facture")), List.of(rule));
-    UserChoices choice = new UserChoices("Facture", null, null, Map.of());
+    UserChoices choice = new UserChoices("facture", null, null, Map.of());
 
     Proposition proposition = Detector.detect(text, definitions, choice, TODAY);
 

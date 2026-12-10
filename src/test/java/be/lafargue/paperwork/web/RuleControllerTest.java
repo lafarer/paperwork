@@ -64,9 +64,9 @@ class RuleControllerTest {
         .andExpect(redirectedUrl("/rules"));
 
     Rule created = definitionsStore.current().rules().get(0);
-    assertThat(created.id()).isEqualTo("eau-swde");
+    assertThat(created.id()).isNotBlank();
     assertThat(created.typeIds()).containsExactly("facture");
-    assertThat(usageStore.find("eau-swde")).isPresent();
+    assertThat(usageStore.find(created.id())).isPresent();
   }
 
   @Test

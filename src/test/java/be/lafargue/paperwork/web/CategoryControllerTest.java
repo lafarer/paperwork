@@ -53,8 +53,8 @@ class CategoryControllerTest {
         .andExpect(redirectedUrl("/categories"));
 
     Category created = definitionsStore.current().categories().get(0);
-    assertThat(created.id()).isEqualTo("habitation");
-    assertThat(usageStore.find("habitation")).isPresent();
+    assertThat(created.id()).isNotBlank();
+    assertThat(usageStore.find(created.id())).isPresent();
   }
 
   @Test

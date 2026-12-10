@@ -38,7 +38,10 @@ public final class Detector {
 
   public static Proposition detect(ExtractedText text, Definitions definitions, UserChoices userChoices, LocalDate today) {
     List<TypeCandidate> typeCandidates = matchTypes(text, definitions.activeTypes());
-    String selectedType = userChoices.type() != null ? userChoices.type() : preselectType(typeCandidates);
+    String selectedType =
+        userChoices.typeId() != null
+            ? definitions.typeById(userChoices.typeId()).map(Type::name).orElse(null)
+            : preselectType(typeCandidates);
 
     List<CategorySelection> tagSelections = matchTags(text, definitions, userChoices.tagChoices());
 

@@ -83,8 +83,8 @@ class TypeControllerTest {
 
   private void assertCreated() {
     Type created = definitionsStore.current().types().get(0);
-    org.assertj.core.api.Assertions.assertThat(created.id()).isEqualTo("facture");
-    org.assertj.core.api.Assertions.assertThat(usageStore.find("facture")).isPresent();
+    org.assertj.core.api.Assertions.assertThat(created.id()).isNotBlank();
+    org.assertj.core.api.Assertions.assertThat(usageStore.find(created.id())).isPresent();
   }
 
   @Test

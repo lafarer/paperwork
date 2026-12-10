@@ -109,10 +109,12 @@ class ArchivingServiceTest {
 
   @Test
   void includesTheChosenTypeInTheArchivedName() throws IOException {
+    definitionsStore.save(
+        new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture"), true))));
     writeInboxFile("facture.pdf");
     analysisStore.save(
         Analysis.extracted("sha-1", "facture.pdf", ExtractedText.from(List.of()), Instant.now())
-            .withUserChoices(new UserChoices("Facture", null, LocalDate.of(2026, 10, 15))));
+            .withUserChoices(new UserChoices("facture", null, LocalDate.of(2026, 10, 15))));
 
     String archivedPath = archivingService.validate("facture.pdf", "sha-1");
 

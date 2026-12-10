@@ -71,8 +71,10 @@ class ReviewServiceTest {
 
   @Test
   void propositionForADocumentNotYetExtractedHasNoCandidatesButKeepsASavedChoice() {
+    definitionsStore.save(
+        new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture"), true))));
     Analysis waiting =
-        Analysis.waiting("sha-1", "facture.pdf", Instant.now()).withUserChoices(new UserChoices("Facture"));
+        Analysis.waiting("sha-1", "facture.pdf", Instant.now()).withUserChoices(new UserChoices("facture"));
     analysisStore.save(waiting);
 
     Proposition proposition = reviewService.propositionFor("sha-1");
@@ -104,7 +106,7 @@ class ReviewServiceTest {
     Proposition proposition = reviewService.chooseType("sha-1", "Facture");
 
     assertThat(proposition.selectedType()).isEqualTo("Facture");
-    assertThat(analysisStore.find("sha-1").orElseThrow().userChoices()).isEqualTo(new UserChoices("Facture"));
+    assertThat(analysisStore.find("sha-1").orElseThrow().userChoices()).isEqualTo(new UserChoices("facture"));
     assertThat(definitionsStore.current().types()).hasSize(1);
   }
 
@@ -115,11 +117,10 @@ class ReviewServiceTest {
     reviewService.chooseType("sha-1", "Nouveau Type");
 
     Type created = definitionsStore.current().types().get(0);
-    assertThat(created.id()).isEqualTo("nouveau-type");
     assertThat(created.name()).isEqualTo("Nouveau Type");
     assertThat(created.keywords()).isEmpty();
     assertThat(created.active()).isTrue();
-    assertThat(usageStore.find("nouveau-type").orElseThrow().createdAt()).isEqualTo(Instant.parse("2026-12-02T10:00:00Z"));
+    assertThat(usageStore.find(created.id()).orElseThrow().createdAt()).isEqualTo(Instant.parse("2026-12-02T10:00:00Z"));
   }
 
   @Test
@@ -129,10 +130,10 @@ class ReviewServiceTest {
     Proposition proposition = reviewService.createType("sha-1", "Avis d'echeance", "echeance, avis");
 
     Type created = definitionsStore.current().types().get(0);
-    assertThat(created.id()).isEqualTo("avis-d-echeance");
+    assertThat(created.name()).isEqualTo("Avis d'echeance");
     assertThat(created.keywords()).containsExactly("echeance", "avis");
     assertThat(proposition.selectedType()).isEqualTo("Avis d'echeance");
-    assertThat(usageStore.find("avis-d-echeance").orElseThrow().createdAt()).isEqualTo(Instant.parse("2026-12-02T10:00:00Z"));
+    assertThat(usageStore.find(created.id()).orElseThrow().createdAt()).isEqualTo(Instant.parse("2026-12-02T10:00:00Z"));
   }
 
   @Test
@@ -151,12 +152,12 @@ class ReviewServiceTest {
   void clearingTheTypeSavesANullChoice() throws IOException {
     analysisStore.save(
         Analysis.extracted("sha-1", "facture.pdf", textOf("Rien a voir"), Instant.now())
-            .withUserChoices(new UserChoices("Facture")));
+            .withUserChoices(new UserChoices("facture")));
 
     Proposition proposition = reviewService.chooseType("sha-1", "  ");
 
     assertThat(proposition.selectedType()).isNull();
-    assertThat(analysisStore.find("sha-1").orElseThrow().userChoices().type()).isNull();
+    assertThat(analysisStore.find("sha-1").orElseThrow().userChoices().typeId()).isNull();
   }
 
   @Test
@@ -170,20 +171,20 @@ class ReviewServiceTest {
                     "eau-swde", "Eau SWDE", List.of("facture"), new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, true))));
     analysisStore.save(
         Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now())
-            .withUserChoices(new UserChoices("Facture")));
+            .withUserChoices(new UserChoices("facture")));
 
     Proposition proposition = reviewService.chooseRule("sha-1", "eau-swde");
 
     assertThat(proposition.selectedRuleId()).isEqualTo("eau-swde");
     assertThat(analysisStore.find("sha-1").orElseThrow().userChoices())
-        .isEqualTo(new UserChoices("Facture", "eau-swde"));
+        .isEqualTo(new UserChoices("facture", "eau-swde"));
   }
 
   @Test
   void clearingTheRuleSavesANullChoice() {
     analysisStore.save(
         Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now())
-            .withUserChoices(new UserChoices("Facture", "eau-swde")));
+            .withUserChoices(new UserChoices("facture", "eau-swde")));
 
     reviewService.chooseRule("sha-1", " ");
 
@@ -194,20 +195,20 @@ class ReviewServiceTest {
   void choosingADateSavesItAndKeepsTheTypeAndRuleChoices() {
     analysisStore.save(
         Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now())
-            .withUserChoices(new UserChoices("Facture", "eau-swde")));
+            .withUserChoices(new UserChoices("facture", "eau-swde")));
 
     Proposition proposition = reviewService.chooseDate("sha-1", "2026-10-15");
 
     assertThat(proposition.selectedDate()).isEqualTo(LocalDate.of(2026, 10, 15));
     assertThat(analysisStore.find("sha-1").orElseThrow().userChoices())
-        .isEqualTo(new UserChoices("Facture", "eau-swde", LocalDate.of(2026, 10, 15)));
+        .isEqualTo(new UserChoices("facture", "eau-swde", LocalDate.of(2026, 10, 15)));
   }
 
   @Test
   void clearingTheDateSavesANullChoice() {
     analysisStore.save(
         Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now())
-            .withUserChoices(new UserChoices("Facture", "eau-swde", LocalDate.of(2026, 10, 15))));
+            .withUserChoices(new UserChoices("facture", "eau-swde", LocalDate.of(2026, 10, 15))));
 
     reviewService.chooseDate("sha-1", " ");
 
@@ -224,15 +225,14 @@ class ReviewServiceTest {
         reviewService.createRule("sha-1", "Eau SWDE", List.of("facture"), "swde", false, "divers/eau", null, null, null);
 
     Rule created = definitionsStore.current().rules().get(0);
-    assertThat(created.id()).isEqualTo("eau-swde");
     assertThat(created.typeIds()).containsExactly("facture");
     assertThat(created.path()).isEqualTo("divers/eau");
     assertThat(created.fileName()).isNull();
     assertThat(created.preferredDateLabel()).isNull();
-    assertThat(proposition.selectedRuleId()).isEqualTo("eau-swde");
-    assertThat(analysisStore.find("sha-1").orElseThrow().userChoices().ruleId()).isEqualTo("eau-swde");
-    assertThat(analysisStore.find("sha-1").orElseThrow().userChoices().type()).isEqualTo("Facture");
-    assertThat(usageStore.find("eau-swde").orElseThrow().createdAt()).isEqualTo(Instant.parse("2026-12-02T10:00:00Z"));
+    assertThat(proposition.selectedRuleId()).isEqualTo(created.id());
+    assertThat(analysisStore.find("sha-1").orElseThrow().userChoices().ruleId()).isEqualTo(created.id());
+    assertThat(analysisStore.find("sha-1").orElseThrow().userChoices().typeId()).isEqualTo("facture");
+    assertThat(usageStore.find(created.id()).orElseThrow().createdAt()).isEqualTo(Instant.parse("2026-12-02T10:00:00Z"));
   }
 
   @Test
@@ -243,8 +243,9 @@ class ReviewServiceTest {
 
     reviewService.createRule("sha-1", "Eau SWDE", List.of("facture"), "swde", false, "divers/eau", null, null, null);
 
-    assertThat(analysisStore.find("sha-1").orElseThrow().userChoices().type()).isEqualTo("Facture");
-    assertThat(analysisStore.find("sha-1").orElseThrow().userChoices().ruleId()).isEqualTo("eau-swde");
+    Rule created = definitionsStore.current().rules().get(0);
+    assertThat(analysisStore.find("sha-1").orElseThrow().userChoices().typeId()).isEqualTo("facture");
+    assertThat(analysisStore.find("sha-1").orElseThrow().userChoices().ruleId()).isEqualTo(created.id());
   }
 
   @Test
@@ -264,14 +265,15 @@ class ReviewServiceTest {
             List.of(new Type("facture", "Facture", List.of("facture"), true), new Type("paie", "Fiche de paie", List.of("paie"), true))));
     analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now()));
     reviewService.createRule("sha-1", "Eau SWDE", List.of("facture"), "swde", false, "divers/eau", null, null, null);
+    String ruleId = definitionsStore.current().rules().get(0).id();
 
     reviewService.updateRule(
-        "sha-1", "eau-swde", "Eau SWDE", List.of("paie"), "swde", false, "divers/eau", null, null, null);
+        "sha-1", ruleId, "Eau SWDE", List.of("paie"), "swde", false, "divers/eau", null, null, null);
 
-    Rule updated = definitionsStore.current().ruleById("eau-swde").orElseThrow();
+    Rule updated = definitionsStore.current().ruleById(ruleId).orElseThrow();
     assertThat(updated.typeIds()).containsExactly("paie");
-    assertThat(analysisStore.find("sha-1").orElseThrow().userChoices().type()).isEqualTo("Fiche de paie");
-    assertThat(analysisStore.find("sha-1").orElseThrow().userChoices().ruleId()).isEqualTo("eau-swde");
+    assertThat(analysisStore.find("sha-1").orElseThrow().userChoices().typeId()).isEqualTo("paie");
+    assertThat(analysisStore.find("sha-1").orElseThrow().userChoices().ruleId()).isEqualTo(ruleId);
   }
 
   @Test
@@ -280,11 +282,12 @@ class ReviewServiceTest {
         new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture"), true))));
     analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now()));
     reviewService.createRule("sha-1", "Eau SWDE", List.of("facture"), "swde", false, "divers/eau", null, null, null);
+    String ruleId = definitionsStore.current().rules().get(0).id();
 
     assertThatThrownBy(
             () ->
                 reviewService.updateRule(
-                    "sha-1", "eau-swde", "Eau SWDE", List.of("inconnu"), "swde", false, "divers/eau", null, null, null))
+                    "sha-1", ruleId, "Eau SWDE", List.of("inconnu"), "swde", false, "divers/eau", null, null, null))
         .isInstanceOf(IllegalArgumentException.class);
   }
 
@@ -333,7 +336,7 @@ class ReviewServiceTest {
     definitionsStore.save(
         new Definitions(
             Definitions.CURRENT_VERSION,
-            List.of(),
+            List.of(new Type("facture", "Facture", List.of("facture"), true)),
             List.of(),
             List.of(new Category("habitation", "habitation", "#22c55e", true)),
             List.of(
@@ -345,7 +348,7 @@ class ReviewServiceTest {
                     true))));
     analysisStore.save(
         Analysis.extracted("sha-1", "facture.pdf", textOf("facture sans rapport"), Instant.now())
-            .withUserChoices(new UserChoices("Facture")));
+            .withUserChoices(new UserChoices("facture")));
 
     Proposition proposition = reviewService.chooseTag("sha-1", "habitation", "Rue de la Paix");
 
@@ -388,12 +391,11 @@ class ReviewServiceTest {
     reviewService.createTag("sha-1", "habitation", "Rue de la Paix", "rue de la paix, bruxelles", false);
 
     Tag created = definitionsStore.current().tags().get(0);
-    assertThat(created.id()).isEqualTo("rue-de-la-paix");
     assertThat(created.categoryId()).isEqualTo("habitation");
     assertThat(created.searchValues().alternatives()).containsExactly(List.of("rue de la paix", "bruxelles"));
     assertThat(analysisStore.find("sha-1").orElseThrow().userChoices().tagChoices())
-        .containsEntry("habitation", "rue-de-la-paix");
-    assertThat(usageStore.find("rue-de-la-paix").orElseThrow().createdAt()).isEqualTo(Instant.parse("2026-12-02T10:00:00Z"));
+        .containsEntry("habitation", created.id());
+    assertThat(usageStore.find(created.id()).orElseThrow().createdAt()).isEqualTo(Instant.parse("2026-12-02T10:00:00Z"));
   }
 
   @Test

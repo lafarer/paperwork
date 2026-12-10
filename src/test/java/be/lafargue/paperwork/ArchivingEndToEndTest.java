@@ -110,7 +110,7 @@ class ArchivingEndToEndTest {
         .andExpect(status().isOk());
 
     Path typesFile = tempDir.resolve("data/definitions/types.yaml");
-    assertThat(Files.readString(typesFile)).contains("\"facture\"", "\"Facture\"", "active: true");
+    assertThat(Files.readString(typesFile)).contains("\"Facture\"", "active: true");
 
     Files.writeString(
         typesFile, "- id: \"facture\"\n  name: \"Facture\"\n  keywords: [\"facture\"]\n  active: true\n");
@@ -153,7 +153,7 @@ class ArchivingEndToEndTest {
         .andExpect(status().is3xxRedirection());
 
     Path rulesFile = tempDir.resolve("data/definitions/rules.yaml");
-    assertThat(Files.readString(rulesFile)).contains("\"eau-swde\"", "\"Eau SWDE\"", "\"swde\"", "\"divers/eau\"");
+    assertThat(Files.readString(rulesFile)).contains("\"Eau SWDE\"", "\"swde\"", "\"divers/eau\"");
 
     chooseDate("facture-swde-1.pdf", "2026-10-20");
     mockMvc
@@ -195,17 +195,18 @@ class ArchivingEndToEndTest {
     awaitUntil(() -> bodyOf("/inbox").contains("premier-loyer.pdf"));
     awaitUntil(() -> bodyOf("/inbox/preview/premier-loyer.pdf").contains("value=\"Facture\""));
 
+    String habitationId = categoryIdByName("Habitation");
     mockMvc
         .perform(
             post("/tags")
-                .param("categoryId", "habitation")
+                .param("categoryId", habitationId)
                 .param("name", "Rue de la Paix")
                 .param("searchValues", "rue de la paix")
                 .param("forSha256", sha256Of("premier-loyer.pdf")))
         .andExpect(status().is3xxRedirection());
 
     Path tagsFile = tempDir.resolve("data/definitions/tags.yaml");
-    assertThat(Files.readString(tagsFile)).contains("\"rue-de-la-paix\"", "\"Rue de la Paix\"", "\"habitation\"");
+    assertThat(Files.readString(tagsFile)).contains("\"Rue de la Paix\"", "\"" + habitationId + "\"");
 
     mockMvc
         .perform(
@@ -214,7 +215,7 @@ class ArchivingEndToEndTest {
                 .param("typeIds", "facture")
                 .param("contains", "paix")
                 .param("path", "habitations/{habitation}")
-                .param("requestedCategoryIds", "habitation")
+                .param("requestedCategoryIds", habitationId)
                 .param("forSha256", sha256Of("premier-loyer.pdf")))
         .andExpect(status().is3xxRedirection());
 
@@ -248,6 +249,15 @@ class ArchivingEndToEndTest {
     Matcher matcher = Pattern.compile("forSha256=([a-f0-9]+)").matcher(bodyOf("/inbox/preview/" + relativePath));
     if (!matcher.find()) {
       throw new AssertionError("No forSha256 found on the preview page for " + relativePath);
+    }
+    return matcher.group(1);
+  }
+
+  /** A seeded category's (UUID) id, scraped from the combobox options on the tag creation page. */
+  private String categoryIdByName(String name) throws Exception {
+    Matcher matcher = Pattern.compile("value=\"([a-zA-Z0-9-]+)\"[^>]*>" + Pattern.quote(name) + "<").matcher(bodyOf("/tags/new"));
+    if (!matcher.find()) {
+      throw new AssertionError("No category named " + name + " found on /tags/new");
     }
     return matcher.group(1);
   }

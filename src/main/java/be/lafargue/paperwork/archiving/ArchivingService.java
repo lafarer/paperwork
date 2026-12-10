@@ -165,7 +165,11 @@ public class ArchivingService {
     }
     UserChoices userChoices = Optional.ofNullable(analysis.get().userChoices()).orElse(UserChoices.NONE);
     if (analysis.get().status() != Analysis.Status.EXTRACTED) {
-      return new Proposition(List.of(), userChoices.type(), List.of(), userChoices.ruleId(), List.of(), userChoices.date());
+      String typeName =
+          userChoices.typeId() != null
+              ? definitionsStore.current().typeById(userChoices.typeId()).map(Type::name).orElse(null)
+              : null;
+      return new Proposition(List.of(), typeName, List.of(), userChoices.ruleId(), List.of(), userChoices.date());
     }
     return Detector.detect(analysis.get().extractedText(), definitionsStore.current(), userChoices, LocalDate.now(clock));
   }

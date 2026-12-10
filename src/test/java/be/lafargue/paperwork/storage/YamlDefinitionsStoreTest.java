@@ -87,7 +87,7 @@ class YamlDefinitionsStoreTest {
     YamlDefinitionsStore restarted = new YamlDefinitionsStore(properties);
     restarted.start();
 
-    assertThat(restarted.current().categories()).extracting(Category::id).containsExactly("personne");
+    assertThat(restarted.current().categories()).extracting(Category::name).containsExactly("personne");
   }
 
   @Test

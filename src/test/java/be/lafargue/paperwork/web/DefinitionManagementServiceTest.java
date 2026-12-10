@@ -60,33 +60,36 @@ class DefinitionManagementServiceTest {
   }
 
   @Test
-  void createTypeAssignsASlugifiedIdAndRecordsCreation() throws IOException {
+  void createTypeAssignsAFreshIdAndRecordsCreation() throws IOException {
     service.createType("Fiche de paie", "paie, fiche");
 
     Type created = definitionsStore.current().types().get(0);
-    assertThat(created.id()).isEqualTo("fiche-de-paie");
+    assertThat(created.id()).isNotBlank();
     assertThat(created.keywords()).containsExactly("paie", "fiche");
     assertThat(created.active()).isTrue();
-    assertThat(usageStore.find("fiche-de-paie").orElseThrow().createdAt()).isEqualTo(Instant.parse("2026-12-02T10:00:00Z"));
+    assertThat(usageStore.find(created.id()).orElseThrow().createdAt()).isEqualTo(Instant.parse("2026-12-02T10:00:00Z"));
   }
 
   @Test
-  void createTypeAddsANumericSuffixOnAnIdCollision() throws IOException {
+  void createTypeNeverReusesAnIdEvenForTheSameName() throws IOException {
     service.createType("Facture", "facture");
-
     service.createType("Facture", "invoice");
 
-    assertThat(definitionsStore.current().types()).extracting(Type::id).containsExactly("facture", "facture-2");
+    List<Type> types = definitionsStore.current().types();
+    assertThat(types).hasSize(2);
+    assertThat(types.get(0).id()).isNotEqualTo(types.get(1).id());
   }
 
   @Test
   void updateTypeChangesNameAndKeywordsButKeepsIdAndActive() throws IOException {
     service.createType("Facture", "facture");
-    service.setTypeActive("facture", false);
+    String id = definitionsStore.current().types().get(0).id();
+    service.setTypeActive(id, false);
 
-    service.updateType("facture", "Facture d'énergie", "facture, invoice");
+    service.updateType(id, "Facture d'énergie", "facture, invoice");
 
-    Type updated = definitionsStore.current().typeById("facture").orElseThrow();
+    Type updated = definitionsStore.current().typeById(id).orElseThrow();
+    assertThat(updated.id()).isEqualTo(id);
     assertThat(updated.name()).isEqualTo("Facture d'énergie");
     assertThat(updated.keywords()).containsExactly("facture", "invoice");
     assertThat(updated.active()).isFalse();
@@ -95,29 +98,34 @@ class DefinitionManagementServiceTest {
   @Test
   void rulesCitingTypeListsTheRuleNamesUsingIt() throws IOException {
     service.createType("Facture", "facture");
-    service.createRule("Eau SWDE", List.of("facture"), "swde", false, "divers/eau", null, null, null);
+    String typeId = definitionsStore.current().types().get(0).id();
+    service.createRule("Eau SWDE", List.of(typeId), "swde", false, "divers/eau", null, null, null);
 
-    assertThat(service.rulesCitingType("facture")).containsExactly("Eau SWDE");
+    assertThat(service.rulesCitingType(typeId)).containsExactly("Eau SWDE");
   }
 
   @Test
   void rulesCitingTypeListsARuleThatAlsoCitesOtherTypes() throws IOException {
     service.createType("Facture", "facture");
     service.createType("Avis", "avis");
-    service.createRule("Eau SWDE", List.of("facture", "avis"), "swde", false, "divers/eau", null, null, null);
+    List<Type> types = definitionsStore.current().types();
+    String factureId = types.get(0).id();
+    String avisId = types.get(1).id();
+    service.createRule("Eau SWDE", List.of(factureId, avisId), "swde", false, "divers/eau", null, null, null);
 
-    assertThat(service.rulesCitingType("facture")).containsExactly("Eau SWDE");
-    assertThat(service.rulesCitingType("avis")).containsExactly("Eau SWDE");
+    assertThat(service.rulesCitingType(factureId)).containsExactly("Eau SWDE");
+    assertThat(service.rulesCitingType(avisId)).containsExactly("Eau SWDE");
   }
 
   @Test
   void deleteTypeRemovesItAndItsUsageStatistics() throws IOException {
     service.createType("Facture", "facture");
+    String id = definitionsStore.current().types().get(0).id();
 
-    service.deleteType("facture");
+    service.deleteType(id);
 
     assertThat(definitionsStore.current().types()).isEmpty();
-    assertThat(usageStore.find("facture")).isEmpty();
+    assertThat(usageStore.find(id)).isEmpty();
   }
 
   // ---- Categories ----
@@ -127,38 +135,44 @@ class DefinitionManagementServiceTest {
     service.createCategory("habitation", "#22c55e");
 
     Category created = definitionsStore.current().categories().get(0);
-    assertThat(created.id()).isEqualTo("habitation");
+    assertThat(created.id()).isNotBlank();
     assertThat(created.color()).isEqualTo("#22c55e");
-    assertThat(usageStore.find("habitation").orElseThrow().createdAt()).isEqualTo(Instant.parse("2026-12-02T10:00:00Z"));
+    assertThat(usageStore.find(created.id()).orElseThrow().createdAt()).isEqualTo(Instant.parse("2026-12-02T10:00:00Z"));
   }
 
   @Test
   void tagNamesOfCategoryListsOnlyTagsOfThatCategory() throws IOException {
     service.createCategory("habitation", "#22c55e");
     service.createCategory("vehicule", "#f97316");
-    service.createTag("Rue de la Paix", "habitation", "rue de la paix", false);
-    service.createTag("Kia EV6", "vehicule", "kia ev6", false);
+    List<Category> categories = definitionsStore.current().categories();
+    String habitationId = categories.get(0).id();
+    String vehiculeId = categories.get(1).id();
+    service.createTag("Rue de la Paix", habitationId, "rue de la paix", false);
+    service.createTag("Kia EV6", vehiculeId, "kia ev6", false);
 
-    assertThat(service.tagNamesOfCategory("habitation")).containsExactly("Rue de la Paix");
+    assertThat(service.tagNamesOfCategory(habitationId)).containsExactly("Rue de la Paix");
   }
 
   @Test
   void rulesCitingCategoryListsRulesRequestingIt() throws IOException {
     service.createType("Facture", "facture");
     service.createCategory("habitation", "#22c55e");
-    service.createRule("Facture generique", List.of("facture"), "facture", false, "personnes/{habitation}", null, null, List.of("habitation"));
+    String typeId = definitionsStore.current().types().get(0).id();
+    String categoryId = definitionsStore.current().categories().get(0).id();
+    service.createRule("Facture generique", List.of(typeId), "facture", false, "personnes/{habitation}", null, null, List.of(categoryId));
 
-    assertThat(service.rulesCitingCategory("habitation")).containsExactly("Facture generique");
+    assertThat(service.rulesCitingCategory(categoryId)).containsExactly("Facture generique");
   }
 
   @Test
   void deleteCategoryRemovesItAndItsUsageStatistics() throws IOException {
     service.createCategory("habitation", "#22c55e");
+    String id = definitionsStore.current().categories().get(0).id();
 
-    service.deleteCategory("habitation");
+    service.deleteCategory(id);
 
     assertThat(definitionsStore.current().categories()).isEmpty();
-    assertThat(usageStore.find("habitation")).isEmpty();
+    assertThat(usageStore.find(id)).isEmpty();
   }
 
   // ---- Tags ----
@@ -172,8 +186,9 @@ class DefinitionManagementServiceTest {
   @Test
   void createTagParsesACommaSeparatedListAsOneAndGroup() throws IOException {
     service.createCategory("habitation", "#22c55e");
+    String categoryId = definitionsStore.current().categories().get(0).id();
 
-    service.createTag("Rue de la Paix", "habitation", "rue de la paix, bruxelles", false);
+    service.createTag("Rue de la Paix", categoryId, "rue de la paix, bruxelles", false);
 
     Tag created = definitionsStore.current().tags().get(0);
     assertThat(created.searchValues()).isEqualTo(new ContainsExpression(List.of(List.of("rue de la paix", "bruxelles"))));
@@ -183,8 +198,9 @@ class DefinitionManagementServiceTest {
   @Test
   void createTagParsesACommaSeparatedListAsSeparateAlternativesInAnyMode() throws IOException {
     service.createCategory("personne", "#22c55e");
+    String categoryId = definitionsStore.current().categories().get(0).id();
 
-    service.createTag("Eric", "personne", "eric, e. lafargue", true);
+    service.createTag("Eric", categoryId, "eric, e. lafargue", true);
 
     Tag created = definitionsStore.current().tags().get(0);
     assertThat(created.searchValues()).isEqualTo(new ContainsExpression(List.of(List.of("eric"), List.of("e. lafargue"))));
@@ -193,21 +209,25 @@ class DefinitionManagementServiceTest {
   @Test
   void updateTagRejectsAnUnknownCategory() throws IOException {
     service.createCategory("habitation", "#22c55e");
-    service.createTag("Rue de la Paix", "habitation", "rue de la paix", false);
+    String categoryId = definitionsStore.current().categories().get(0).id();
+    service.createTag("Rue de la Paix", categoryId, "rue de la paix", false);
+    String tagId = definitionsStore.current().tags().get(0).id();
 
-    assertThatThrownBy(() -> service.updateTag("rue-de-la-paix", "Rue de la Paix", "inconnu", "rue de la paix", false))
+    assertThatThrownBy(() -> service.updateTag(tagId, "Rue de la Paix", "inconnu", "rue de la paix", false))
         .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
   void deleteTagRemovesItAndItsUsageStatistics() throws IOException {
     service.createCategory("habitation", "#22c55e");
-    service.createTag("Rue de la Paix", "habitation", "rue de la paix", false);
+    String categoryId = definitionsStore.current().categories().get(0).id();
+    service.createTag("Rue de la Paix", categoryId, "rue de la paix", false);
+    String tagId = definitionsStore.current().tags().get(0).id();
 
-    service.deleteTag("rue-de-la-paix");
+    service.deleteTag(tagId);
 
     assertThat(definitionsStore.current().tags()).isEmpty();
-    assertThat(usageStore.find("rue-de-la-paix")).isEmpty();
+    assertThat(usageStore.find(tagId)).isEmpty();
   }
 
   // ---- Rules ----
@@ -215,28 +235,31 @@ class DefinitionManagementServiceTest {
   @Test
   void createRulePersistsEveryFieldAndRecordsCreation() throws IOException {
     service.createType("Facture", "facture");
+    String typeId = definitionsStore.current().types().get(0).id();
 
-    service.createRule("Eau SWDE", List.of("facture"), "swde", false, "divers/eau", "{date}_eau", "Periode du", null);
+    service.createRule("Eau SWDE", List.of(typeId), "swde", false, "divers/eau", "{date}_eau", "Periode du", null);
 
     Rule created = definitionsStore.current().rules().get(0);
-    assertThat(created.id()).isEqualTo("eau-swde");
-    assertThat(created.typeIds()).containsExactly("facture");
+    assertThat(created.id()).isNotBlank();
+    assertThat(created.typeIds()).containsExactly(typeId);
     assertThat(created.path()).isEqualTo("divers/eau");
     assertThat(created.fileName()).isEqualTo("{date}_eau");
     assertThat(created.preferredDateLabel()).isEqualTo("Periode du");
     assertThat(created.active()).isTrue();
-    assertThat(usageStore.find("eau-swde").orElseThrow().createdAt()).isEqualTo(Instant.parse("2026-12-02T10:00:00Z"));
+    assertThat(usageStore.find(created.id()).orElseThrow().createdAt()).isEqualTo(Instant.parse("2026-12-02T10:00:00Z"));
   }
 
   @Test
   void updateRuleChangesFieldsButKeepsIdAndActive() throws IOException {
     service.createType("Facture", "facture");
-    service.createRule("Eau SWDE", List.of("facture"), "swde", false, "divers/eau", null, null, null);
-    service.setRuleActive("eau-swde", false);
+    String typeId = definitionsStore.current().types().get(0).id();
+    service.createRule("Eau SWDE", List.of(typeId), "swde", false, "divers/eau", null, null, null);
+    String ruleId = definitionsStore.current().rules().get(0).id();
+    service.setRuleActive(ruleId, false);
 
-    service.updateRule("eau-swde", "Eau SWDE Wallonie", List.of("facture"), "swde, wallonie", false, "divers/eau", null, null, null);
+    service.updateRule(ruleId, "Eau SWDE Wallonie", List.of(typeId), "swde, wallonie", false, "divers/eau", null, null, null);
 
-    Rule updated = definitionsStore.current().ruleById("eau-swde").orElseThrow();
+    Rule updated = definitionsStore.current().ruleById(ruleId).orElseThrow();
     assertThat(updated.name()).isEqualTo("Eau SWDE Wallonie");
     assertThat(updated.active()).isFalse();
   }
@@ -244,21 +267,25 @@ class DefinitionManagementServiceTest {
   @Test
   void setRuleActiveTogglesWithoutTouchingOtherFields() throws IOException {
     service.createType("Facture", "facture");
-    service.createRule("Eau SWDE", List.of("facture"), "swde", false, "divers/eau", null, null, null);
+    String typeId = definitionsStore.current().types().get(0).id();
+    service.createRule("Eau SWDE", List.of(typeId), "swde", false, "divers/eau", null, null, null);
+    String ruleId = definitionsStore.current().rules().get(0).id();
 
-    service.setRuleActive("eau-swde", false);
+    service.setRuleActive(ruleId, false);
 
-    assertThat(definitionsStore.current().ruleById("eau-swde").orElseThrow().active()).isFalse();
+    assertThat(definitionsStore.current().ruleById(ruleId).orElseThrow().active()).isFalse();
   }
 
   @Test
   void deleteRuleRemovesItAndItsUsageStatisticsWithNoCitationCheck() throws IOException {
     service.createType("Facture", "facture");
-    service.createRule("Eau SWDE", List.of("facture"), "swde", false, "divers/eau", null, null, null);
+    String typeId = definitionsStore.current().types().get(0).id();
+    service.createRule("Eau SWDE", List.of(typeId), "swde", false, "divers/eau", null, null, null);
+    String ruleId = definitionsStore.current().rules().get(0).id();
 
-    service.deleteRule("eau-swde");
+    service.deleteRule(ruleId);
 
     assertThat(definitionsStore.current().rules()).isEmpty();
-    assertThat(usageStore.find("eau-swde")).isEmpty();
+    assertThat(usageStore.find(ruleId)).isEmpty();
   }
 }

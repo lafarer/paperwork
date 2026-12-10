@@ -6,7 +6,7 @@ import be.lafargue.paperwork.core.definitions.Category;
 import be.lafargue.paperwork.core.definitions.Rule;
 import be.lafargue.paperwork.core.definitions.Tag;
 import be.lafargue.paperwork.core.definitions.Type;
-import be.lafargue.paperwork.core.naming.Slugifier;
+import be.lafargue.paperwork.core.naming.Ids;
 import be.lafargue.paperwork.storage.DefinitionsStore;
 import be.lafargue.paperwork.storage.Usage;
 import be.lafargue.paperwork.storage.UsageStore;
@@ -49,7 +49,7 @@ public class DefinitionManagementService {
 
   public void createType(String name, String keywordsInput) throws IOException {
     Definitions definitions = definitionsStore.current();
-    String id = freshId(name, definitions.types().stream().map(Type::id).toList());
+    String id = Ids.fresh();
     Type newType = new Type(id, name, parseList(keywordsInput), true);
     List<Type> updated = new ArrayList<>(definitions.types());
     updated.add(newType);
@@ -98,7 +98,7 @@ public class DefinitionManagementService {
 
   public void createCategory(String name, String color) throws IOException {
     Definitions definitions = definitionsStore.current();
-    String id = freshId(name, definitions.categories().stream().map(Category::id).toList());
+    String id = Ids.fresh();
     Category newCategory = new Category(id, name, color, true);
     List<Category> updated = new ArrayList<>(definitions.categories());
     updated.add(newCategory);
@@ -155,7 +155,7 @@ public class DefinitionManagementService {
     if (definitions.categoryById(categoryId).isEmpty()) {
       throw new IllegalArgumentException("Unknown category " + categoryId);
     }
-    String id = freshId(name, definitions.tags().stream().map(Tag::id).toList());
+    String id = Ids.fresh();
     Tag newTag = new Tag(id, name, categoryId, parseContains(searchValuesInput, searchValuesMatchAny), true);
     List<Tag> updated = new ArrayList<>(definitions.tags());
     updated.add(newTag);
@@ -215,7 +215,7 @@ public class DefinitionManagementService {
       throws IOException {
     Definitions definitions = definitionsStore.current();
     requireKnownTypes(definitions, typeIds);
-    String id = freshId(name, definitions.rules().stream().map(Rule::id).toList());
+    String id = Ids.fresh();
     Rule newRule =
         new Rule(
             id,
@@ -334,18 +334,6 @@ public class DefinitionManagementService {
             })
         .sorted(Comparator.comparing(DefinitionRow::lastUsedAt, Comparator.nullsFirst(Comparator.naturalOrder())))
         .toList();
-  }
-
-  /** A fresh, unique id for a new definition: the name slugified, with a numeric suffix on a collision. */
-  private static String freshId(String name, List<String> existingIds) {
-    String base = Slugifier.slugify(name);
-    String candidate = base;
-    int suffix = 2;
-    while (existingIds.contains(candidate)) {
-      candidate = base + "-" + suffix;
-      suffix++;
-    }
-    return candidate;
   }
 
   /**

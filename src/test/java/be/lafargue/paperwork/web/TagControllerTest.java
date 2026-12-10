@@ -61,9 +61,9 @@ class TagControllerTest {
         .andExpect(redirectedUrl("/tags"));
 
     Tag created = definitionsStore.current().tags().get(0);
-    assertThat(created.id()).isEqualTo("rue-de-la-paix");
+    assertThat(created.id()).isNotBlank();
     assertThat(created.searchValues()).isEqualTo(new ContainsExpression(List.of(List.of("rue de la paix", "bruxelles"))));
-    assertThat(usageStore.find("rue-de-la-paix")).isPresent();
+    assertThat(usageStore.find(created.id())).isPresent();
   }
 
   @Test

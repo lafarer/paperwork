@@ -6,6 +6,7 @@ import be.lafargue.paperwork.core.definitions.Category;
 import be.lafargue.paperwork.core.definitions.Rule;
 import be.lafargue.paperwork.core.definitions.Tag;
 import be.lafargue.paperwork.core.definitions.Type;
+import be.lafargue.paperwork.core.naming.Ids;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
@@ -76,6 +77,7 @@ public class YamlDefinitionsStore implements DefinitionsStore {
   @PostConstruct
   void start() throws IOException {
     Files.createDirectories(typesFile.getParent());
+    LegacyIdMigration.migrateIfNeeded(Path.of(properties.data()));
     if (!Files.exists(categoriesFile)) {
       writeFile(categoriesFile, "categories", startingCategories());
     }
@@ -135,11 +137,11 @@ public class YamlDefinitionsStore implements DefinitionsStore {
 
   private static List<Category> startingCategories() {
     return List.of(
-        new Category("personne", "Personne", "#3b82f6", true),
-        new Category("habitation", "Habitation", "#22c55e", true),
-        new Category("vehicule", "Véhicule", "#f97316", true),
-        new Category("compte-bancaire", "Compte bancaire", "#a855f7", true),
-        new Category("emetteur", "Emetteur", "#ef4444", true));
+        new Category(Ids.fresh(), "Personne", "#3b82f6", true),
+        new Category(Ids.fresh(), "Habitation", "#22c55e", true),
+        new Category(Ids.fresh(), "Véhicule", "#f97316", true),
+        new Category(Ids.fresh(), "Compte bancaire", "#a855f7", true),
+        new Category(Ids.fresh(), "Emetteur", "#ef4444", true));
   }
 
   private <T> T readFile(Path file, TypeReference<T> type) throws IOException {

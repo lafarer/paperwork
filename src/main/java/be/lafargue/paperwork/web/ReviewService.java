@@ -16,7 +16,7 @@ import be.lafargue.paperwork.core.detection.TagCandidate;
 import be.lafargue.paperwork.core.detection.TypeCandidate;
 import be.lafargue.paperwork.core.detection.UserChoices;
 import be.lafargue.paperwork.core.naming.NameTemplate;
-import be.lafargue.paperwork.core.naming.Slugifier;
+import be.lafargue.paperwork.core.naming.Ids;
 import be.lafargue.paperwork.core.text.ExtractedText;
 import be.lafargue.paperwork.core.text.Rectangle;
 import be.lafargue.paperwork.core.text.TextPosition;
@@ -75,9 +75,11 @@ public class ReviewService {
     UserChoices userChoices = Optional.ofNullable(analysis.get().userChoices()).orElse(UserChoices.NONE);
     if (analysis.get().status() != Analysis.Status.EXTRACTED) {
       List<CategorySelection> tagSelections = tagSelectionsWithoutText(userChoices.tagChoices());
+      String typeName =
+          userChoices.typeId() != null ? definitionsStore.current().typeById(userChoices.typeId()).map(Type::name).orElse(null) : null;
       return new Proposition(
           List.of(),
-          userChoices.type(),
+          typeName,
           List.of(),
           userChoices.ruleId(),
           List.of(),
@@ -269,12 +271,12 @@ public class ReviewService {
   /** Saves the type chosen or typed in the review, creating it if it is a new name. */
   public Proposition chooseType(String sha256, String typeInput) throws IOException {
     String trimmed = typeInput == null ? "" : typeInput.trim();
-    String resolvedType = trimmed.isEmpty() ? null : resolveOrCreateType(trimmed);
+    String resolvedTypeId = trimmed.isEmpty() ? null : resolveOrCreateType(trimmed);
 
     Analysis analysis = analysisOf(sha256);
     UserChoices current = Optional.ofNullable(analysis.userChoices()).orElse(UserChoices.NONE);
     analysisStore.save(
-        analysis.withUserChoices(new UserChoices(resolvedType, current.ruleId(), current.date(), current.tagChoices())));
+        analysis.withUserChoices(new UserChoices(resolvedTypeId, current.ruleId(), current.date(), current.tagChoices())));
 
     return propositionFor(sha256);
   }
@@ -286,7 +288,7 @@ public class ReviewService {
     UserChoices current = Optional.ofNullable(analysis.userChoices()).orElse(UserChoices.NONE);
     analysisStore.save(
         analysis.withUserChoices(
-            new UserChoices(current.type(), trimmed.isEmpty() ? null : trimmed, current.date(), current.tagChoices())));
+            new UserChoices(current.typeId(), trimmed.isEmpty() ? null : trimmed, current.date(), current.tagChoices())));
 
     return propositionFor(sha256);
   }
@@ -298,7 +300,7 @@ public class ReviewService {
     Analysis analysis = analysisOf(sha256);
     UserChoices current = Optional.ofNullable(analysis.userChoices()).orElse(UserChoices.NONE);
     analysisStore.save(
-        analysis.withUserChoices(new UserChoices(current.type(), current.ruleId(), date, current.tagChoices())));
+        analysis.withUserChoices(new UserChoices(current.typeId(), current.ruleId(), date, current.tagChoices())));
 
     return propositionFor(sha256);
   }
@@ -320,7 +322,7 @@ public class ReviewService {
       updatedChoices.put(categoryId, resolvedValue);
     }
     analysisStore.save(
-        analysis.withUserChoices(new UserChoices(current.type(), current.ruleId(), current.date(), updatedChoices)));
+        analysis.withUserChoices(new UserChoices(current.typeId(), current.ruleId(), current.date(), updatedChoices)));
 
     return propositionFor(sha256);
   }
@@ -343,7 +345,7 @@ public class ReviewService {
       throw new IllegalStateException("Unknown category " + categoryId);
     }
     Tag newTag =
-        new Tag(Slugifier.slugify(tagName), tagName, categoryId, parseContains(searchValuesInput, searchValuesMatchAny), true);
+        new Tag(Ids.fresh(), tagName, categoryId, parseContains(searchValuesInput, searchValuesMatchAny), true);
     List<Tag> updatedTags = new ArrayList<>(definitions.tags());
     updatedTags.add(newTag);
     definitionsStore.save(
@@ -376,7 +378,7 @@ public class ReviewService {
 
     Rule newRule =
         new Rule(
-            Slugifier.slugify(ruleName),
+            Ids.fresh(),
             ruleName,
             typeIds,
             parseOptionalContains(containsInput, containsMatchAny),
@@ -394,7 +396,7 @@ public class ReviewService {
     Analysis analysis = analysisOf(sha256);
     UserChoices current = Optional.ofNullable(analysis.userChoices()).orElse(UserChoices.NONE);
     analysisStore.save(
-        analysis.withUserChoices(new UserChoices(type.name(), newRule.id(), current.date(), current.tagChoices())));
+        analysis.withUserChoices(new UserChoices(type.id(), newRule.id(), current.date(), current.tagChoices())));
 
     return propositionFor(sha256);
   }
@@ -433,7 +435,7 @@ public class ReviewService {
 
     Analysis analysis = analysisOf(sha256);
     UserChoices current = Optional.ofNullable(analysis.userChoices()).orElse(UserChoices.NONE);
-    analysisStore.save(analysis.withUserChoices(new UserChoices(type.name(), ruleId, current.date(), current.tagChoices())));
+    analysisStore.save(analysis.withUserChoices(new UserChoices(type.id(), ruleId, current.date(), current.tagChoices())));
 
     return propositionFor(sha256);
   }
@@ -486,6 +488,7 @@ public class ReviewService {
     return value == null || value.isBlank() ? null : value.trim();
   }
 
+  /** Resolves a typed type name to its id, creating the type first if it's new. */
   private String resolveOrCreateType(String typedName) throws IOException {
     return resolveOrCreateType(typedName, List.of());
   }
@@ -495,14 +498,14 @@ public class ReviewService {
     Optional<Type> existing =
         definitions.activeTypes().stream().filter(type -> type.name().equalsIgnoreCase(typedName)).findFirst();
     if (existing.isPresent()) {
-      return existing.get().name();
+      return existing.get().id();
     }
-    Type newType = new Type(Slugifier.slugify(typedName), typedName, keywords, true);
+    Type newType = new Type(Ids.fresh(), typedName, keywords, true);
     List<Type> updatedTypes = new ArrayList<>(definitions.types());
     updatedTypes.add(newType);
     definitionsStore.save(
         new Definitions(Definitions.CURRENT_VERSION, updatedTypes, definitions.rules(), definitions.categories(), definitions.tags()));
     usageStore.recordCreation(newType.id(), Instant.now(clock));
-    return newType.name();
+    return newType.id();
   }
 }
