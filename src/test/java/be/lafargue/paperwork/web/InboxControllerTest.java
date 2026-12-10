@@ -259,7 +259,7 @@ class InboxControllerTest {
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("hx-swap-oob")))
         .andExpect(content().string(containsString("id=\"inbox-progress\"")))
-        .andExpect(content().string(containsString("1 of 1 analyzed")));
+        .andExpect(content().string(containsString("1 sur 1 analysés")));
   }
 
   @Test
@@ -300,8 +300,8 @@ class InboxControllerTest {
     mockMvc
         .perform(post("/inbox/reanalyze").param("relativePath", "facture.pdf"))
         .andExpect(status().isOk())
-        .andExpect(content().string(containsString("Analyzing...")))
-        .andExpect(content().string(containsString("Re-analyze")))
+        .andExpect(content().string(containsString("En cours d")))
+        .andExpect(content().string(containsString("Ré-analyser")))
         .andExpect(content().string(containsString("disabled=\"disabled\"")));
 
     verify(extractionQueue).reanalyze("abc123", "facture.pdf", Path.of("/inbox/facture.pdf"), DocumentFormat.PDF);

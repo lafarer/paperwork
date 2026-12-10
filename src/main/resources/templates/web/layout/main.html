@@ -81,6 +81,19 @@
                     <th:block th:replace="${breadcrumb}"></th:block>
                 </sl:breadcrumb-list>
             </sl:breadcrumb>
+            <sl:slot name="end">
+                <sl:dropdown-menu id="language-menu">
+                    <sl:dropdown-menu-trigger variant="ghost" size="icon-sm" th:attr="aria-label=#{nav_language_label}">
+                        <sl:icon name="languages"/>
+                        <span th:text="${#locale.language.toUpperCase()}">FR</span>
+                    </sl:dropdown-menu-trigger>
+                    <sl:dropdown-menu-content align="end">
+                        <sl:dropdown-menu-item as="a" href="?lang=fr">Français</sl:dropdown-menu-item>
+                        <sl:dropdown-menu-item as="a" href="?lang=en">English</sl:dropdown-menu-item>
+                        <sl:dropdown-menu-item as="a" href="?lang=nl">Nederlands</sl:dropdown-menu-item>
+                    </sl:dropdown-menu-content>
+                </sl:dropdown-menu>
+            </sl:slot>
         </sl:site-header>
         <div class="page">
             <div class="page-title-bar">

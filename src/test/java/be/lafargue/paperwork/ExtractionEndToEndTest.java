@@ -78,21 +78,21 @@ class ExtractionEndToEndTest {
   void aDroppedDocumentMovesFromWaitingToExtractedAndCanBeReanalyzed() throws Exception {
     writeFictitiousPdf(inbox.resolve("facture.pdf"));
 
-    awaitUntil(() -> bodyOf("/inbox").contains("Analyzing..."));
-    assertThat(bodyOf("/inbox")).contains("0 of 1 analyzed");
+    awaitUntil(() -> bodyOf("/inbox").contains("En cours d"));
+    assertThat(bodyOf("/inbox")).contains("0 sur 1 analysés");
 
-    awaitUntil(() -> bodyOf("/inbox").contains("Extracted"));
-    assertThat(bodyOf("/inbox")).contains("1 of 1 analyzed");
+    awaitUntil(() -> bodyOf("/inbox").contains("Extrait"));
+    assertThat(bodyOf("/inbox")).contains("1 sur 1 analysés");
 
     mockMvc
         .perform(post("/inbox/reanalyze").param("relativePath", "facture.pdf"))
         .andExpect(status().isOk())
-        .andExpect(content().string(org.hamcrest.Matchers.containsString("Analyzing...")));
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("En cours d")));
 
-    assertThat(bodyOf("/inbox")).contains("0 of 1 analyzed");
+    assertThat(bodyOf("/inbox")).contains("0 sur 1 analysés");
 
-    awaitUntil(() -> bodyOf("/inbox").contains("Extracted"));
-    assertThat(bodyOf("/inbox")).contains("1 of 1 analyzed");
+    awaitUntil(() -> bodyOf("/inbox").contains("Extrait"));
+    assertThat(bodyOf("/inbox")).contains("1 sur 1 analysés");
   }
 
   private String bodyOf(String url) throws Exception {

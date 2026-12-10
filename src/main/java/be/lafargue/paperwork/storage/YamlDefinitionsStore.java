@@ -135,11 +135,11 @@ public class YamlDefinitionsStore implements DefinitionsStore {
 
   private static List<Category> startingCategories() {
     return List.of(
-        new Category("personne", "personne", "#3b82f6", true),
-        new Category("habitation", "habitation", "#22c55e", true),
-        new Category("vehicule", "véhicule", "#f97316", true),
-        new Category("compte", "compte", "#a855f7", true),
-        new Category("emetteur", "émetteur", "#ef4444", true));
+        new Category("personne", "Personne", "#3b82f6", true),
+        new Category("habitation", "Habitation", "#22c55e", true),
+        new Category("vehicule", "Véhicule", "#f97316", true),
+        new Category("compte-bancaire", "Compte bancaire", "#a855f7", true),
+        new Category("emetteur", "Emetteur", "#ef4444", true));
   }
 
   private <T> T readFile(Path file, TypeReference<T> type) throws IOException {

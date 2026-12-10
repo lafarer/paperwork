@@ -97,7 +97,7 @@ class TagControllerTest {
     mockMvc
         .perform(post("/tags").param("name", "").param("categoryId", "habitation").param("searchValues", ""))
         .andExpect(status().isOk())
-        .andExpect(content().string(containsString("required")));
+        .andExpect(content().string(containsString("obligatoire")));
   }
 
   @Test

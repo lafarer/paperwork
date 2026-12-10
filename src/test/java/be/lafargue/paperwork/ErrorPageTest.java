@@ -47,7 +47,7 @@ class ErrorPageTest {
     HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
 
     assertThat(response.statusCode()).isEqualTo(404);
-    assertThat(response.body()).contains("Document not found");
+    assertThat(response.body()).contains("Document introuvable");
     assertThat(response.body()).doesNotContain("Whitelabel", "ResponseStatusException");
   }
 }

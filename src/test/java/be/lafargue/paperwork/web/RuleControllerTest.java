@@ -123,7 +123,7 @@ class RuleControllerTest {
     mockMvc
         .perform(post("/rules").param("name", "").param("typeIds", "facture").param("path", "divers/eau"))
         .andExpect(status().isOk())
-        .andExpect(content().string(containsString("required")));
+        .andExpect(content().string(containsString("obligatoire")));
   }
 
   @Test

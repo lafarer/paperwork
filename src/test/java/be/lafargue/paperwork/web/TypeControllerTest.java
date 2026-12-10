@@ -71,7 +71,7 @@ class TypeControllerTest {
     mockMvc
         .perform(post("/types").param("name", "").param("keywords", ""))
         .andExpect(status().isOk())
-        .andExpect(content().string(containsString("required")));
+        .andExpect(content().string(containsString("obligatoire")));
   }
 
   @Test
@@ -125,6 +125,6 @@ class TypeControllerTest {
         .perform(get("/types"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("Eau SWDE")))
-        .andExpect(content().string(containsString("Deactivate instead")));
+        .andExpect(content().string(containsString("Désactiver à la place")));
   }
 }

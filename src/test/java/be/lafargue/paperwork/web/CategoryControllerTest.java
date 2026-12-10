@@ -78,7 +78,7 @@ class CategoryControllerTest {
     mockMvc
         .perform(post("/categories").param("name", "").param("color", ""))
         .andExpect(status().isOk())
-        .andExpect(content().string(containsString("required")));
+        .andExpect(content().string(containsString("obligatoire")));
   }
 
   @Test
@@ -123,6 +123,6 @@ class CategoryControllerTest {
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("Rue de la Paix")))
         .andExpect(content().string(containsString("Facture générique")))
-        .andExpect(content().string(containsString("Deactivate instead")));
+        .andExpect(content().string(containsString("Désactiver à la place")));
   }
 }
