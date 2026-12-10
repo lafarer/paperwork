@@ -36,8 +36,18 @@ public record Rule(
       throw new IllegalArgumentException("A rule needs at least one type");
     }
     typeIds = List.copyOf(typeIds);
-    path = Require.nonBlank(path, "path");
+    path = stripTrailingSlash(Require.nonBlank(path, "path"));
+    fileName = fileName == null ? null : stripLeadingSlash(fileName);
     requestedCategories = requestedCategories == null ? List.of() : List.copyOf(requestedCategories);
+  }
+
+  /** {@code path + "/" + fileName} (ArchivingService's own join) must never get a double or a missing slash. */
+  private static String stripTrailingSlash(String value) {
+    return value.length() > 1 && value.endsWith("/") ? value.substring(0, value.length() - 1) : value;
+  }
+
+  private static String stripLeadingSlash(String value) {
+    return value.length() > 1 && value.startsWith("/") ? value.substring(1) : value;
   }
 
   public Rule(
