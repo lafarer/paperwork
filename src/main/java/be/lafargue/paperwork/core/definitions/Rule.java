@@ -36,12 +36,18 @@ public record Rule(
       throw new IllegalArgumentException("A rule needs at least one type");
     }
     typeIds = List.copyOf(typeIds);
-    path = stripTrailingSlash(Require.nonBlank(path, "path"));
+    path = stripTrailingSlash(stripLeadingSlash(Require.nonBlank(path, "path")));
     fileName = fileName == null ? null : stripLeadingSlash(fileName);
     requestedCategories = requestedCategories == null ? List.of() : List.copyOf(requestedCategories);
   }
 
-  /** {@code path + "/" + fileName} (ArchivingService's own join) must never get a double or a missing slash. */
+  /**
+   * {@code path} is always relative to the archive root - a leading slash would make
+   * {@code java.nio.file.Path.resolve} treat it as absolute and ignore that root entirely
+   * (ArchiveFiles' own "escapes the archive root" check would then reject it at archiving time).
+   * {@code path + "/" + fileName} (ArchivingService's own join) must also never get a double or a
+   * missing slash.
+   */
   private static String stripTrailingSlash(String value) {
     return value.length() > 1 && value.endsWith("/") ? value.substring(0, value.length() - 1) : value;
   }
