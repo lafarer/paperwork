@@ -178,18 +178,19 @@
     position: absolute;
     pointer-events: none;
     border-radius: 1px;
+    opacity: 35%;
 }
 
 .highlight-type {
-    background-color: rgb(245 158 11 / 35%);
+    background-color: #f59e0b;
 }
 
 .highlight-tag {
-    background-color: rgb(16 185 129 / 35%);
+    background-color: #10b981;
 }
 
 .highlight-date {
-    background-color: rgb(59 130 246 / 35%);
+    background-color: #3b82f6;
     pointer-events: auto;
     cursor: pointer;
 }
