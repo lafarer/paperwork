@@ -130,7 +130,7 @@
                     </sl:item-description>
                     <sl:item-footer>
                         <div class="inbox-row-meta">
-                            <span th:text="${#numbers.formatInteger(row.size(), 1, 'DEFAULT')} + ' ' + #{inbox_unit_bytes}">1 024 o</span>
+                            <span th:text="${#numbers.formatDecimal(row.formattedSize().value(), 1, row.formattedSize().decimals())} + ' ' + #{__${row.formattedSize().unitMessageKey()}__}">470,2 Ko</span>
                             <sl:badge th:if="${!row.supported()}" variant="secondary"
                                       th:text="#{inbox_unsupported(${row.unsupportedExtension()})}">
                                 Format non supporté

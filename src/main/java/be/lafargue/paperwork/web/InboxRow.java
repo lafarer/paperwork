@@ -57,6 +57,29 @@ public record InboxRow(
     return extractionStatus == Analysis.Status.EXTRACTED || extractionStatus == Analysis.Status.ERROR;
   }
 
+  /** Human-readable size (e.g. 470.1 ko instead of 470 167 o), decimal (1000-based) units. */
+  public FormattedSize formattedSize() {
+    return formattedSize(size);
+  }
+
+  static FormattedSize formattedSize(long bytes) {
+    if (bytes < 1000) {
+      return new FormattedSize(bytes, 0, "inbox_unit_bytes");
+    }
+    double kilo = bytes / 1000.0;
+    if (kilo < 1000) {
+      return new FormattedSize(kilo, 1, "inbox_unit_kilobytes");
+    }
+    double mega = kilo / 1000.0;
+    if (mega < 1000) {
+      return new FormattedSize(mega, 1, "inbox_unit_megabytes");
+    }
+    return new FormattedSize(mega / 1000.0, 1, "inbox_unit_gigabytes");
+  }
+
+  /** {@code unitMessageKey} names a messages.properties entry so templates resolve it per locale. */
+  public record FormattedSize(double value, int decimals, String unitMessageKey) {}
+
   public static InboxRow of(InboxEntry entry, Optional<Analysis> analysis) {
     return of(entry, analysis, Proposition.NONE, Set.of(), null);
   }
