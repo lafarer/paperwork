@@ -77,7 +77,6 @@ public class YamlDefinitionsStore implements DefinitionsStore {
   @PostConstruct
   void start() throws IOException {
     Files.createDirectories(typesFile.getParent());
-    LegacyIdMigration.migrateIfNeeded(Path.of(properties.data()));
     if (!Files.exists(categoriesFile)) {
       writeFile(categoriesFile, "categories", startingCategories());
     }
