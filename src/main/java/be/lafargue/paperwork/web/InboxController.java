@@ -78,6 +78,11 @@ public class InboxController {
 
   private static final String DEFAULT_STATUS = "all";
 
+  @GetMapping("/")
+  public String root() {
+    return "redirect:/inbox";
+  }
+
   @GetMapping("/inbox")
   public String inbox(
       @RequestParam(required = false, defaultValue = DEFAULT_STATUS) String status,
