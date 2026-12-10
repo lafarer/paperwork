@@ -3,9 +3,12 @@ package be.lafargue.paperwork.web;
 import be.lafargue.paperwork.core.definitions.Category;
 import be.lafargue.paperwork.core.definitions.Rule;
 import be.lafargue.paperwork.core.definitions.Type;
+import be.lafargue.paperwork.core.naming.PathTemplate;
 import be.lafargue.paperwork.core.naming.Slugifier;
+import be.lafargue.paperwork.core.naming.TemplateVariables;
 import jakarta.validation.Valid;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -89,6 +92,13 @@ public class RuleController {
       addFormContext(model, null, null, resolvedReturnUrl, forSha256);
       return "web/rules/form";
     }
+    List<String> unknownTokens = unknownTemplateTokens(ruleForm.path(), fileName, requestedCategoryIds);
+    if (!unknownTokens.isEmpty()) {
+      addContainsFields(model, contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedCategoryIds);
+      addFormContext(model, null, null, resolvedReturnUrl, forSha256);
+      addUnknownTokenErrors(model, ruleForm.path(), fileName, unknownTokens);
+      return "web/rules/form";
+    }
     try {
       String createdId =
           definitions.createRule(
@@ -140,6 +150,13 @@ public class RuleController {
     if (bindingResult.hasErrors()) {
       addContainsFields(model, contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedCategoryIds);
       addFormContext(model, id, ruleOf(id).name(), resolvedReturnUrl, forSha256);
+      return "web/rules/form";
+    }
+    List<String> unknownTokens = unknownTemplateTokens(ruleForm.path(), fileName, requestedCategoryIds);
+    if (!unknownTokens.isEmpty()) {
+      addContainsFields(model, contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedCategoryIds);
+      addFormContext(model, id, ruleOf(id).name(), resolvedReturnUrl, forSha256);
+      addUnknownTokenErrors(model, ruleForm.path(), fileName, unknownTokens);
       return "web/rules/form";
     }
     try {
@@ -241,20 +258,57 @@ public class RuleController {
     model.addAttribute("preferredDateLabel", preferredDateLabel);
     model.addAttribute("requestedCategoryIds", requestedCategoryIds);
     model.addAttribute("categoryTokens", categoryTokens(requestedCategoryIds));
+    model.addAttribute("unknownTokens", List.of());
+    model.addAttribute("pathTokenError", false);
+    model.addAttribute("fileNameTokenError", false);
+  }
+
+  /** Overrides the defaults set by {@link #addContainsFields} once an unknown-token error was found at save time. */
+  private void addUnknownTokenErrors(Model model, String path, String fileName, List<String> unknownTokens) {
+    model.addAttribute("unknownTokens", unknownTokens.stream().map(token -> "{" + token + "}").toList());
+    model.addAttribute("pathTokenError", containsAnyToken(path, unknownTokens));
+    model.addAttribute("fileNameTokenError", fileName != null && containsAnyToken(fileName, unknownTokens));
   }
 
   /** {@code {slug}} for each requested category, in the order chosen, for the path/filename description. */
   private List<String> categoryTokens(List<String> requestedCategoryIds) {
+    return categorySlugs(requestedCategoryIds).stream().map(slug -> "{" + slug + "}").toList();
+  }
+
+  /** Bare (unbraced) slug for each requested category - the same names {@code Detector.templateValues} resolves them to. */
+  private List<String> categorySlugs(List<String> requestedCategoryIds) {
     if (requestedCategoryIds == null || requestedCategoryIds.isEmpty()) {
       return List.of();
     }
     Map<String, String> nameById =
         definitions.allCategories().stream().collect(Collectors.toMap(Category::id, Category::name));
-    return requestedCategoryIds.stream()
-        .map(nameById::get)
-        .filter(Objects::nonNull)
-        .map(name -> "{" + Slugifier.slugify(name) + "}")
-        .toList();
+    return requestedCategoryIds.stream().map(nameById::get).filter(Objects::nonNull).map(Slugifier::slugify).toList();
+  }
+
+  /** Tokens in {@code path}/{@code fileName} that are neither a base token ({@link TemplateVariables}) nor a requested category's slug. */
+  private List<String> unknownTemplateTokens(String path, String fileName, List<String> requestedCategoryIds) {
+    List<String> knownCategorySlugs = categorySlugs(requestedCategoryIds);
+    List<String> unknown = new ArrayList<>();
+    collectUnknownTokens(unknown, path, knownCategorySlugs);
+    if (fileName != null) {
+      collectUnknownTokens(unknown, fileName, knownCategorySlugs);
+    }
+    return unknown;
+  }
+
+  private static void collectUnknownTokens(List<String> unknown, String template, List<String> knownCategorySlugs) {
+    for (String token : PathTemplate.tokensIn(template)) {
+      if (!TemplateVariables.BASE_TOKENS.contains(token) && !knownCategorySlugs.contains(token) && !unknown.contains(token)) {
+        unknown.add(token);
+      }
+    }
+  }
+
+  private static boolean containsAnyToken(String template, List<String> tokens) {
+    if (template == null) {
+      return false;
+    }
+    return PathTemplate.tokensIn(template).stream().anyMatch(tokens::contains);
   }
 
   private void addRows(Model model, String status, boolean neverUsed, boolean inInbox) {

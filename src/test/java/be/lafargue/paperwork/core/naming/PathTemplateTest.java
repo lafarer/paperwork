@@ -28,4 +28,14 @@ class PathTemplateTest {
     assertThat(PathTemplate.resolve("{année}/{type}/{année}", Map.of("type", "facture", "année", "2026")))
         .isEqualTo("2026/facture/2026");
   }
+
+  @Test
+  void tokensInListsEachTokenNameInOrderWithoutBraces() {
+    assertThat(PathTemplate.tokensIn("{type}/{annee}_{type}")).containsExactly("type", "annee", "type");
+  }
+
+  @Test
+  void tokensInReturnsAnEmptyListWhenThereIsNoToken() {
+    assertThat(PathTemplate.tokensIn("divers/eau")).isEmpty();
+  }
 }

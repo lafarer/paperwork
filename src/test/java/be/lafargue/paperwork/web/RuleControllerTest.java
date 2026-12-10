@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import be.lafargue.paperwork.core.definitions.Category;
 import be.lafargue.paperwork.core.definitions.ContainsExpression;
 import be.lafargue.paperwork.core.definitions.Definitions;
 import be.lafargue.paperwork.core.definitions.Rule;
@@ -137,6 +138,75 @@ class RuleControllerTest {
   }
 
   @Test
+  void createRejectsAnUnknownVariableInPath() throws Exception {
+    mockMvc
+        .perform(post("/rules").param("name", "Eau SWDE").param("typeIds", "facture").param("path", "divers/{foo}"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("inconnues")))
+        .andExpect(content().string(containsString("{foo}")));
+
+    assertThat(definitionsStore.current().rules()).isEmpty();
+  }
+
+  @Test
+  void createRejectsAnUnknownVariableInFileName() throws Exception {
+    mockMvc
+        .perform(
+            post("/rules")
+                .param("name", "Eau SWDE")
+                .param("typeIds", "facture")
+                .param("path", "divers/eau")
+                .param("fileName", "{bar}_{type}"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("inconnues")))
+        .andExpect(content().string(containsString("{bar}")));
+
+    assertThat(definitionsStore.current().rules()).isEmpty();
+  }
+
+  @Test
+  void createRejectsACategoryTokenForANonRequestedCategory() throws Exception {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(new Type("facture", "Facture", List.of("facture"), true)),
+            List.of(),
+            List.of(new Category("vehicule", "Véhicule", "#f97316", true)),
+            List.of()));
+
+    mockMvc
+        .perform(post("/rules").param("name", "Eau SWDE").param("typeIds", "facture").param("path", "divers/{vehicule}"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("inconnues")))
+        .andExpect(content().string(containsString("{vehicule}")));
+
+    assertThat(definitionsStore.current().rules()).isEmpty();
+  }
+
+  @Test
+  void createAcceptsBaseAndSelectedCategoryTokens() throws Exception {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(new Type("facture", "Facture", List.of("facture"), true)),
+            List.of(),
+            List.of(new Category("personne", "Personne", "#3b82f6", true)),
+            List.of()));
+
+    mockMvc
+        .perform(
+            post("/rules")
+                .param("name", "Eau SWDE")
+                .param("typeIds", "facture")
+                .param("path", "{type}/{date}/{annee}/{mois}/{jour}/{personne}")
+                .param("requestedCategoryIds", "personne"))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/rules"));
+
+    assertThat(definitionsStore.current().rules()).hasSize(1);
+  }
+
+  @Test
   void editFormShowsTheRulesCurrentValues() throws Exception {
     definitionsStore.save(
         new Definitions(
@@ -145,6 +215,23 @@ class RuleControllerTest {
             List.of(new Rule("eau-swde", "Eau SWDE", List.of("facture"), new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, true))));
 
     mockMvc.perform(get("/rules/eau-swde/edit")).andExpect(status().isOk()).andExpect(content().string(containsString("Eau SWDE")));
+  }
+
+  @Test
+  void updateRejectsAnUnknownVariableInPath() throws Exception {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(new Type("facture", "Facture", List.of("facture"), true)),
+            List.of(new Rule("eau-swde", "Eau SWDE", List.of("facture"), new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, true))));
+
+    mockMvc
+        .perform(post("/rules/eau-swde/update").param("name", "Eau SWDE").param("typeIds", "facture").param("path", "divers/{foo}"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("inconnues")))
+        .andExpect(content().string(containsString("{foo}")));
+
+    assertThat(definitionsStore.current().ruleById("eau-swde").orElseThrow().path()).isEqualTo("divers/eau");
   }
 
   @Test

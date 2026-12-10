@@ -1,5 +1,7 @@
 package be.lafargue.paperwork.core.naming;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -24,5 +26,15 @@ public final class PathTemplate {
     }
     matcher.appendTail(result);
     return result.toString();
+  }
+
+  /** Names of every {@code {token}} found in the template, in order of appearance (braces stripped). */
+  public static List<String> tokensIn(String template) {
+    List<String> tokens = new ArrayList<>();
+    Matcher matcher = TOKEN.matcher(template);
+    while (matcher.find()) {
+      tokens.add(matcher.group(1));
+    }
+    return tokens;
   }
 }

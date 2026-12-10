@@ -214,7 +214,7 @@ class ArchivingEndToEndTest {
                 .param("typeIds", "facture")
                 .param("contains", "paix")
                 .param("path", "habitations/{habitation}")
-                .param("requestedCategories", "habitation")
+                .param("requestedCategoryIds", "habitation")
                 .param("forSha256", sha256Of("premier-loyer.pdf")))
         .andExpect(status().is3xxRedirection());
 
