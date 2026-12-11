@@ -203,9 +203,46 @@
 <th:block th:fragment="selectionBar(oob)">
 <div id="selection-bar" th:if="${selectionCount > 0}" th:attr="hx-swap-oob=${oob} ? 'true' : null">
     <span th:text="#{inbox_selection_count(${selectionCount})}">3 documents sélectionnés</span>
-    <sl:button as="a" size="sm" th:href="@{/inbox/selection}" th:text="#{inbox_selection_validate}">
-        Valider la sélection
-    </sl:button>
+    <sl:dropdown-menu id="selection-actions">
+        <sl:dropdown-menu-trigger variant="outline" size="sm">
+            <span th:text="#{inbox_selection_actions}">Actions</span>
+            <sl:icon name="chevron-down"/>
+        </sl:dropdown-menu-trigger>
+        <sl:dropdown-menu-content align="end">
+            <sl:dropdown-menu-item
+                    th:attr="hx-post=@{/inbox/selection/reanalyze(status=${status}, type=${type}, rule=${rule}, tags=${tags}, view=${view})}"
+                    hx-target="#inbox-list" hx-swap="outerHTML"
+                    th:text="#{inbox_action_reanalyze}">Ré-analyser</sl:dropdown-menu-item>
+            <sl:dropdown-menu-item as="a" th:href="@{/inbox/selection}" th:text="#{inbox_selection_validate}">
+                Valider la sélection
+            </sl:dropdown-menu-item>
+            <sl:dropdown-menu-separator/>
+            <sl:dropdown-menu-item variant="destructive"
+                                    th:attr="commandfor='selection-delete-confirm', command='show-modal'"
+                                    th:text="#{inbox_action_delete}">Supprimer</sl:dropdown-menu-item>
+        </sl:dropdown-menu-content>
+    </sl:dropdown-menu>
+
+    <sl:alert-dialog id="selection-delete-confirm" size="sm">
+        <sl:alert-dialog-header>
+            <sl:alert-dialog-media variant="destructive">
+                <sl:icon name="trash-2"/>
+            </sl:alert-dialog-media>
+            <sl:alert-dialog-title th:text="#{inbox_selection_delete_confirm_title}">
+                Supprimer ces documents ?
+            </sl:alert-dialog-title>
+            <sl:alert-dialog-description th:text="#{inbox_selection_delete_confirm_description(${selectionCount})}">
+                3 document(s) seront supprimés.
+            </sl:alert-dialog-description>
+        </sl:alert-dialog-header>
+        <sl:alert-dialog-footer>
+            <sl:alert-dialog-cancel/>
+            <sl:button variant="destructive"
+                       th:attr="hx-post=@{/inbox/selection/delete(status=${status}, type=${type}, rule=${rule}, tags=${tags}, view=${view})}"
+                       hx-target="#inbox-list" hx-swap="outerHTML"
+                       th:text="#{inbox_action_delete}">Supprimer</sl:button>
+        </sl:alert-dialog-footer>
+    </sl:alert-dialog>
 </div>
 <div id="selection-bar" th:unless="${selectionCount > 0}" th:attr="hx-swap-oob=${oob} ? 'true' : null"></div>
 </th:block>

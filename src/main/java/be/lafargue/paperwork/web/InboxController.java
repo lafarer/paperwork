@@ -309,6 +309,46 @@ public class InboxController {
     return "redirect:/inbox?bulkSucceeded=" + succeeded + "&bulkFailed=" + failed;
   }
 
+  @PostMapping("/inbox/selection/reanalyze")
+  public String reanalyzeSelection(
+      @RequestParam(required = false, defaultValue = DEFAULT_STATUS) String status,
+      @RequestParam(required = false, defaultValue = "") String type,
+      @RequestParam(required = false, defaultValue = "") String rule,
+      @RequestParam(required = false) List<String> tags,
+      @RequestParam(required = false, defaultValue = "table") String view,
+      Model model) {
+    for (String path : selectionService.selected()) {
+      findEntry(path)
+          .filter(entry -> entry.format() != null)
+          .ifPresent(
+              entry ->
+                  extractionQueue.reanalyze(
+                      entry.sha256(), entry.relativePath(), inboxFiles.resolve(entry.relativePath()), entry.format()));
+    }
+    addRowsAndProgress(model, status, type, rule, tags, view);
+    return "web/inbox/list :: listRefresh";
+  }
+
+  @PostMapping("/inbox/selection/delete")
+  public String deleteSelection(
+      @RequestParam(required = false, defaultValue = DEFAULT_STATUS) String status,
+      @RequestParam(required = false, defaultValue = "") String type,
+      @RequestParam(required = false, defaultValue = "") String rule,
+      @RequestParam(required = false) List<String> tags,
+      @RequestParam(required = false, defaultValue = "table") String view,
+      Model model) {
+    for (String path : selectionService.selected()) {
+      try {
+        inboxScanner.delete(path);
+      } catch (IOException | IllegalArgumentException e) {
+        log.warn("Could not delete {} during the group deletion", path, e);
+      }
+    }
+    selectionService.clear();
+    addRowsAndProgress(model, status, type, rule, tags, view);
+    return "web/inbox/list :: listRefresh";
+  }
+
   private SelectionPreviewRow previewRowFor(String relativePath) {
     Optional<InboxEntry> entry = findEntry(relativePath);
     if (entry.isEmpty()) {
