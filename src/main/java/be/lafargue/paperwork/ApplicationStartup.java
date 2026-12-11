@@ -29,6 +29,7 @@ public class ApplicationStartup implements ApplicationListener<WebServerInitiali
   @Override
   public void onApplicationEvent(WebServerInitializedEvent event) {
     this.port = event.getWebServer().getPort();
+    SingleInstanceGuard.recordPort(this.port);
   }
 
   @EventListener(ApplicationReadyEvent.class)
@@ -47,10 +48,11 @@ public class ApplicationStartup implements ApplicationListener<WebServerInitiali
     } catch (UnknownHostException e) {
       log.warn("The host name could not be determined, using `localhost` as fallback");
     }
+    String localUrl = protocol + "://localhost:" + port + contextPath;
     log.info("----------------------------------------------------------");
     log.info(
         "PaperworkApplication '{}' is running! Access URLs:", env.getProperty("spring.application.name"));
-    log.info("Local:       {}://localhost:{}{}", protocol, port, contextPath);
+    log.info("Local:       {}", localUrl);
     log.info("External:    {}://{}:{}{}", protocol, hostAddress, port, contextPath);
     log.info(
         "Profile(s):  {}",
@@ -58,5 +60,10 @@ public class ApplicationStartup implements ApplicationListener<WebServerInitiali
             ? String.join(",", env.getDefaultProfiles())
             : String.join(",", env.getActiveProfiles()));
     log.info("----------------------------------------------------------");
+    // Explicit, not just inferred from Desktop.isDesktopSupported() (already false under prod's
+    // forced java.awt.headless=true): "never in prod" should read as a choice, not an accident.
+    if (PaperworkApplication.isLocalProfile()) {
+      BrowserOpener.open(localUrl);
+    }
   }
 }

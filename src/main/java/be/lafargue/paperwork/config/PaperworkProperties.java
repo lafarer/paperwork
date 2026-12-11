@@ -36,6 +36,8 @@ public record PaperworkProperties(
       archive = defaultFolder("archive");
     }
     if (data == null) {
+      // Kept in sync with PaperworkApplication#lockFile, which resolves PAPERWORK_DATA the same
+      // way before any Spring context (and so this binding) exists.
       data = System.getProperty("user.home") + "/.paperwork";
     }
   }

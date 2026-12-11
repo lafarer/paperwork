@@ -176,8 +176,9 @@ Toutes les données de test sont **fictives**. Aucun vrai document dans le dép�
 
 ## 10. Déploiement
 
-- **Local** : `./gradlew bootRun`, Tesseract installé avec les langues `fra`, `nld`, `eng` (`brew install tesseract tesseract-lang`).
-- **Docker** : image avec un JRE 25 et `tesseract-ocr` avec les paquets de langues `fra`, `nld`, `eng`. Trois volumes (inbox, archive, données). Aucun port publié. Labels Traefik : routeur sur `paperwork.home.<domaine>`, TLS, middleware `ipAllowList` limité au sous-réseau local. Dans le conteneur, l'application écoute sur `0.0.0.0` (`SERVER_ADDRESS`), puisque seul Traefik peut la joindre.
+- **Local** : `./gradlew bootRun`, Tesseract installé avec les langues `fra`, `nld`, `eng` (`brew install tesseract tesseract-lang`). Port dynamique (`server.port=0`), navigateur ouvert automatiquement au démarrage.
+- **Docker** : image avec un JRE 25 et `tesseract-ocr` avec les paquets de langues `fra`, `nld`, `eng`. Trois volumes (inbox, archive, données). Aucun port publié. Labels Traefik : routeur sur `paperwork.home.<domaine>`, TLS, middleware `ipAllowList` limité au sous-réseau local. Dans le conteneur, l'application écoute sur `0.0.0.0` (`SERVER_ADDRESS`), puisque seul Traefik peut la joindre. Jamais de navigateur, pas de verrou d'instance unique (l'orchestrateur garantit déjà une instance par conteneur).
+- **Paquet natif Mac/Windows** (futur, pas encore construit - seul le comportement runtime dont il dépend existe) : même profil que le local (port dynamique, navigateur ouvert automatiquement), avec en plus un verrou d'instance unique (D9) puisqu'un second lancement ne peut pas connaître le port choisi par l'OS autrement qu'en le lisant quelque part.
 
 ## 11. Décisions
 
@@ -191,3 +192,4 @@ Toutes les données de test sont **fictives**. Aucun vrai document dans le dép�
 | D6 | Tesseract en processus externe, avec délai maximal et file bornée | isolation, un OCR bloqué ne bloque pas l'application |
 | D7 | Positions des mots normalisées entre 0 et 1 et surlignage calculé par le serveur | même traitement pour les PDF à couche texte et les images |
 | D8 | Écritures atomiques et sérialisées, verrou d'archivage | ne jamais perdre ni écraser un fichier |
+| D9 | Instance unique du paquet natif garantie par un verrou de fichier (`FileLock` sur `PAPERWORK_DATA/paperwork.lock`), actif uniquement hors profil `prod` et hors Spring DevTools ; un second lancement lit le port dans ce fichier et ouvre le navigateur dessus plutôt que de démarrer un second contexte | le port est choisi par l'OS (dynamique), un second lancement ne peut pas le deviner autrement ; en conteneur, l'orchestrateur garantit déjà une seule instance, le verrou n'apporterait rien |
