@@ -24,8 +24,15 @@
     <sl:field th:if="${categories != null}" th:field="*{categoryId}" th:attr="for=${idPrefix} + '-category'">
         <sl:field-label th:text="#{tags_column_category}">Category</sl:field-label>
         <sl:select>
-            <sl:select-item th:each="category : ${categories}" th:value="${category.id()}" th:text="${category.name()}">habitation</sl:select-item>
+            <sl:select-item th:each="category : ${categories}" th:value="${category.id()}"
+                             th:attr="data-variable=${category.variable()}"
+                             th:text="${category.name()}">habitation</sl:select-item>
         </sl:select>
+        <sl:field-description th:if="${selectedCategoryVariable != null}">
+            <span th:text="#{tags_column_category_description}">Dans le chemin ou le nom de fichier d'une règle,</span>
+            <code th:attr="id=${idPrefix} + '-category-variable-preview'" th:text="${selectedCategoryVariable}">{habitation}</code>
+            <span th:text="#{tags_column_category_description_suffix}">sera remplacé par la valeur de ce tag, quand il est détecté.</span>
+        </sl:field-description>
         <sl:field-error/>
     </sl:field>
     <sl:field th:attr="for=${idPrefix} + '-search-values', data-invalid=${#fields.hasErrors('searchValues')} ? 'true' : null">

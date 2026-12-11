@@ -30,6 +30,15 @@
             tagFormFirstField.focus();
         }
 
+        var tagFormCategorySelect = document.getElementById('tag-form-category');
+        var tagFormCategoryVariablePreview = document.getElementById('tag-form-category-variable-preview');
+        if (tagFormCategorySelect && tagFormCategoryVariablePreview) {
+            tagFormCategorySelect.addEventListener('change', function () {
+                tagFormCategoryVariablePreview.textContent =
+                    tagFormCategorySelect.options[tagFormCategorySelect.selectedIndex].dataset.variable;
+            });
+        }
+
         document.addEventListener('keydown', function (event) {
             var form = document.getElementById('tag-form');
             if (!form) {

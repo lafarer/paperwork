@@ -61,9 +61,10 @@ public class TagController {
       @RequestParam(required = false) String forSha256,
       @RequestParam(required = false) String categoryId,
       Model model) {
-    model.addAttribute("tagForm", new TagForm("", categoryId == null ? "" : categoryId, ""));
+    String resolvedCategoryId = categoryId == null ? "" : categoryId;
+    model.addAttribute("tagForm", new TagForm("", resolvedCategoryId, ""));
     model.addAttribute("searchValuesMatchAny", false);
-    model.addAttribute("categories", definitions.allCategories());
+    addCategories(model, resolvedCategoryId);
     addFormContext(model, null, null, ReturnUrl.resolve(returnUrl, "/tags"), forSha256);
     return "web/tags/form";
   }
@@ -77,7 +78,7 @@ public class TagController {
     Tag current = tagOf(id);
     model.addAttribute("tagForm", new TagForm(current.name(), current.categoryId(), String.join(", ", current.searchValues().flattenedTexts())));
     model.addAttribute("searchValuesMatchAny", current.searchValues().isAnyOfSingleTexts());
-    model.addAttribute("categories", definitions.allCategories());
+    addCategories(model, current.categoryId());
     addFormContext(model, id, current.name(), ReturnUrl.resolve(returnUrl, "/tags"), forSha256);
     return "web/tags/form";
   }
@@ -94,7 +95,7 @@ public class TagController {
     boolean searchValuesMatchAny = "any".equals(searchValuesMode);
     if (bindingResult.hasErrors()) {
       model.addAttribute("searchValuesMatchAny", searchValuesMatchAny);
-      model.addAttribute("categories", definitions.allCategories());
+      addCategories(model, tagForm.categoryId());
       addFormContext(model, null, null, resolvedReturnUrl, forSha256);
       return "web/tags/form";
     }
@@ -106,14 +107,14 @@ public class TagController {
     } catch (IllegalArgumentException e) {
       model.addAttribute("formError", e.getMessage());
       model.addAttribute("searchValuesMatchAny", searchValuesMatchAny);
-      model.addAttribute("categories", definitions.allCategories());
+      addCategories(model, tagForm.categoryId());
       addFormContext(model, null, null, resolvedReturnUrl, forSha256);
       return "web/tags/form";
     } catch (IOException e) {
       log.warn("Could not save the new tag", e);
       model.addAttribute("formError", "Could not save the tag, please try again.");
       model.addAttribute("searchValuesMatchAny", searchValuesMatchAny);
-      model.addAttribute("categories", definitions.allCategories());
+      addCategories(model, tagForm.categoryId());
       addFormContext(model, null, null, resolvedReturnUrl, forSha256);
       return "web/tags/form";
     }
@@ -128,7 +129,7 @@ public class TagController {
       @RequestParam(required = false) String forSha256,
       Model model) {
     model.addAttribute("searchValuesMatchAny", false);
-    model.addAttribute("categories", definitions.allCategories());
+    addCategories(model, tagForm.categoryId());
     addFormContext(model, null, null, ReturnUrl.resolve(returnUrl, "/tags"), forSha256);
     return "web/tags/form :: tagFormFragment";
   }
@@ -146,7 +147,7 @@ public class TagController {
     boolean searchValuesMatchAny = "any".equals(searchValuesMode);
     if (bindingResult.hasErrors()) {
       model.addAttribute("searchValuesMatchAny", searchValuesMatchAny);
-      model.addAttribute("categories", definitions.allCategories());
+      addCategories(model, tagForm.categoryId());
       addFormContext(model, id, tagOf(id).name(), resolvedReturnUrl, forSha256);
       return "web/tags/form";
     }
@@ -158,14 +159,14 @@ public class TagController {
     } catch (IllegalArgumentException e) {
       model.addAttribute("formError", e.getMessage());
       model.addAttribute("searchValuesMatchAny", searchValuesMatchAny);
-      model.addAttribute("categories", definitions.allCategories());
+      addCategories(model, tagForm.categoryId());
       addFormContext(model, id, tagOf(id).name(), resolvedReturnUrl, forSha256);
       return "web/tags/form";
     } catch (IOException e) {
       log.warn("Could not update the tag {}", id, e);
       model.addAttribute("formError", "Could not save the tag, please try again.");
       model.addAttribute("searchValuesMatchAny", searchValuesMatchAny);
-      model.addAttribute("categories", definitions.allCategories());
+      addCategories(model, tagForm.categoryId());
       addFormContext(model, id, tagOf(id).name(), resolvedReturnUrl, forSha256);
       return "web/tags/form";
     }
@@ -181,7 +182,7 @@ public class TagController {
       @RequestParam(required = false) String forSha256,
       Model model) {
     model.addAttribute("searchValuesMatchAny", false);
-    model.addAttribute("categories", definitions.allCategories());
+    addCategories(model, tagForm.categoryId());
     addFormContext(model, id, tagOf(id).name(), ReturnUrl.resolve(returnUrl, "/tags"), forSha256);
     return "web/tags/form :: tagFormFragment";
   }
@@ -225,6 +226,18 @@ public class TagController {
 
   private Tag tagOf(String id) {
     return definitions.listTags().stream().map(DefinitionRow::definition).filter(tag -> tag.id().equals(id)).findFirst().orElseThrow();
+  }
+
+  /** The category list for the form's select, plus the currently chosen one's rule variable (analyse-fonctionnelle.md 4.3). */
+  private void addCategories(Model model, String categoryId) {
+    List<Category> categories = definitions.allCategories();
+    model.addAttribute("categories", categories);
+    Category selected =
+        categories.stream()
+            .filter(category -> category.id().equals(categoryId))
+            .findFirst()
+            .orElse(categories.isEmpty() ? null : categories.get(0));
+    model.addAttribute("selectedCategoryVariable", selected == null ? null : selected.variable());
   }
 
   /** Common model attributes for the dedicated create/edit screen and its live-validation fragment. */
