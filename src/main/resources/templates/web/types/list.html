@@ -16,136 +16,112 @@
 </th:block>
 
 <main>
-    <form method="get" th:action="@{/types}" class="inbox-toolbar">
-        <div class="field-inline">
-            <label for="types-filter-status" th:text="#{definitions_filter_status_label}">Statut</label>
-            <sl:select id="types-filter-status" name="status" onchange="this.form.requestSubmit()">
-                <sl:select-item value="all" th:selected="${status == 'all'}" th:text="#{definitions_filter_status_all}">Tous</sl:select-item>
-                <sl:select-item value="active" th:selected="${status == 'active'}" th:text="#{definitions_filter_status_active}">Actifs</sl:select-item>
-                <sl:select-item value="inactive" th:selected="${status == 'inactive'}" th:text="#{definitions_filter_status_inactive}">Inactifs</sl:select-item>
-            </sl:select>
+    <div th:replace="~{::list}"></div>
+</main>
+
+<th:block th:fragment="list">
+<div id="types-list">
+    <div class="definitions-toolbar-row">
+        <div id="types-filters" class="inbox-toolbar">
+            <div class="field-inline">
+                <label for="types-filter-status" th:text="#{definitions_filter_status_label}">Statut</label>
+                <sl:select id="types-filter-status" name="status"
+                           hx-get="/types/list" hx-include="#types-filters" hx-target="#types-list" hx-swap="outerHTML" hx-trigger="change">
+                    <sl:select-item value="all" th:selected="${status == 'all'}" th:text="#{definitions_filter_status_all}">Tous</sl:select-item>
+                    <sl:select-item value="active" th:selected="${status == 'active'}" th:text="#{definitions_filter_status_active}">Actifs</sl:select-item>
+                    <sl:select-item value="inactive" th:selected="${status == 'inactive'}" th:text="#{definitions_filter_status_inactive}">Inactifs</sl:select-item>
+                </sl:select>
+            </div>
+            <sl:label>
+                <sl:switch name="neverUsed" value="true" th:checked="${neverUsed}"
+                           hx-get="/types/list" hx-include="#types-filters" hx-target="#types-list" hx-swap="outerHTML" hx-trigger="change"/>
+                <span th:text="#{definitions_filter_never_used}">Jamais utilisés uniquement</span>
+            </sl:label>
+            <sl:label>
+                <sl:switch name="inInbox" value="true" th:checked="${inInbox}"
+                           hx-get="/types/list" hx-include="#types-filters" hx-target="#types-list" hx-swap="outerHTML" hx-trigger="change"/>
+                <span th:text="#{definitions_filter_in_inbox}">Dans l'inbox uniquement</span>
+            </sl:label>
+            <input type="hidden" name="view" th:value="${view}"/>
         </div>
-        <sl:label>
-            <sl:switch name="neverUsed" value="true" th:checked="${neverUsed}" onchange="this.form.requestSubmit()"/>
-            <span th:text="#{definitions_filter_never_used}">Jamais utilisés uniquement</span>
-        </sl:label>
-        <sl:label>
-            <sl:switch name="inInbox" value="true" th:checked="${inInbox}" onchange="this.form.requestSubmit()"/>
-            <span th:text="#{definitions_filter_in_inbox}">Dans l'inbox uniquement</span>
-        </sl:label>
-    </form>
+
+        <sl:tabs th:unless="${rows.isEmpty()}" id="types-view" th:active="${view}" class="definitions-view-tabs">
+            <sl:tabs-list th:attr="aria-label=#{definitions_view_label}" class="definitions-view-tabs-list">
+                <sl:tabs-trigger tab="cards"
+                                  th:attr="aria-label=#{definitions_view_cards}, title=#{definitions_view_cards}"
+                                  th:href="@{/types(status=${status}, neverUsed=${neverUsed}, inInbox=${inInbox}, view='cards')}"
+                                  hx-get="/types/list" hx-include="#types-filters" hx-target="#types-list" hx-swap="outerHTML"
+                                  hx-vals="js:{view:'cards'}">
+                    <sl:icon name="layout-grid"/>
+                </sl:tabs-trigger>
+                <sl:tabs-trigger tab="table"
+                                  th:attr="aria-label=#{definitions_view_table}, title=#{definitions_view_table}"
+                                  th:href="@{/types(status=${status}, neverUsed=${neverUsed}, inInbox=${inInbox}, view='table')}"
+                                  hx-get="/types/list" hx-include="#types-filters" hx-target="#types-list" hx-swap="outerHTML"
+                                  hx-vals="js:{view:'table'}">
+                    <sl:icon name="table"/>
+                </sl:tabs-trigger>
+            </sl:tabs-list>
+
+            <sl:tabs-content tab="cards">
+                <th:block th:replace="~{web/types/fragments :: cardsList('card')}"></th:block>
+            </sl:tabs-content>
+
+            <sl:tabs-content tab="table">
+                <div class="definitions-table-wrapper">
+                    <sl:table class="definitions-table">
+                        <thead>
+                        <tr>
+                            <sl:table-head data-priority="1" th:text="#{definitions_column_name}">Nom</sl:table-head>
+                            <sl:table-head data-priority="4" th:text="#{types_column_keywords}">Mots-clés</sl:table-head>
+                            <sl:table-head data-priority="3" th:text="#{definitions_column_status}">Statut</sl:table-head>
+                            <sl:table-head data-priority="5" th:text="#{definitions_column_last_used}">Dernière utilisation</sl:table-head>
+                            <sl:table-head data-priority="6" th:text="#{definitions_column_use_count}">Utilisations</sl:table-head>
+                            <sl:table-head data-priority="7" th:text="#{definitions_column_inbox_count}">Dans l'inbox</sl:table-head>
+                            <sl:table-head data-priority="8" th:text="#{definitions_column_created}">Créé le</sl:table-head>
+                            <sl:table-head data-priority="2" th:text="#{definitions_column_actions}">Actions</sl:table-head>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="item, rowStat : ${rows}"
+                            th:with="inboxCount=${typeCountsInInbox.get(item.row().definition().name()) ?: 0},
+                                     editHref=@{/types/{id}/edit(id=${item.row().definition().id()}, returnUrl='/types')}"
+                            th:attr="onclick=|location.href='${editHref}'|"
+                            class="definition-row-clickable">
+                            <td data-priority="1" th:text="${item.row().definition().name()}">Facture</td>
+                            <td data-priority="4" th:text="${#strings.listJoin(item.row().definition().keywords(), ', ')}">facture, invoice</td>
+                            <td data-priority="3">
+                                <span class="definition-card-meta-item" th:unless="${item.row().definition().active()}">
+                                    <sl:icon name="power-off" size="16"/>
+                                    <span th:text="#{definitions_inactive}">Inactif</span>
+                                </span>
+                                <span class="definition-card-meta-item" th:if="${item.row().neverUsed()}">
+                                    <sl:icon name="eye-off" size="16"/>
+                                    <span th:text="#{definitions_never_used}">Jamais utilisé</span>
+                                </span>
+                            </td>
+                            <td data-priority="5" th:text="${item.row().lastUsedAtDisplay()}">—</td>
+                            <td data-priority="6" th:text="${item.row().useCount()}">0</td>
+                            <td data-priority="7" th:text="${inboxCount}">0</td>
+                            <td data-priority="8" th:text="${item.row().createdAtDisplay()}">—</td>
+                            <td data-priority="2" onclick="event.stopPropagation()"
+                                th:insert="~{web/types/fragments :: rowActions(item=${item}, inboxCount=${inboxCount}, rowIndex=${rowStat.index}, idPrefix='table', editHref=${editHref})}"></td>
+                        </tr>
+                        </tbody>
+                    </sl:table>
+
+                    <div class="definitions-table-fallback-cards" th:insert="~{web/types/fragments :: cardsList('tablefallback')}"></div>
+                </div>
+            </sl:tabs-content>
+        </sl:tabs>
+    </div>
 
     <sl:empty th:if="${rows.isEmpty()}">
         <sl:empty-header>
             <sl:empty-title level="2" th:text="#{types_empty}">Aucun type pour l'instant.</sl:empty-title>
         </sl:empty-header>
     </sl:empty>
-
-    <sl:item-group th:unless="${rows.isEmpty()}">
-        <sl:item th:each="item, rowStat : ${rows}" size="sm" variant="outline"
-                 th:with="inboxCount=${typeCountsInInbox.get(item.row().definition().name()) ?: 0}">
-            <sl:item-content>
-                <sl:item-title level="3" th:text="${item.row().definition().name()}">Facture</sl:item-title>
-                <sl:item-description>
-                    <span th:text="#{types_column_keywords} + ':'">Mots-clés:</span>
-                    <span th:text="${#strings.listJoin(item.row().definition().keywords(), ', ')}">facture, invoice</span>
-                    <div class="definition-card-meta">
-                        <span class="definition-card-meta-item">
-                            <sl:icon name="calendar" size="16"/>
-                            <span th:text="#{definitions_column_created} + ': ' + ${item.row().createdAtDisplay()}">Créé le : —</span>
-                        </span>
-                        <span class="definition-card-meta-item">
-                            <sl:icon name="clock" size="16"/>
-                            <span th:text="#{definitions_column_last_used} + ': ' + ${item.row().lastUsedAtDisplay()}">Dernière utilisation : —</span>
-                        </span>
-                        <span class="definition-card-meta-item">
-                            <sl:icon name="repeat" size="16"/>
-                            <span th:text="#{definitions_column_use_count} + ': ' + ${item.row().useCount()}">Utilisations : 0</span>
-                        </span>
-                        <span class="definition-card-meta-item">
-                            <sl:icon name="inbox" size="16"/>
-                            <span th:text="#{definitions_column_inbox_count} + ': ' + ${inboxCount}">Dans l'inbox : 0</span>
-                        </span>
-                        <span class="definition-card-meta-item" th:unless="${item.row().definition().active()}">
-                            <sl:icon name="power-off" size="16"/>
-                            <span th:text="#{definitions_inactive}">Inactif</span>
-                        </span>
-                        <span class="definition-card-meta-item" th:if="${item.row().neverUsed()}">
-                            <sl:icon name="eye-off" size="16"/>
-                            <span th:text="#{definitions_never_used}">Jamais utilisé</span>
-                        </span>
-                    </div>
-                </sl:item-description>
-            </sl:item-content>
-            <sl:item-actions>
-                <sl:button as="a" size="icon-sm" variant="outline"
-                           th:href="@{/inbox(type=${item.row().definition().name()})}"
-                           th:disabled="${inboxCount == 0}"
-                           th:attr="aria-label=#{definitions_action_view_in_inbox}, title=#{definitions_action_view_in_inbox}">
-                    <sl:icon name="inbox"/>
-                </sl:button>
-
-                <sl:button as="a" size="icon-sm" variant="outline"
-                           th:href="@{/types/{id}/edit(id=${item.row().definition().id()}, returnUrl='/types')}"
-                           th:attr="aria-label=#{definitions_action_edit}, title=#{definitions_action_edit}">
-                    <sl:icon name="pencil"/>
-                </sl:button>
-
-                <form method="post" th:action="@{'/types/' + ${item.row().definition().id()} + '/active'}">
-                    <input type="hidden" name="active" th:value="${!item.row().definition().active()}"/>
-                    <input type="hidden" name="status" th:value="${status}"/>
-                    <input type="hidden" name="neverUsed" th:value="${neverUsed}"/>
-                    <input type="hidden" name="inInbox" th:value="${inInbox}"/>
-                    <sl:button size="icon-sm" variant="outline" type="submit"
-                               th:attr="aria-label=${item.row().definition().active()} ? #{definitions_action_deactivate} : #{definitions_action_reactivate},
-                                        title=${item.row().definition().active()} ? #{definitions_action_deactivate} : #{definitions_action_reactivate}">
-                        <sl:icon th:attr="name=${item.row().definition().active()} ? 'power-off' : 'power'"/>
-                    </sl:button>
-                </form>
-
-                <sl:button size="icon-sm" variant="destructive"
-                           th:attr="command='show-modal', commandfor=|delete-type-${rowStat.index}|, aria-label=#{definitions_action_delete}, title=#{definitions_action_delete}">
-                    <sl:icon name="trash-2"/>
-                </sl:button>
-
-                <sl:alert-dialog th:id="|delete-type-${rowStat.index}|">
-                    <sl:alert-dialog-header>
-                        <sl:alert-dialog-title th:text="${item.row().definition().name()}">Facture</sl:alert-dialog-title>
-                        <sl:alert-dialog-description th:unless="${item.cited()}" th:text="#{definitions_delete_confirm}">
-                            Supprimer cette définition ?
-                        </sl:alert-dialog-description>
-                        <sl:alert-dialog-description th:if="${!item.cited() and inboxCount > 0}"
-                                                      th:text="#{types_delete_in_inbox(${inboxCount})}">
-                            Utilisé par des documents de l'inbox.
-                        </sl:alert-dialog-description>
-                        <sl:alert-dialog-description th:if="${item.cited()}"
-                                                      th:text="#{types_delete_cited(${#strings.listJoin(item.citingRuleNames(), ', ')})}">
-                            Citée par des règles.
-                        </sl:alert-dialog-description>
-                    </sl:alert-dialog-header>
-                    <sl:alert-dialog-footer>
-                        <sl:alert-dialog-cancel/>
-                        <form th:unless="${item.cited()}" method="post"
-                              th:action="@{'/types/' + ${item.row().definition().id()} + '/delete'}">
-                            <input type="hidden" name="status" th:value="${status}"/>
-                            <input type="hidden" name="neverUsed" th:value="${neverUsed}"/>
-                            <input type="hidden" name="inInbox" th:value="${inInbox}"/>
-                            <sl:button variant="destructive" type="submit" th:text="#{definitions_action_delete}">Supprimer</sl:button>
-                        </form>
-                        <form th:if="${item.cited()}" method="post"
-                              th:action="@{'/types/' + ${item.row().definition().id()} + '/active'}">
-                            <input type="hidden" name="active" value="false"/>
-                            <input type="hidden" name="status" th:value="${status}"/>
-                            <input type="hidden" name="neverUsed" th:value="${neverUsed}"/>
-                            <input type="hidden" name="inInbox" th:value="${inInbox}"/>
-                            <sl:button type="submit" th:text="#{definitions_action_deactivate_instead}">Désactiver à la place</sl:button>
-                        </form>
-                    </sl:alert-dialog-footer>
-                </sl:alert-dialog>
-            </sl:item-actions>
-        </sl:item>
-    </sl:item-group>
-
-</main>
+</div>
+</th:block>
 </body>
 </html>

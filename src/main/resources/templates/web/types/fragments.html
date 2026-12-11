@@ -1,0 +1,116 @@
+<div xmlns:th="http://www.thymeleaf.org" xmlns:sl="https://shadleaf.dev/sl" style="display:none">
+
+    <sl:item-group th:fragment="cardsList(idPrefix)">
+        <sl:item th:each="item, rowStat : ${rows}" size="sm" variant="outline"
+                 th:with="inboxCount=${typeCountsInInbox.get(item.row().definition().name()) ?: 0},
+                          editHref=@{/types/{id}/edit(id=${item.row().definition().id()}, returnUrl='/types')}"
+                 th:attr="onclick=|location.href='${editHref}'|"
+                 class="definition-row-clickable">
+            <sl:item-content>
+                <sl:item-title level="3" th:text="${item.row().definition().name()}">Facture</sl:item-title>
+                <sl:item-description>
+                    <span th:text="#{types_column_keywords} + ':'">Mots-clés:</span>
+                    <span th:text="${#strings.listJoin(item.row().definition().keywords(), ', ')}">facture, invoice</span>
+                    <div class="definition-card-meta">
+                        <span class="definition-card-meta-item">
+                            <sl:icon name="calendar" size="16"/>
+                            <span th:text="#{definitions_column_created} + ': ' + ${item.row().createdAtDisplay()}">Créé le : —</span>
+                        </span>
+                        <span class="definition-card-meta-item">
+                            <sl:icon name="clock" size="16"/>
+                            <span th:text="#{definitions_column_last_used} + ': ' + ${item.row().lastUsedAtDisplay()}">Dernière utilisation : —</span>
+                        </span>
+                        <span class="definition-card-meta-item">
+                            <sl:icon name="repeat" size="16"/>
+                            <span th:text="#{definitions_column_use_count} + ': ' + ${item.row().useCount()}">Utilisations : 0</span>
+                        </span>
+                        <span class="definition-card-meta-item">
+                            <sl:icon name="inbox" size="16"/>
+                            <span th:text="#{definitions_column_inbox_count} + ': ' + ${inboxCount}">Dans l'inbox : 0</span>
+                        </span>
+                        <span class="definition-card-meta-item" th:unless="${item.row().definition().active()}">
+                            <sl:icon name="power-off" size="16"/>
+                            <span th:text="#{definitions_inactive}">Inactif</span>
+                        </span>
+                        <span class="definition-card-meta-item" th:if="${item.row().neverUsed()}">
+                            <sl:icon name="eye-off" size="16"/>
+                            <span th:text="#{definitions_never_used}">Jamais utilisé</span>
+                        </span>
+                    </div>
+                </sl:item-description>
+            </sl:item-content>
+            <sl:item-actions onclick="event.stopPropagation()">
+                <th:block th:insert="~{::rowActions(item=${item}, inboxCount=${inboxCount}, rowIndex=${rowStat.index}, idPrefix=${idPrefix}, editHref=${editHref})}"></th:block>
+            </sl:item-actions>
+        </sl:item>
+    </sl:item-group>
+
+    <th:block th:fragment="rowActions(item, inboxCount, rowIndex, idPrefix, editHref)">
+        <form method="post" th:id="|toggle-active-${idPrefix}-${rowIndex}|"
+              th:action="@{'/types/' + ${item.row().definition().id()} + '/active'}">
+            <input type="hidden" name="active" th:value="${!item.row().definition().active()}"/>
+            <input type="hidden" name="status" th:value="${status}"/>
+            <input type="hidden" name="neverUsed" th:value="${neverUsed}"/>
+            <input type="hidden" name="inInbox" th:value="${inInbox}"/>
+            <input type="hidden" name="view" th:value="${view}"/>
+        </form>
+
+        <sl:dropdown-menu th:id="|type-actions-${idPrefix}-${rowIndex}|">
+            <sl:dropdown-menu-trigger variant="ghost" size="icon-sm"
+                                       th:attr="aria-label=#{definitions_action_more}, title=#{definitions_action_more}">
+                <sl:icon name="ellipsis"/>
+            </sl:dropdown-menu-trigger>
+            <sl:dropdown-menu-content align="end">
+                <sl:dropdown-menu-item as="a" th:href="${editHref}" th:text="#{definitions_action_edit}">Modifier</sl:dropdown-menu-item>
+                <sl:dropdown-menu-item as="a"
+                                        th:href="@{/inbox(type=${item.row().definition().name()})}"
+                                        th:disabled="${inboxCount == 0}"
+                                        th:text="#{definitions_action_view_in_inbox}">Voir dans l'inbox</sl:dropdown-menu-item>
+                <sl:dropdown-menu-item type="submit" th:attr="form=|toggle-active-${idPrefix}-${rowIndex}|"
+                                        th:text="${item.row().definition().active()} ? #{definitions_action_deactivate} : #{definitions_action_reactivate}">Désactiver</sl:dropdown-menu-item>
+                <sl:dropdown-menu-separator/>
+                <sl:dropdown-menu-item variant="destructive"
+                                        th:attr="commandfor=|delete-type-${idPrefix}-${rowIndex}|, command='show-modal'"
+                                        th:text="#{definitions_action_delete}">Supprimer</sl:dropdown-menu-item>
+            </sl:dropdown-menu-content>
+        </sl:dropdown-menu>
+
+        <sl:alert-dialog th:id="|delete-type-${idPrefix}-${rowIndex}|">
+            <sl:alert-dialog-header>
+                <sl:alert-dialog-title th:text="${item.row().definition().name()}">Facture</sl:alert-dialog-title>
+                <sl:alert-dialog-description th:unless="${item.cited()}" th:text="#{definitions_delete_confirm}">
+                    Supprimer cette définition ?
+                </sl:alert-dialog-description>
+                <sl:alert-dialog-description th:if="${!item.cited() and inboxCount > 0}"
+                                              th:text="#{types_delete_in_inbox(${inboxCount})}">
+                    Utilisé par des documents de l'inbox.
+                </sl:alert-dialog-description>
+                <sl:alert-dialog-description th:if="${item.cited()}"
+                                              th:text="#{types_delete_cited(${#strings.listJoin(item.citingRuleNames(), ', ')})}">
+                    Citée par des règles.
+                </sl:alert-dialog-description>
+            </sl:alert-dialog-header>
+            <sl:alert-dialog-footer>
+                <sl:alert-dialog-cancel/>
+                <form th:unless="${item.cited()}" method="post"
+                      th:action="@{'/types/' + ${item.row().definition().id()} + '/delete'}">
+                    <input type="hidden" name="status" th:value="${status}"/>
+                    <input type="hidden" name="neverUsed" th:value="${neverUsed}"/>
+                    <input type="hidden" name="inInbox" th:value="${inInbox}"/>
+                    <input type="hidden" name="view" th:value="${view}"/>
+                    <sl:button variant="destructive" type="submit" th:text="#{definitions_action_delete}">Supprimer</sl:button>
+                </form>
+                <form th:if="${item.cited()}" method="post"
+                      th:action="@{'/types/' + ${item.row().definition().id()} + '/active'}">
+                    <input type="hidden" name="active" value="false"/>
+                    <input type="hidden" name="status" th:value="${status}"/>
+                    <input type="hidden" name="neverUsed" th:value="${neverUsed}"/>
+                    <input type="hidden" name="inInbox" th:value="${inInbox}"/>
+                    <input type="hidden" name="view" th:value="${view}"/>
+                    <sl:button type="submit" th:text="#{definitions_action_deactivate_instead}">Désactiver à la place</sl:button>
+                </form>
+            </sl:alert-dialog-footer>
+        </sl:alert-dialog>
+    </th:block>
+
+</div>

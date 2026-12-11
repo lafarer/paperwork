@@ -29,9 +29,21 @@ public class CategoryController {
   public String list(
       @RequestParam(defaultValue = "all") String status,
       @RequestParam(defaultValue = "false") boolean neverUsed,
+      @RequestParam(defaultValue = "cards") String view,
       Model model) {
-    addRows(model, status, neverUsed);
+    addRows(model, status, neverUsed, view);
     return "web/categories/list";
+  }
+
+  /** Filter refresh, fetched by htmx so changing a filter swaps the list in place instead of reloading the page. */
+  @GetMapping("/categories/list")
+  public String refresh(
+      @RequestParam(defaultValue = "all") String status,
+      @RequestParam(defaultValue = "false") boolean neverUsed,
+      @RequestParam(defaultValue = "cards") String view,
+      Model model) {
+    addRows(model, status, neverUsed, view);
+    return "web/categories/list :: list";
   }
 
   @GetMapping("/categories/new")
@@ -121,13 +133,14 @@ public class CategoryController {
       @RequestParam boolean active,
       @RequestParam(defaultValue = "all") String status,
       @RequestParam(defaultValue = "false") boolean neverUsed,
+      @RequestParam(defaultValue = "cards") String view,
       Model model) {
     try {
       definitions.setCategoryActive(id, active);
     } catch (IOException e) {
       log.warn("Could not change the active state of category {}", id, e);
     }
-    addRows(model, status, neverUsed);
+    addRows(model, status, neverUsed, view);
     return "web/categories/list";
   }
 
@@ -136,13 +149,14 @@ public class CategoryController {
       @PathVariable String id,
       @RequestParam(defaultValue = "all") String status,
       @RequestParam(defaultValue = "false") boolean neverUsed,
+      @RequestParam(defaultValue = "cards") String view,
       Model model) {
     try {
       definitions.deleteCategory(id);
     } catch (IOException e) {
       log.warn("Could not delete the category {}", id, e);
     }
-    addRows(model, status, neverUsed);
+    addRows(model, status, neverUsed, view);
     return "web/categories/list";
   }
 
@@ -163,7 +177,7 @@ public class CategoryController {
     model.addAttribute("validateUrl", categoryId == null ? "/categories/validate" : "/categories/" + categoryId + "/validate");
   }
 
-  private void addRows(Model model, String status, boolean neverUsed) {
+  private void addRows(Model model, String status, boolean neverUsed, String view) {
     List<CategoryAdminRow> rows =
         definitions.listCategories().stream()
             .map(
@@ -178,6 +192,7 @@ public class CategoryController {
     model.addAttribute("rows", rows);
     model.addAttribute("status", status);
     model.addAttribute("neverUsed", neverUsed);
+    model.addAttribute("view", "table".equals(view) ? "table" : "cards");
   }
 
   private static boolean matchesStatus(CategoryAdminRow item, String status) {

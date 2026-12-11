@@ -36,9 +36,23 @@ public class TagController {
       @RequestParam(defaultValue = "false") boolean neverUsed,
       @RequestParam(defaultValue = "false") boolean inInbox,
       @RequestParam(required = false) List<String> categoryIds,
+      @RequestParam(defaultValue = "cards") String view,
       Model model) {
-    addRows(model, status, neverUsed, inInbox, categoryIds);
+    addRows(model, status, neverUsed, inInbox, categoryIds, view);
     return "web/tags/list";
+  }
+
+  /** Filter refresh, fetched by htmx so changing a filter swaps the list in place instead of reloading the page. */
+  @GetMapping("/tags/list")
+  public String refresh(
+      @RequestParam(defaultValue = "all") String status,
+      @RequestParam(defaultValue = "false") boolean neverUsed,
+      @RequestParam(defaultValue = "false") boolean inInbox,
+      @RequestParam(required = false) List<String> categoryIds,
+      @RequestParam(defaultValue = "cards") String view,
+      Model model) {
+    addRows(model, status, neverUsed, inInbox, categoryIds, view);
+    return "web/tags/list :: list";
   }
 
   @GetMapping("/tags/new")
@@ -180,13 +194,14 @@ public class TagController {
       @RequestParam(defaultValue = "false") boolean neverUsed,
       @RequestParam(defaultValue = "false") boolean inInbox,
       @RequestParam(required = false) List<String> categoryIds,
+      @RequestParam(defaultValue = "cards") String view,
       Model model) {
     try {
       definitions.setTagActive(id, active);
     } catch (IOException e) {
       log.warn("Could not change the active state of tag {}", id, e);
     }
-    addRows(model, status, neverUsed, inInbox, categoryIds);
+    addRows(model, status, neverUsed, inInbox, categoryIds, view);
     return "web/tags/list";
   }
 
@@ -197,13 +212,14 @@ public class TagController {
       @RequestParam(defaultValue = "false") boolean neverUsed,
       @RequestParam(defaultValue = "false") boolean inInbox,
       @RequestParam(required = false) List<String> categoryIds,
+      @RequestParam(defaultValue = "cards") String view,
       Model model) {
     try {
       definitions.deleteTag(id);
     } catch (IOException e) {
       log.warn("Could not delete the tag {}", id, e);
     }
-    addRows(model, status, neverUsed, inInbox, categoryIds);
+    addRows(model, status, neverUsed, inInbox, categoryIds, view);
     return "web/tags/list";
   }
 
@@ -221,7 +237,8 @@ public class TagController {
     model.addAttribute("validateUrl", tagId == null ? "/tags/validate" : "/tags/" + tagId + "/validate");
   }
 
-  private void addRows(Model model, String status, boolean neverUsed, boolean inInbox, List<String> categoryIds) {
+  private void addRows(
+      Model model, String status, boolean neverUsed, boolean inInbox, List<String> categoryIds, String view) {
     List<String> selectedCategoryIds = categoryIds == null ? List.of() : categoryIds;
     Map<String, Long> tagCountsInInbox = reviewService.tagCountsInInbox();
     List<DefinitionRow<Tag>> rows =
@@ -239,6 +256,7 @@ public class TagController {
     model.addAttribute("neverUsed", neverUsed);
     model.addAttribute("inInbox", inInbox);
     model.addAttribute("categoryIds", selectedCategoryIds);
+    model.addAttribute("view", "table".equals(view) ? "table" : "cards");
   }
 
   private static boolean matchesStatus(DefinitionRow<Tag> item, String status) {

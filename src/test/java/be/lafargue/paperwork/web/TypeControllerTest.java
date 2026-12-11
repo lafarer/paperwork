@@ -41,6 +41,16 @@ class TypeControllerTest {
   }
 
   @Test
+  void listsExistingTypesInTableView() throws Exception {
+    definitionsStore.save(new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture"), true))));
+
+    mockMvc
+        .perform(get("/types").param("view", "table"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("Facture")));
+  }
+
+  @Test
   void createsANewType() throws Exception {
     mockMvc
         .perform(post("/types").param("name", "Facture").param("keywords", "facture, invoice"))

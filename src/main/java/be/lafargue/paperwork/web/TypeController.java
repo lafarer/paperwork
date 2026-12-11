@@ -33,9 +33,22 @@ public class TypeController {
       @RequestParam(defaultValue = "all") String status,
       @RequestParam(defaultValue = "false") boolean neverUsed,
       @RequestParam(defaultValue = "false") boolean inInbox,
+      @RequestParam(defaultValue = "cards") String view,
       Model model) {
-    addRows(model, status, neverUsed, inInbox);
+    addRows(model, status, neverUsed, inInbox, view);
     return "web/types/list";
+  }
+
+  /** Filter refresh, fetched by htmx so changing a filter swaps the list in place instead of reloading the page. */
+  @GetMapping("/types/list")
+  public String refresh(
+      @RequestParam(defaultValue = "all") String status,
+      @RequestParam(defaultValue = "false") boolean neverUsed,
+      @RequestParam(defaultValue = "false") boolean inInbox,
+      @RequestParam(defaultValue = "cards") String view,
+      Model model) {
+    addRows(model, status, neverUsed, inInbox, view);
+    return "web/types/list :: list";
   }
 
   @GetMapping("/types/new")
@@ -141,13 +154,14 @@ public class TypeController {
       @RequestParam(defaultValue = "all") String status,
       @RequestParam(defaultValue = "false") boolean neverUsed,
       @RequestParam(defaultValue = "false") boolean inInbox,
+      @RequestParam(defaultValue = "cards") String view,
       Model model) {
     try {
       definitions.setTypeActive(id, active);
     } catch (IOException e) {
       log.warn("Could not change the active state of type {}", id, e);
     }
-    addRows(model, status, neverUsed, inInbox);
+    addRows(model, status, neverUsed, inInbox, view);
     return "web/types/list";
   }
 
@@ -157,13 +171,14 @@ public class TypeController {
       @RequestParam(defaultValue = "all") String status,
       @RequestParam(defaultValue = "false") boolean neverUsed,
       @RequestParam(defaultValue = "false") boolean inInbox,
+      @RequestParam(defaultValue = "cards") String view,
       Model model) {
     try {
       definitions.deleteType(id);
     } catch (IOException e) {
       log.warn("Could not delete the type {}", id, e);
     }
-    addRows(model, status, neverUsed, inInbox);
+    addRows(model, status, neverUsed, inInbox, view);
     return "web/types/list";
   }
 
@@ -185,7 +200,7 @@ public class TypeController {
     model.addAttribute("validateUrl", typeId == null ? "/types/validate" : "/types/" + typeId + "/validate");
   }
 
-  private void addRows(Model model, String status, boolean neverUsed, boolean inInbox) {
+  private void addRows(Model model, String status, boolean neverUsed, boolean inInbox, String view) {
     Map<String, Long> typeCountsInInbox = reviewService.typeCountsInInbox();
     List<TypeAdminRow> rows =
         definitions.listTypes().stream()
@@ -199,6 +214,7 @@ public class TypeController {
     model.addAttribute("status", status);
     model.addAttribute("neverUsed", neverUsed);
     model.addAttribute("inInbox", inInbox);
+    model.addAttribute("view", "table".equals(view) ? "table" : "cards");
   }
 
   private static boolean matchesStatus(TypeAdminRow item, String status) {

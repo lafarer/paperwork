@@ -41,9 +41,22 @@ public class RuleController {
       @RequestParam(defaultValue = "all") String status,
       @RequestParam(defaultValue = "false") boolean neverUsed,
       @RequestParam(defaultValue = "false") boolean inInbox,
+      @RequestParam(defaultValue = "cards") String view,
       Model model) {
-    addRows(model, status, neverUsed, inInbox);
+    addRows(model, status, neverUsed, inInbox, view);
     return "web/rules/list";
+  }
+
+  /** Filter refresh, fetched by htmx so changing a filter swaps the list in place instead of reloading the page. */
+  @GetMapping("/rules/list")
+  public String refresh(
+      @RequestParam(defaultValue = "all") String status,
+      @RequestParam(defaultValue = "false") boolean neverUsed,
+      @RequestParam(defaultValue = "false") boolean inInbox,
+      @RequestParam(defaultValue = "cards") String view,
+      Model model) {
+    addRows(model, status, neverUsed, inInbox, view);
+    return "web/rules/list :: list";
   }
 
   @GetMapping("/rules/new")
@@ -207,13 +220,14 @@ public class RuleController {
       @RequestParam(defaultValue = "all") String status,
       @RequestParam(defaultValue = "false") boolean neverUsed,
       @RequestParam(defaultValue = "false") boolean inInbox,
+      @RequestParam(defaultValue = "cards") String view,
       Model model) {
     try {
       definitions.setRuleActive(id, active);
     } catch (IOException e) {
       log.warn("Could not change the active state of rule {}", id, e);
     }
-    addRows(model, status, neverUsed, inInbox);
+    addRows(model, status, neverUsed, inInbox, view);
     return "web/rules/list";
   }
 
@@ -223,13 +237,14 @@ public class RuleController {
       @RequestParam(defaultValue = "all") String status,
       @RequestParam(defaultValue = "false") boolean neverUsed,
       @RequestParam(defaultValue = "false") boolean inInbox,
+      @RequestParam(defaultValue = "cards") String view,
       Model model) {
     try {
       definitions.deleteRule(id);
     } catch (IOException e) {
       log.warn("Could not delete the rule {}", id, e);
     }
-    addRows(model, status, neverUsed, inInbox);
+    addRows(model, status, neverUsed, inInbox, view);
     return "web/rules/list";
   }
 
@@ -311,7 +326,7 @@ public class RuleController {
     return PathTemplate.tokensIn(template).stream().anyMatch(tokens::contains);
   }
 
-  private void addRows(Model model, String status, boolean neverUsed, boolean inInbox) {
+  private void addRows(Model model, String status, boolean neverUsed, boolean inInbox, String view) {
     Map<String, Long> ruleCountsInInbox = reviewService.ruleCountsInInbox();
     List<DefinitionRow<Rule>> rows =
         definitions.listRules().stream()
@@ -327,6 +342,7 @@ public class RuleController {
     model.addAttribute("status", status);
     model.addAttribute("neverUsed", neverUsed);
     model.addAttribute("inInbox", inInbox);
+    model.addAttribute("view", "table".equals(view) ? "table" : "cards");
   }
 
   private static boolean matchesStatus(DefinitionRow<Rule> item, String status) {
