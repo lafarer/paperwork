@@ -89,10 +89,11 @@ public class InboxController {
       @RequestParam(required = false, defaultValue = "") String type,
       @RequestParam(required = false, defaultValue = "") String rule,
       @RequestParam(required = false) List<String> tags,
+      @RequestParam(required = false, defaultValue = "cards") String view,
       @RequestParam(required = false) Integer bulkSucceeded,
       @RequestParam(required = false) Integer bulkFailed,
       Model model) {
-    addRowsAndProgress(model, status, type, rule, tags);
+    addRowsAndProgress(model, status, type, rule, tags, view);
     model.addAttribute("definitionsError", reviewService.lastDefinitionsError());
     model.addAttribute("bulkSucceeded", bulkSucceeded);
     model.addAttribute("bulkFailed", bulkFailed);
@@ -105,8 +106,9 @@ public class InboxController {
       @RequestParam(required = false, defaultValue = "") String type,
       @RequestParam(required = false, defaultValue = "") String rule,
       @RequestParam(required = false) List<String> tags,
+      @RequestParam(required = false, defaultValue = "cards") String view,
       Model model) {
-    addRowsAndProgress(model, status, type, rule, tags);
+    addRowsAndProgress(model, status, type, rule, tags, view);
     return "web/inbox/list :: listRefresh";
   }
 
@@ -245,9 +247,10 @@ public class InboxController {
       @RequestParam(required = false, defaultValue = "") String type,
       @RequestParam(required = false, defaultValue = "") String rule,
       @RequestParam(required = false) List<String> tags,
+      @RequestParam(required = false, defaultValue = "cards") String view,
       Model model) {
     selectionService.toggle(relativePath, checked);
-    addRowsAndProgress(model, status, type, rule, tags);
+    addRowsAndProgress(model, status, type, rule, tags, view);
     return "web/inbox/list :: listRefresh";
   }
 
@@ -257,6 +260,7 @@ public class InboxController {
       @RequestParam(required = false, defaultValue = "") String type,
       @RequestParam(required = false, defaultValue = "") String rule,
       @RequestParam(required = false) List<String> tags,
+      @RequestParam(required = false, defaultValue = "cards") String view,
       @RequestParam boolean checked,
       Model model) {
     List<String> visible =
@@ -270,7 +274,7 @@ public class InboxController {
     } else {
       selectionService.deselectAll(visible);
     }
-    addRowsAndProgress(model, status, type, rule, tags);
+    addRowsAndProgress(model, status, type, rule, tags, view);
     return "web/inbox/list :: listRefresh";
   }
 
@@ -429,6 +433,7 @@ public class InboxController {
       @RequestParam(required = false, defaultValue = "") String type,
       @RequestParam(required = false, defaultValue = "") String rule,
       @RequestParam(required = false) List<String> tags,
+      @RequestParam(required = false, defaultValue = "cards") String view,
       Model model) {
     InboxEntry entry = entryOf(relativePath);
     if (entry.format() == null) {
@@ -442,7 +447,7 @@ public class InboxController {
       addHighlights(model, entry);
       return "web/inbox/preview :: mainRefresh";
     }
-    addRowsAndProgress(model, status, type, rule, tags);
+    addRowsAndProgress(model, status, type, rule, tags, view);
     return "web/inbox/list :: listRefresh";
   }
 
@@ -456,7 +461,7 @@ public class InboxController {
     }
   }
 
-  private void addRowsAndProgress(Model model, String status, String type, String rule, List<String> tags) {
+  private void addRowsAndProgress(Model model, String status, String type, String rule, List<String> tags, String view) {
     List<InboxRow> rows = rows();
     List<InboxRow> visibleRows = rows.stream().filter(row -> matchesFilters(row, status, type, rule, tags)).toList();
     List<String> selectedPaths = selectionService.selected();
@@ -467,6 +472,7 @@ public class InboxController {
     model.addAttribute("type", type);
     model.addAttribute("rule", rule);
     model.addAttribute("tags", tags == null ? List.of() : tags);
+    model.addAttribute("view", "table".equals(view) ? "table" : "cards");
     model.addAttribute("rows", visibleRows);
     model.addAttribute("readyCount", rows.stream().filter(InboxRow::ready).count());
     model.addAttribute("unsupportedCount", rows.stream().filter(row -> !row.supported()).count());

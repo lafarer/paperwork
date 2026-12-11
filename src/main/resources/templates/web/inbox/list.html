@@ -28,67 +28,155 @@
 <th:block th:fragment="list">
 <div id="inbox-list"
      hx-trigger="every 12s"
-     th:attr="hx-get=@{/inbox/list(status=${status}, type=${type}, rule=${rule}, tags=${tags})}"
+     th:attr="hx-get=@{/inbox/list(status=${status}, type=${type}, rule=${rule}, tags=${tags}, view=${view})}"
      hx-target="this"
      hx-swap="outerHTML">
-    <div class="inbox-toolbar">
-        <sl:checkbox hx-trigger="change"
-                     th:checked="${allVisibleSelected}" th:indeterminate="${someVisibleSelected}"
-                     th:attr="hx-post=@{/inbox/selection/select-all(status=${status}, type=${type}, rule=${rule}, tags=${tags})}"
-                     hx-vals="js:{checked: event.target.checked}"
-                     hx-target="#inbox-list" hx-swap="outerHTML"/>
-        <div id="inbox-filters" class="inbox-filters">
-            <div class="field-inline">
-                <label for="inbox-filter-status" th:text="#{inbox_filter_status_label}">Statut</label>
-                <sl:select id="inbox-filter-status" name="status"
-                           hx-get="/inbox/list" hx-include="#inbox-filters"
-                           hx-target="#inbox-list" hx-swap="outerHTML" hx-trigger="change">
-                    <sl:select-item value="all" th:selected="${status == 'all'}" th:text="#{inbox_filter_all}">Tous</sl:select-item>
-                    <sl:select-item value="ready" th:selected="${status == 'ready'}"
-                                    th:text="#{inbox_filter_ready(${readyCount})}">Prêts</sl:select-item>
-                    <sl:select-item value="unsupported" th:selected="${status == 'unsupported'}"
-                                    th:text="#{inbox_filter_unsupported(${unsupportedCount})}">Non supportés</sl:select-item>
-                </sl:select>
+    <div class="definitions-toolbar-row">
+        <div class="inbox-toolbar">
+            <sl:checkbox hx-trigger="change"
+                         th:checked="${allVisibleSelected}" th:indeterminate="${someVisibleSelected}"
+                         th:attr="hx-post=@{/inbox/selection/select-all(status=${status}, type=${type}, rule=${rule}, tags=${tags}, view=${view})}"
+                         hx-vals="js:{checked: event.target.checked}"
+                         hx-target="#inbox-list" hx-swap="outerHTML"/>
+            <div id="inbox-filters" class="inbox-filters">
+                <div class="field-inline">
+                    <label for="inbox-filter-status" th:text="#{inbox_filter_status_label}">Statut</label>
+                    <sl:select id="inbox-filter-status" name="status"
+                               hx-get="/inbox/list" hx-include="#inbox-filters"
+                               hx-target="#inbox-list" hx-swap="outerHTML" hx-trigger="change">
+                        <sl:select-item value="all" th:selected="${status == 'all'}" th:text="#{inbox_filter_all}">Tous</sl:select-item>
+                        <sl:select-item value="ready" th:selected="${status == 'ready'}"
+                                        th:text="#{inbox_filter_ready(${readyCount})}">Prêts</sl:select-item>
+                        <sl:select-item value="unsupported" th:selected="${status == 'unsupported'}"
+                                        th:text="#{inbox_filter_unsupported(${unsupportedCount})}">Non supportés</sl:select-item>
+                    </sl:select>
+                </div>
+                <div class="field-inline">
+                    <label for="inbox-filter-type" th:text="#{inbox_filter_type_label}">Type</label>
+                    <sl:select id="inbox-filter-type" name="type"
+                               hx-get="/inbox/list" hx-include="#inbox-filters"
+                               hx-target="#inbox-list" hx-swap="outerHTML" hx-trigger="change">
+                        <sl:select-item value="" th:selected="${type == ''}" th:text="#{inbox_filter_type_all}">Tous les types</sl:select-item>
+                        <sl:select-item th:each="option : ${typeFilterOptions}" th:value="${option.value()}"
+                                        th:selected="${type == option.value()}"
+                                        th:text="${option.label()} + ' (' + ${option.count()} + ')'">Facture (3)</sl:select-item>
+                    </sl:select>
+                </div>
+                <div class="field-inline">
+                    <label for="inbox-filter-rule" th:text="#{inbox_filter_rule_label}">Règle</label>
+                    <sl:select id="inbox-filter-rule" name="rule"
+                               hx-get="/inbox/list" hx-include="#inbox-filters"
+                               hx-target="#inbox-list" hx-swap="outerHTML" hx-trigger="change">
+                        <sl:select-item value="" th:selected="${rule == ''}" th:text="#{inbox_filter_rule_all}">Toutes les règles</sl:select-item>
+                        <sl:select-item th:each="option : ${ruleFilterOptions}" th:value="${option.value()}"
+                                        th:selected="${rule == option.value()}"
+                                        th:text="${option.label()} + ' (' + ${option.count()} + ')'">Eau SWDE (2)</sl:select-item>
+                    </sl:select>
+                </div>
+                <div class="field-inline" th:if="${!tagFilterGroups.isEmpty()}">
+                    <label for="inbox-filter-tags" th:text="#{inbox_filter_tags_label}">Tags</label>
+                    <sl:combobox id="inbox-filter-tags" name="tags" multiple
+                                 hx-get="/inbox/list" hx-include="#inbox-filters"
+                                 hx-target="#inbox-list" hx-swap="outerHTML" hx-trigger="change">
+                        <sl:combobox-group th:each="group : ${tagFilterGroups}" th:attr="label=${group.categoryName()}">
+                            <sl:combobox-item th:each="option : ${group.options()}" th:value="${option.value()}"
+                                              th:selected="${tags.contains(option.value())}"
+                                              th:text="${option.label()} + ' (' + ${option.count()} + ')'">
+                                Rue de la Paix (2)
+                            </sl:combobox-item>
+                        </sl:combobox-group>
+                    </sl:combobox>
+                </div>
+                <input type="hidden" name="view" th:value="${view}"/>
             </div>
-            <div class="field-inline">
-                <label for="inbox-filter-type" th:text="#{inbox_filter_type_label}">Type</label>
-                <sl:select id="inbox-filter-type" name="type"
-                           hx-get="/inbox/list" hx-include="#inbox-filters"
-                           hx-target="#inbox-list" hx-swap="outerHTML" hx-trigger="change">
-                    <sl:select-item value="" th:selected="${type == ''}" th:text="#{inbox_filter_type_all}">Tous les types</sl:select-item>
-                    <sl:select-item th:each="option : ${typeFilterOptions}" th:value="${option.value()}"
-                                    th:selected="${type == option.value()}"
-                                    th:text="${option.label()} + ' (' + ${option.count()} + ')'">Facture (3)</sl:select-item>
-                </sl:select>
-            </div>
-            <div class="field-inline">
-                <label for="inbox-filter-rule" th:text="#{inbox_filter_rule_label}">Règle</label>
-                <sl:select id="inbox-filter-rule" name="rule"
-                           hx-get="/inbox/list" hx-include="#inbox-filters"
-                           hx-target="#inbox-list" hx-swap="outerHTML" hx-trigger="change">
-                    <sl:select-item value="" th:selected="${rule == ''}" th:text="#{inbox_filter_rule_all}">Toutes les règles</sl:select-item>
-                    <sl:select-item th:each="option : ${ruleFilterOptions}" th:value="${option.value()}"
-                                    th:selected="${rule == option.value()}"
-                                    th:text="${option.label()} + ' (' + ${option.count()} + ')'">Eau SWDE (2)</sl:select-item>
-                </sl:select>
-            </div>
-            <div class="field-inline" th:if="${!tagFilterGroups.isEmpty()}">
-                <label for="inbox-filter-tags" th:text="#{inbox_filter_tags_label}">Tags</label>
-                <sl:combobox id="inbox-filter-tags" name="tags" multiple
-                             hx-get="/inbox/list" hx-include="#inbox-filters"
-                             hx-target="#inbox-list" hx-swap="outerHTML" hx-trigger="change">
-                    <sl:combobox-group th:each="group : ${tagFilterGroups}" th:attr="label=${group.categoryName()}">
-                        <sl:combobox-item th:each="option : ${group.options()}" th:value="${option.value()}"
-                                          th:selected="${tags.contains(option.value())}"
-                                          th:text="${option.label()} + ' (' + ${option.count()} + ')'">
-                            Rue de la Paix (2)
-                        </sl:combobox-item>
-                    </sl:combobox-group>
-                </sl:combobox>
-            </div>
+            <p id="inbox-progress" th:if="${totalCount > 0}" th:text="#{inbox_progress(${analyzedCount}, ${totalCount})}">0 sur 0 analysés</p>
         </div>
-        <p id="inbox-progress" th:if="${totalCount > 0}" th:text="#{inbox_progress(${analyzedCount}, ${totalCount})}">0 sur 0 analysés</p>
+
+        <sl:tabs th:unless="${rows.isEmpty()}" id="inbox-view" th:active="${view}" class="definitions-view-tabs">
+            <sl:tabs-list th:attr="aria-label=#{definitions_view_label}" class="definitions-view-tabs-list">
+                <sl:tabs-trigger tab="cards"
+                                  th:attr="aria-label=#{definitions_view_cards}, title=#{definitions_view_cards}"
+                                  th:href="@{/inbox(status=${status}, type=${type}, rule=${rule}, tags=${tags}, view='cards')}"
+                                  hx-get="/inbox/list" hx-include="#inbox-filters" hx-target="#inbox-list" hx-swap="outerHTML"
+                                  hx-vals="js:{view:'cards'}">
+                    <sl:icon name="layout-grid"/>
+                </sl:tabs-trigger>
+                <sl:tabs-trigger tab="table"
+                                  th:attr="aria-label=#{definitions_view_table}, title=#{definitions_view_table}"
+                                  th:href="@{/inbox(status=${status}, type=${type}, rule=${rule}, tags=${tags}, view='table')}"
+                                  hx-get="/inbox/list" hx-include="#inbox-filters" hx-target="#inbox-list" hx-swap="outerHTML"
+                                  hx-vals="js:{view:'table'}">
+                    <sl:icon name="table"/>
+                </sl:tabs-trigger>
+            </sl:tabs-list>
+
+            <sl:tabs-content tab="cards">
+                <th:block th:replace="~{web/inbox/fragments :: cardsList('card')}"></th:block>
+            </sl:tabs-content>
+
+            <sl:tabs-content tab="table">
+                <div class="definitions-table-wrapper">
+                    <sl:table class="definitions-table">
+                        <thead>
+                        <tr>
+                            <th></th>
+                            <sl:table-head data-priority="1" th:text="#{inbox_column_path}">Chemin</sl:table-head>
+                            <sl:table-head data-priority="4" th:text="#{inbox_column_rule}">Correspondance</sl:table-head>
+                            <sl:table-head data-priority="3" th:text="#{inbox_column_status}">Statut</sl:table-head>
+                            <sl:table-head data-priority="5" th:text="#{inbox_column_size}">Taille</sl:table-head>
+                            <sl:table-head data-priority="2" th:text="#{definitions_column_actions}">Actions</sl:table-head>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="row, rowStat : ${rows}" class="inbox-row"
+                            th:with="previewHref=${row.supported()} ? @{'/inbox/preview/' + ${row.encodedPath()}} : null"
+                            th:attr="data-path=${row.relativePath()}, onclick=${previewHref != null} ? |location.href='${previewHref}'| : null"
+                            th:classappend="${previewHref != null} ? 'definition-row-clickable' : ''">
+                            <td onclick="event.stopPropagation()">
+                                <th:block th:insert="~{web/inbox/fragments :: rowCheckbox}"></th:block>
+                            </td>
+                            <td data-priority="1" th:text="${row.relativePath()}">document.pdf</td>
+                            <td data-priority="4">
+                                <sl:badge variant="secondary" th:text="#{inbox_rule_matching_count(${row.ruleCandidates().size()})}">
+                                    3 matching rules
+                                </sl:badge>
+                                <span th:if="${row.ruleCandidates().size() == 1}"
+                                      th:text="${row.ruleCandidates().get(0).pathPreview()} + '/' + ${row.ruleCandidates().get(0).fileNamePreview()}">
+                                    divers/eau/2026-10-15_facture
+                                </span>
+                                <span th:if="${row.ruleCandidates().isEmpty()}" th:text="${row.fallbackPreview()}">
+                                    divers/a-classer/2026-10-15_facture
+                                </span>
+                                <sl:badge th:if="${row.ruleCandidates().isEmpty() and !row.inactiveRuleCandidates().isEmpty()}"
+                                          variant="warning"
+                                          th:text="#{inbox_rule_inactive_matching(${row.inactiveRuleCandidates().size()}, ${#strings.listJoin(row.inactiveRuleNames(), ', ')})}">
+                                    1 matching rule, deactivated: Fiche de paie
+                                </sl:badge>
+                            </td>
+                            <td data-priority="3">
+                                <sl:badge th:if="${!row.supported()}" variant="secondary"
+                                          th:text="#{inbox_unsupported(${row.unsupportedExtension()})}">
+                                    Format non supporté
+                                </sl:badge>
+                                <sl:badge th:if="${row.duplicate()}" variant="outline" th:text="#{inbox_duplicate}">
+                                    Doublon
+                                </sl:badge>
+                                <span th:replace="~{web/inbox/status :: statusBadges}"></span>
+                            </td>
+                            <td data-priority="5" th:text="${#numbers.formatDecimal(row.formattedSize().value(), 1, row.formattedSize().decimals())} + ' ' + #{__${row.formattedSize().unitMessageKey()}__}">470,2 Ko</td>
+                            <td data-priority="2" onclick="event.stopPropagation()">
+                                <th:block th:insert="~{web/inbox/fragments :: rowActions(row=${row}, idPrefix='table', rowIndex=${rowStat.index})}"></th:block>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </sl:table>
+
+                    <div class="definitions-table-fallback-cards" th:insert="~{web/inbox/fragments :: cardsList('tablefallback')}"></div>
+                </div>
+            </sl:tabs-content>
+        </sl:tabs>
     </div>
+
     <sl:empty th:if="${rows.isEmpty()}">
         <sl:empty-header>
             <sl:empty-media variant="icon"><sl:icon name="inbox"/></sl:empty-media>
@@ -98,91 +186,6 @@
             </sl:empty-description>
         </sl:empty-header>
     </sl:empty>
-    <sl:item-group th:unless="${rows.isEmpty()}">
-        <th:block th:each="row, rowStat : ${rows}">
-            <sl:item class="inbox-row" size="sm" variant="outline" th:attr="data-path=${row.relativePath()}">
-                <sl:item-media th:if="${row.supported()}">
-                    <sl:checkbox hx-trigger="change"
-                                 th:checked="${selectedPaths.contains(row.relativePath())}"
-                                 th:attr="hx-post=@{/inbox/selection/toggle(status=${status}, type=${type}, rule=${rule}, tags=${tags})}"
-                                 hx-vals="js:{relativePath: this.closest('.inbox-row').dataset.path, checked: event.target.checked}"
-                                 hx-target="#inbox-list" hx-swap="outerHTML"/>
-                </sl:item-media>
-                <sl:item-content>
-                    <sl:item-title level="2" th:text="${row.relativePath()}">document.pdf</sl:item-title>
-                    <sl:item-description>
-                        <sl:badge variant="secondary" th:text="#{inbox_rule_matching_count(${row.ruleCandidates().size()})}">
-                            3 matching rules
-                        </sl:badge>
-                        <span th:if="${row.ruleCandidates().size() == 1}"
-                              th:text="${row.ruleCandidates().get(0).pathPreview()} + '/' + ${row.ruleCandidates().get(0).fileNamePreview()}">
-                            divers/eau/2026-10-15_facture
-                        </span>
-                        <span th:if="${row.ruleCandidates().isEmpty()}" th:text="${row.fallbackPreview()}">
-                            divers/a-classer/2026-10-15_facture
-                        </span>
-                        <sl:badge th:if="${row.ruleCandidates().isEmpty() and !row.inactiveRuleCandidates().isEmpty()}"
-                                  variant="warning"
-                                  th:text="#{inbox_rule_inactive_matching(${row.inactiveRuleCandidates().size()}, ${#strings.listJoin(row.inactiveRuleNames(), ', ')})}">
-                            1 matching rule, deactivated: Fiche de paie
-                        </sl:badge>
-                    </sl:item-description>
-                    <sl:item-footer>
-                        <div class="inbox-row-meta">
-                            <span th:text="${#numbers.formatDecimal(row.formattedSize().value(), 1, row.formattedSize().decimals())} + ' ' + #{__${row.formattedSize().unitMessageKey()}__}">470,2 Ko</span>
-                            <sl:badge th:if="${!row.supported()}" variant="secondary"
-                                      th:text="#{inbox_unsupported(${row.unsupportedExtension()})}">
-                                Format non supporté
-                            </sl:badge>
-                            <sl:badge th:if="${row.duplicate()}" variant="outline" th:text="#{inbox_duplicate}">
-                                Doublon
-                            </sl:badge>
-                            <span th:replace="~{web/inbox/status :: statusBadges}"></span>
-                        </div>
-                    </sl:item-footer>
-                </sl:item-content>
-                <sl:item-actions>
-                    <div class="inbox-row-actions">
-                        <sl:button as="a" size="sm" variant="outline"
-                                   th:if="${row.supported()}"
-                                   th:href="@{'/inbox/preview/' + ${row.encodedPath()}}"
-                                   th:text="#{inbox_action_preview}">
-                            Prévisualiser
-                        </sl:button>
-                        <th:block th:replace="~{web/inbox/status :: reanalyzeButton(target='#inbox-list', refreshMain=false, id=null, oob=null, size='sm')}"></th:block>
-                        <sl:button size="sm" variant="destructive"
-                                   th:attr="command='show-modal', commandfor=|delete-${rowStat.index}|"
-                                   th:text="#{inbox_action_delete}">
-                            Supprimer
-                        </sl:button>
-                        <sl:alert-dialog th:id="|delete-${rowStat.index}|" size="sm">
-                            <sl:alert-dialog-header>
-                                <sl:alert-dialog-media variant="destructive">
-                                    <sl:icon name="trash-2"/>
-                                </sl:alert-dialog-media>
-                                <sl:alert-dialog-title th:text="#{inbox_delete_confirm_title}">
-                                    Supprimer ce document ?
-                                </sl:alert-dialog-title>
-                                <sl:alert-dialog-description th:text="${row.relativePath()}">
-                                    document.pdf
-                                </sl:alert-dialog-description>
-                            </sl:alert-dialog-header>
-                            <sl:alert-dialog-footer>
-                                <sl:alert-dialog-cancel/>
-                                <sl:button variant="destructive"
-                                           th:attr="hx-delete=@{'/inbox/file/' + ${row.encodedPath()}}"
-                                           hx-target="closest .inbox-row"
-                                           hx-swap="outerHTML swap:300ms"
-                                           th:text="#{inbox_action_delete}">
-                                    Supprimer
-                                </sl:button>
-                            </sl:alert-dialog-footer>
-                        </sl:alert-dialog>
-                    </div>
-                </sl:item-actions>
-            </sl:item>
-        </th:block>
-    </sl:item-group>
 </div>
 </th:block>
 

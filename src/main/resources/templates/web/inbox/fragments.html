@@ -1,0 +1,102 @@
+<div xmlns:th="http://www.thymeleaf.org" xmlns:sl="https://shadleaf.dev/sl" style="display:none">
+
+    <sl:checkbox th:fragment="rowCheckbox" th:if="${row.supported()}" hx-trigger="change"
+                 th:checked="${selectedPaths.contains(row.relativePath())}"
+                 th:attr="hx-post=@{/inbox/selection/toggle(status=${status}, type=${type}, rule=${rule}, tags=${tags}, view=${view})}"
+                 hx-vals="js:{relativePath: this.closest('.inbox-row').dataset.path, checked: event.target.checked}"
+                 hx-target="#inbox-list" hx-swap="outerHTML"/>
+
+    <sl:item-group th:fragment="cardsList(idPrefix)">
+        <sl:item th:each="row, rowStat : ${rows}" class="inbox-row" size="sm" variant="outline"
+                 th:with="previewHref=${row.supported()} ? @{'/inbox/preview/' + ${row.encodedPath()}} : null"
+                 th:attr="data-path=${row.relativePath()}, onclick=${previewHref != null} ? |location.href='${previewHref}'| : null"
+                 th:classappend="${previewHref != null} ? 'definition-row-clickable' : ''">
+            <sl:item-media th:if="${row.supported()}" onclick="event.stopPropagation()">
+                <th:block th:replace="~{::rowCheckbox}"></th:block>
+            </sl:item-media>
+            <sl:item-content>
+                <sl:item-title level="2" th:text="${row.relativePath()}">document.pdf</sl:item-title>
+                <sl:item-description>
+                    <sl:badge variant="secondary" th:text="#{inbox_rule_matching_count(${row.ruleCandidates().size()})}">
+                        3 matching rules
+                    </sl:badge>
+                    <span th:if="${row.ruleCandidates().size() == 1}"
+                          th:text="${row.ruleCandidates().get(0).pathPreview()} + '/' + ${row.ruleCandidates().get(0).fileNamePreview()}">
+                        divers/eau/2026-10-15_facture
+                    </span>
+                    <span th:if="${row.ruleCandidates().isEmpty()}" th:text="${row.fallbackPreview()}">
+                        divers/a-classer/2026-10-15_facture
+                    </span>
+                    <sl:badge th:if="${row.ruleCandidates().isEmpty() and !row.inactiveRuleCandidates().isEmpty()}"
+                              variant="warning"
+                              th:text="#{inbox_rule_inactive_matching(${row.inactiveRuleCandidates().size()}, ${#strings.listJoin(row.inactiveRuleNames(), ', ')})}">
+                        1 matching rule, deactivated: Fiche de paie
+                    </sl:badge>
+                </sl:item-description>
+                <sl:item-footer>
+                    <div class="inbox-row-meta">
+                        <span th:text="${#numbers.formatDecimal(row.formattedSize().value(), 1, row.formattedSize().decimals())} + ' ' + #{__${row.formattedSize().unitMessageKey()}__}">470,2 Ko</span>
+                        <sl:badge th:if="${!row.supported()}" variant="secondary"
+                                  th:text="#{inbox_unsupported(${row.unsupportedExtension()})}">
+                            Format non supporté
+                        </sl:badge>
+                        <sl:badge th:if="${row.duplicate()}" variant="outline" th:text="#{inbox_duplicate}">
+                            Doublon
+                        </sl:badge>
+                        <span th:replace="~{web/inbox/status :: statusBadges}"></span>
+                    </div>
+                </sl:item-footer>
+            </sl:item-content>
+            <sl:item-actions onclick="event.stopPropagation()">
+                <th:block th:insert="~{::rowActions(row=${row}, idPrefix=${idPrefix}, rowIndex=${rowStat.index})}"></th:block>
+            </sl:item-actions>
+        </sl:item>
+    </sl:item-group>
+
+    <th:block th:fragment="rowActions(row, idPrefix, rowIndex)">
+        <sl:dropdown-menu th:id="|inbox-actions-${idPrefix}-${rowIndex}|">
+            <sl:dropdown-menu-trigger variant="ghost" size="icon-sm"
+                                       th:attr="aria-label=#{definitions_action_more}, title=#{definitions_action_more}">
+                <sl:icon name="ellipsis"/>
+            </sl:dropdown-menu-trigger>
+            <sl:dropdown-menu-content align="end">
+                <sl:dropdown-menu-item as="a" th:if="${row.supported()}"
+                                        th:href="@{'/inbox/preview/' + ${row.encodedPath()}}"
+                                        th:text="#{inbox_action_preview}">Prévisualiser</sl:dropdown-menu-item>
+                <sl:dropdown-menu-item th:if="${row.extractionStatus() != null}" th:disabled="${!row.canReanalyze()}"
+                                        th:attr="hx-post=@{/inbox/reanalyze(relativePath=${row.relativePath()}, refreshMain=false, status=${status}, type=${type}, rule=${rule}, tags=${tags}, view=${view})}"
+                                        hx-target="#inbox-list" hx-swap="outerHTML"
+                                        th:text="#{inbox_action_reanalyze}">Ré-analyser</sl:dropdown-menu-item>
+                <sl:dropdown-menu-separator th:if="${row.supported()}"/>
+                <sl:dropdown-menu-item variant="destructive"
+                                        th:attr="commandfor=|inbox-delete-${idPrefix}-${rowIndex}|, command='show-modal'"
+                                        th:text="#{inbox_action_delete}">Supprimer</sl:dropdown-menu-item>
+            </sl:dropdown-menu-content>
+        </sl:dropdown-menu>
+
+        <sl:alert-dialog th:id="|inbox-delete-${idPrefix}-${rowIndex}|" size="sm">
+            <sl:alert-dialog-header>
+                <sl:alert-dialog-media variant="destructive">
+                    <sl:icon name="trash-2"/>
+                </sl:alert-dialog-media>
+                <sl:alert-dialog-title th:text="#{inbox_delete_confirm_title}">
+                    Supprimer ce document ?
+                </sl:alert-dialog-title>
+                <sl:alert-dialog-description th:text="${row.relativePath()}">
+                    document.pdf
+                </sl:alert-dialog-description>
+            </sl:alert-dialog-header>
+            <sl:alert-dialog-footer>
+                <sl:alert-dialog-cancel/>
+                <sl:button variant="destructive"
+                           th:attr="hx-delete=@{'/inbox/file/' + ${row.encodedPath()}}"
+                           hx-target="closest .inbox-row"
+                           hx-swap="outerHTML swap:300ms"
+                           th:text="#{inbox_action_delete}">
+                    Supprimer
+                </sl:button>
+            </sl:alert-dialog-footer>
+        </sl:alert-dialog>
+    </th:block>
+
+</div>
