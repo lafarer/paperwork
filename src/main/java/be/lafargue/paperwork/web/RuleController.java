@@ -41,7 +41,7 @@ public class RuleController {
       @RequestParam(defaultValue = "all") String status,
       @RequestParam(defaultValue = "false") boolean neverUsed,
       @RequestParam(defaultValue = "false") boolean inInbox,
-      @RequestParam(defaultValue = "cards") String view,
+      @RequestParam(defaultValue = "table") String view,
       Model model) {
     addRows(model, status, neverUsed, inInbox, view);
     return "web/rules/list";
@@ -53,7 +53,7 @@ public class RuleController {
       @RequestParam(defaultValue = "all") String status,
       @RequestParam(defaultValue = "false") boolean neverUsed,
       @RequestParam(defaultValue = "false") boolean inInbox,
-      @RequestParam(defaultValue = "cards") String view,
+      @RequestParam(defaultValue = "table") String view,
       Model model) {
     addRows(model, status, neverUsed, inInbox, view);
     return "web/rules/list :: list";
@@ -220,7 +220,7 @@ public class RuleController {
       @RequestParam(defaultValue = "all") String status,
       @RequestParam(defaultValue = "false") boolean neverUsed,
       @RequestParam(defaultValue = "false") boolean inInbox,
-      @RequestParam(defaultValue = "cards") String view,
+      @RequestParam(defaultValue = "table") String view,
       Model model) {
     try {
       definitions.setRuleActive(id, active);
@@ -237,7 +237,7 @@ public class RuleController {
       @RequestParam(defaultValue = "all") String status,
       @RequestParam(defaultValue = "false") boolean neverUsed,
       @RequestParam(defaultValue = "false") boolean inInbox,
-      @RequestParam(defaultValue = "cards") String view,
+      @RequestParam(defaultValue = "table") String view,
       Model model) {
     try {
       definitions.deleteRule(id);
@@ -342,7 +342,7 @@ public class RuleController {
     model.addAttribute("status", status);
     model.addAttribute("neverUsed", neverUsed);
     model.addAttribute("inInbox", inInbox);
-    model.addAttribute("view", "table".equals(view) ? "table" : "cards");
+    model.addAttribute("view", "cards".equals(view) ? "cards" : "table");
   }
 
   private static boolean matchesStatus(DefinitionRow<Rule> item, String status) {

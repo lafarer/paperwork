@@ -89,7 +89,7 @@ public class InboxController {
       @RequestParam(required = false, defaultValue = "") String type,
       @RequestParam(required = false, defaultValue = "") String rule,
       @RequestParam(required = false) List<String> tags,
-      @RequestParam(required = false, defaultValue = "cards") String view,
+      @RequestParam(required = false, defaultValue = "table") String view,
       @RequestParam(required = false) Integer bulkSucceeded,
       @RequestParam(required = false) Integer bulkFailed,
       Model model) {
@@ -106,7 +106,7 @@ public class InboxController {
       @RequestParam(required = false, defaultValue = "") String type,
       @RequestParam(required = false, defaultValue = "") String rule,
       @RequestParam(required = false) List<String> tags,
-      @RequestParam(required = false, defaultValue = "cards") String view,
+      @RequestParam(required = false, defaultValue = "table") String view,
       Model model) {
     addRowsAndProgress(model, status, type, rule, tags, view);
     return "web/inbox/list :: listRefresh";
@@ -247,7 +247,7 @@ public class InboxController {
       @RequestParam(required = false, defaultValue = "") String type,
       @RequestParam(required = false, defaultValue = "") String rule,
       @RequestParam(required = false) List<String> tags,
-      @RequestParam(required = false, defaultValue = "cards") String view,
+      @RequestParam(required = false, defaultValue = "table") String view,
       Model model) {
     selectionService.toggle(relativePath, checked);
     addRowsAndProgress(model, status, type, rule, tags, view);
@@ -260,7 +260,7 @@ public class InboxController {
       @RequestParam(required = false, defaultValue = "") String type,
       @RequestParam(required = false, defaultValue = "") String rule,
       @RequestParam(required = false) List<String> tags,
-      @RequestParam(required = false, defaultValue = "cards") String view,
+      @RequestParam(required = false, defaultValue = "table") String view,
       @RequestParam boolean checked,
       Model model) {
     List<String> visible =
@@ -433,7 +433,7 @@ public class InboxController {
       @RequestParam(required = false, defaultValue = "") String type,
       @RequestParam(required = false, defaultValue = "") String rule,
       @RequestParam(required = false) List<String> tags,
-      @RequestParam(required = false, defaultValue = "cards") String view,
+      @RequestParam(required = false, defaultValue = "table") String view,
       Model model) {
     InboxEntry entry = entryOf(relativePath);
     if (entry.format() == null) {
@@ -472,7 +472,7 @@ public class InboxController {
     model.addAttribute("type", type);
     model.addAttribute("rule", rule);
     model.addAttribute("tags", tags == null ? List.of() : tags);
-    model.addAttribute("view", "table".equals(view) ? "table" : "cards");
+    model.addAttribute("view", "cards".equals(view) ? "cards" : "table");
     model.addAttribute("rows", visibleRows);
     model.addAttribute("readyCount", rows.stream().filter(InboxRow::ready).count());
     model.addAttribute("unsupportedCount", rows.stream().filter(row -> !row.supported()).count());

@@ -36,7 +36,7 @@ public class TagController {
       @RequestParam(defaultValue = "false") boolean neverUsed,
       @RequestParam(defaultValue = "false") boolean inInbox,
       @RequestParam(required = false) List<String> categoryIds,
-      @RequestParam(defaultValue = "cards") String view,
+      @RequestParam(defaultValue = "table") String view,
       Model model) {
     addRows(model, status, neverUsed, inInbox, categoryIds, view);
     return "web/tags/list";
@@ -49,7 +49,7 @@ public class TagController {
       @RequestParam(defaultValue = "false") boolean neverUsed,
       @RequestParam(defaultValue = "false") boolean inInbox,
       @RequestParam(required = false) List<String> categoryIds,
-      @RequestParam(defaultValue = "cards") String view,
+      @RequestParam(defaultValue = "table") String view,
       Model model) {
     addRows(model, status, neverUsed, inInbox, categoryIds, view);
     return "web/tags/list :: list";
@@ -194,7 +194,7 @@ public class TagController {
       @RequestParam(defaultValue = "false") boolean neverUsed,
       @RequestParam(defaultValue = "false") boolean inInbox,
       @RequestParam(required = false) List<String> categoryIds,
-      @RequestParam(defaultValue = "cards") String view,
+      @RequestParam(defaultValue = "table") String view,
       Model model) {
     try {
       definitions.setTagActive(id, active);
@@ -212,7 +212,7 @@ public class TagController {
       @RequestParam(defaultValue = "false") boolean neverUsed,
       @RequestParam(defaultValue = "false") boolean inInbox,
       @RequestParam(required = false) List<String> categoryIds,
-      @RequestParam(defaultValue = "cards") String view,
+      @RequestParam(defaultValue = "table") String view,
       Model model) {
     try {
       definitions.deleteTag(id);
@@ -256,7 +256,7 @@ public class TagController {
     model.addAttribute("neverUsed", neverUsed);
     model.addAttribute("inInbox", inInbox);
     model.addAttribute("categoryIds", selectedCategoryIds);
-    model.addAttribute("view", "table".equals(view) ? "table" : "cards");
+    model.addAttribute("view", "cards".equals(view) ? "cards" : "table");
   }
 
   private static boolean matchesStatus(DefinitionRow<Tag> item, String status) {

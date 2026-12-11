@@ -33,7 +33,7 @@ public class TypeController {
       @RequestParam(defaultValue = "all") String status,
       @RequestParam(defaultValue = "false") boolean neverUsed,
       @RequestParam(defaultValue = "false") boolean inInbox,
-      @RequestParam(defaultValue = "cards") String view,
+      @RequestParam(defaultValue = "table") String view,
       Model model) {
     addRows(model, status, neverUsed, inInbox, view);
     return "web/types/list";
@@ -45,7 +45,7 @@ public class TypeController {
       @RequestParam(defaultValue = "all") String status,
       @RequestParam(defaultValue = "false") boolean neverUsed,
       @RequestParam(defaultValue = "false") boolean inInbox,
-      @RequestParam(defaultValue = "cards") String view,
+      @RequestParam(defaultValue = "table") String view,
       Model model) {
     addRows(model, status, neverUsed, inInbox, view);
     return "web/types/list :: list";
@@ -154,7 +154,7 @@ public class TypeController {
       @RequestParam(defaultValue = "all") String status,
       @RequestParam(defaultValue = "false") boolean neverUsed,
       @RequestParam(defaultValue = "false") boolean inInbox,
-      @RequestParam(defaultValue = "cards") String view,
+      @RequestParam(defaultValue = "table") String view,
       Model model) {
     try {
       definitions.setTypeActive(id, active);
@@ -171,7 +171,7 @@ public class TypeController {
       @RequestParam(defaultValue = "all") String status,
       @RequestParam(defaultValue = "false") boolean neverUsed,
       @RequestParam(defaultValue = "false") boolean inInbox,
-      @RequestParam(defaultValue = "cards") String view,
+      @RequestParam(defaultValue = "table") String view,
       Model model) {
     try {
       definitions.deleteType(id);
@@ -214,7 +214,7 @@ public class TypeController {
     model.addAttribute("status", status);
     model.addAttribute("neverUsed", neverUsed);
     model.addAttribute("inInbox", inInbox);
-    model.addAttribute("view", "table".equals(view) ? "table" : "cards");
+    model.addAttribute("view", "cards".equals(view) ? "cards" : "table");
   }
 
   private static boolean matchesStatus(TypeAdminRow item, String status) {

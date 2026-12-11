@@ -29,7 +29,7 @@ public class CategoryController {
   public String list(
       @RequestParam(defaultValue = "all") String status,
       @RequestParam(defaultValue = "false") boolean neverUsed,
-      @RequestParam(defaultValue = "cards") String view,
+      @RequestParam(defaultValue = "table") String view,
       Model model) {
     addRows(model, status, neverUsed, view);
     return "web/categories/list";
@@ -40,7 +40,7 @@ public class CategoryController {
   public String refresh(
       @RequestParam(defaultValue = "all") String status,
       @RequestParam(defaultValue = "false") boolean neverUsed,
-      @RequestParam(defaultValue = "cards") String view,
+      @RequestParam(defaultValue = "table") String view,
       Model model) {
     addRows(model, status, neverUsed, view);
     return "web/categories/list :: list";
@@ -133,7 +133,7 @@ public class CategoryController {
       @RequestParam boolean active,
       @RequestParam(defaultValue = "all") String status,
       @RequestParam(defaultValue = "false") boolean neverUsed,
-      @RequestParam(defaultValue = "cards") String view,
+      @RequestParam(defaultValue = "table") String view,
       Model model) {
     try {
       definitions.setCategoryActive(id, active);
@@ -149,7 +149,7 @@ public class CategoryController {
       @PathVariable String id,
       @RequestParam(defaultValue = "all") String status,
       @RequestParam(defaultValue = "false") boolean neverUsed,
-      @RequestParam(defaultValue = "cards") String view,
+      @RequestParam(defaultValue = "table") String view,
       Model model) {
     try {
       definitions.deleteCategory(id);
@@ -192,7 +192,7 @@ public class CategoryController {
     model.addAttribute("rows", rows);
     model.addAttribute("status", status);
     model.addAttribute("neverUsed", neverUsed);
-    model.addAttribute("view", "table".equals(view) ? "table" : "cards");
+    model.addAttribute("view", "cards".equals(view) ? "cards" : "table");
   }
 
   private static boolean matchesStatus(CategoryAdminRow item, String status) {
