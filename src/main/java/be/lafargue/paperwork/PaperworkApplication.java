@@ -51,7 +51,7 @@ public class PaperworkApplication {
     return false;
   }
 
-  private static boolean devToolsPresent() {
+  static boolean devToolsPresent() {
     return ClassUtils.isPresent("org.springframework.boot.devtools.restart.Restarter", null);
   }
 

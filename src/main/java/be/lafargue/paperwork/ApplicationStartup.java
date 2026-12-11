@@ -8,6 +8,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.boot.web.server.context.WebServerInitializedEvent;
 import org.springframework.context.ApplicationListener;
+import org.springframework.context.MessageSource;
 import org.springframework.context.event.EventListener;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
@@ -23,6 +24,7 @@ import org.springframework.stereotype.Component;
 public class ApplicationStartup implements ApplicationListener<WebServerInitializedEvent> {
 
   private final Environment env;
+  private final MessageSource messageSource;
 
   private volatile int port;
 
@@ -64,6 +66,11 @@ public class ApplicationStartup implements ApplicationListener<WebServerInitiali
     // forced java.awt.headless=true): "never in prod" should read as a choice, not an accident.
     if (PaperworkApplication.isLocalProfile()) {
       BrowserOpener.open(localUrl);
+      // Skipped under DevTools too: a restart would re-run this and add a second, orphaned tray
+      // icon next to the first (nothing removes it, same reasoning as SingleInstanceGuard).
+      if (!PaperworkApplication.devToolsPresent()) {
+        TrayIconSupport.install(localUrl, messageSource);
+      }
     }
   }
 }
