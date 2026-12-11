@@ -30,6 +30,25 @@
             categoryFormFirstField.focus();
         }
 
+        var categoryNameSlugPreview = document.getElementById('category-form-name-slug-preview');
+
+        function categoryNameSlug(value) {
+            var withoutDiacritics = value.normalize('NFD').replace(/\p{M}/gu, '');
+            var dashed = withoutDiacritics.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+            return dashed.replace(/^-+|-+$/g, '');
+        }
+
+        function updateCategoryNameSlugPreview() {
+            if (categoryFormFirstField && categoryNameSlugPreview) {
+                categoryNameSlugPreview.textContent = '{' + categoryNameSlug(categoryFormFirstField.value) + '}';
+            }
+        }
+
+        if (categoryFormFirstField) {
+            categoryFormFirstField.addEventListener('input', updateCategoryNameSlugPreview);
+            updateCategoryNameSlugPreview();
+        }
+
         document.addEventListener('keydown', function (event) {
             var form = document.getElementById('category-form');
             if (!form) {

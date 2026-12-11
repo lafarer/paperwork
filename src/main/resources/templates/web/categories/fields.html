@@ -15,6 +15,10 @@
     <sl:field th:field="*{name}" th:attr="for=${idPrefix} + '-name'">
         <sl:field-label th:text="#{definitions_column_name}">Nom</sl:field-label>
         <sl:input th:attr="placeholder=#{categories_name_placeholder}"/>
+        <sl:field-description>
+            <span th:text="#{categories_name_slug_preview}">Utilisable dans le chemin et le nom de fichier d'une règle sous la forme</span>
+            <code th:attr="id=${idPrefix} + '-name-slug-preview'">{habitation}</code>
+        </sl:field-description>
         <sl:field-error/>
     </sl:field>
     <sl:field th:attr="for=${idPrefix} + '-color', data-invalid=${#fields.hasErrors('color')} ? 'true' : null">

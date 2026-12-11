@@ -9,4 +9,8 @@ public record CategoryAdminRow(DefinitionRow<Category> row, List<String> citingT
   public boolean cited() {
     return !citingTagNames.isEmpty() || !citingRuleNames.isEmpty();
   }
+
+  public String variable() {
+    return row().definition().variable();
+  }
 }

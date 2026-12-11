@@ -8,6 +8,7 @@
             <sl:item-content>
                 <sl:item-title level="3" th:text="${item.row().definition().name()}">habitation</sl:item-title>
                 <sl:item-description>
+                    <code th:text="${item.variable()}">{habitation}</code>
                     <span th:text="#{categories_column_color} + ':'">Couleur:</span>
                     <span th:style="'display:inline-block;width:1em;height:1em;border-radius:50%;background-color:' + ${item.row().definition().color()}"></span>
                     <span th:text="${item.row().definition().color()}">#22c55e</span>
