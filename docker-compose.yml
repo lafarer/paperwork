@@ -1,0 +1,21 @@
+services:
+  paperwork:
+    image: ghcr.io/lafarer/paperwork:latest
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      PAPERWORK_INBOX: /inbox
+      PAPERWORK_ARCHIVE: /archive
+      PAPERWORK_DATA: /data
+    volumes:
+      - ${PAPERWORK_INBOX_PATH:-./inbox}:/inbox
+      - ${PAPERWORK_ARCHIVE_PATH:-./archive}:/archive
+      - ${PAPERWORK_DATA_PATH:-./data}:/data
+    restart: unless-stopped
+    # Pas de port publié (architecture.md 10) - seul Traefik, sur le même réseau Docker,
+    # doit pouvoir joindre le service. Exemple de labels, à adapter à l'infra réelle :
+    # labels:
+    #   - "traefik.enable=true"
+    #   - "traefik.http.routers.paperwork.rule=Host(`paperwork.home.<domaine>`)"
+    #   - "traefik.http.routers.paperwork.tls=true"
+    #   - "traefik.http.routers.paperwork.middlewares=ipallowlist@file"
+    #   - "traefik.http.services.paperwork.loadbalancer.server.port=8000"
