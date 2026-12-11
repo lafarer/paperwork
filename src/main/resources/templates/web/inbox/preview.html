@@ -21,12 +21,16 @@
     </span>
 </th:block>
 <th:block th:ref="titleActions">
+    <sl:button as="a" variant="outline" th:href="@{/inbox}" class="preview-back-link" aria-keyshortcuts="Escape">
+        <span th:text="#{inbox_action_back}">Retour</span>
+        <sl:kbd aria-hidden="true">Esc</sl:kbd>
+    </sl:button>
     <th:block th:replace="~{web/inbox/status :: reanalyzeButton(target='#review-main', refreshMain=true, id='reanalyze-action', oob=null, size=null)}"></th:block>
-    <sl:button type="button" th:if="${row.supported()}"
+    <sl:button type="button" th:if="${row.supported()}" class="preview-validate-link" aria-keyshortcuts="Enter"
                th:attr="hx-post=@{/inbox/validate(relativePath=${row.relativePath()})}"
-               hx-target="body" hx-swap="outerHTML" hx-push-url="true"
-               th:text="#{inbox_action_validate}">
-        Valider
+               hx-target="body" hx-swap="outerHTML" hx-push-url="true">
+        <span th:text="#{inbox_action_validate}">Valider</span>
+        <sl:kbd aria-hidden="true"><sl:icon name="corner-down-left"/></sl:kbd>
     </sl:button>
     <sl:button type="button" variant="destructive"
                th:attr="hx-post=@{/inbox/delete(relativePath=${row.relativePath()})}"
@@ -521,6 +525,26 @@
     <th:block th:replace="~{web/inbox/status :: reanalyzeButton(target='#review-main', refreshMain=true, id='reanalyze-action', oob=true, size=null)}"></th:block>
 </th:block>
 
-<th:block th:fragment="scripts"></th:block>
+<th:block th:fragment="scripts">
+    <script>
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') {
+                var backLink = document.querySelector('.preview-back-link');
+                if (backLink) {
+                    backLink.click();
+                }
+            } else if (event.key === 'Enter') {
+                if (event.target.closest('input, select, textarea, sl-select, sl-combobox, sl-radio-group, sl-radio-group-item, button, a')) {
+                    return;
+                }
+                var validateButton = document.querySelector('.preview-validate-link');
+                if (validateButton) {
+                    event.preventDefault();
+                    validateButton.click();
+                }
+            }
+        });
+    </script>
+</th:block>
 </body>
 </html>
