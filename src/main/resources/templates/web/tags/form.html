@@ -23,6 +23,29 @@
     </sl:alert>
 
     <div th:replace="~{::tagFormFragment}"></div>
+
+    <script>
+        var tagFormFirstField = document.getElementById('tag-form-name');
+        if (tagFormFirstField) {
+            tagFormFirstField.focus();
+        }
+
+        document.addEventListener('keydown', function (event) {
+            var form = document.getElementById('tag-form');
+            if (!form) {
+                return;
+            }
+            if (event.key === 'Escape') {
+                var cancelLink = form.querySelector('.form-cancel-link');
+                if (cancelLink) {
+                    cancelLink.click();
+                }
+            } else if (event.key === 'Enter' && event.target.tagName !== 'TEXTAREA') {
+                event.preventDefault();
+                form.requestSubmit();
+            }
+        });
+    </script>
 </main>
 
 <th:block th:fragment="tagFormFragment">
@@ -34,8 +57,14 @@
                 <div th:replace="~{web/tags/fields :: tagFormFields('tag-form', ${searchValuesMatchAny}, ${categories})}"></div>
             </sl:card-content>
             <sl:card-footer border>
-                <sl:button as="a" variant="outline" th:href="${returnUrl}" th:text="#{inbox_tag_cancel}">Annuler</sl:button>
-                <sl:button type="submit" th:text="#{definitions_action_save}">Enregistrer</sl:button>
+                <sl:button as="a" variant="outline" th:href="${returnUrl}" class="form-cancel-link" aria-keyshortcuts="Escape">
+                    <span th:text="#{inbox_tag_cancel}">Annuler</span>
+                    <sl:kbd aria-hidden="true">Esc</sl:kbd>
+                </sl:button>
+                <sl:button type="submit" aria-keyshortcuts="Enter">
+                    <span th:text="#{definitions_action_save}">Enregistrer</span>
+                    <sl:kbd aria-hidden="true"><sl:icon name="corner-down-left"/></sl:kbd>
+                </sl:button>
             </sl:card-footer>
         </sl:card>
     </sl:form>
