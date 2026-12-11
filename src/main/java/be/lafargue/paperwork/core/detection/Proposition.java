@@ -60,6 +60,15 @@ public record Proposition(
     return selectedType != null && selectedRuleId != null && selectedDate != null && missingRequestedCategoryNames.isEmpty();
   }
 
+  /**
+   * Whether the document could be archived right now (analyse-fonctionnelle.md §6.2 Valider):
+   * unlike {@link #ready()}, this does not require a rule - without one, the document simply falls
+   * back to {@code divers/a-classer/}.
+   */
+  public boolean canValidate() {
+    return selectedDate != null && missingRequestedCategoryNames.isEmpty();
+  }
+
   /** The candidate behind the selected rule, if any, for its own path/file name preview in the review. */
   public Optional<RuleCandidate> selectedRuleCandidate() {
     return ruleCandidates.stream().filter(candidate -> candidate.id().equals(selectedRuleId)).findFirst();

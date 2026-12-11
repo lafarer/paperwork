@@ -218,7 +218,7 @@ public class InboxController {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
     Proposition proposition = reviewService.propositionFor(entry.sha256());
-    if (proposition.selectedDate() == null || !proposition.missingRequestedCategoryNames().isEmpty()) {
+    if (!proposition.canValidate()) {
       model.addAttribute("dateMissing", proposition.selectedDate() == null);
       model.addAttribute("missingCategoryNames", proposition.missingRequestedCategoryNames());
       model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
@@ -446,6 +446,30 @@ public class InboxController {
       addProposition(model, entry);
       addHighlights(model, entry);
       return "web/inbox/preview :: mainRefresh";
+    }
+    addRowsAndProgress(model, status, type, rule, tags, view);
+    return "web/inbox/list :: listRefresh";
+  }
+
+  @PostMapping("/inbox/validate-row")
+  public String validateRow(
+      @RequestParam String relativePath,
+      @RequestParam(required = false, defaultValue = DEFAULT_STATUS) String status,
+      @RequestParam(required = false, defaultValue = "") String type,
+      @RequestParam(required = false, defaultValue = "") String rule,
+      @RequestParam(required = false) List<String> tags,
+      @RequestParam(required = false, defaultValue = "table") String view,
+      Model model) {
+    InboxEntry entry = entryOf(relativePath);
+    if (entry.format() == null) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+    }
+    if (reviewService.propositionFor(entry.sha256()).canValidate()) {
+      try {
+        archivingService.validate(entry.relativePath(), entry.sha256());
+      } catch (IOException e) {
+        log.warn("Could not archive {}", relativePath, e);
+      }
     }
     addRowsAndProgress(model, status, type, rule, tags, view);
     return "web/inbox/list :: listRefresh";

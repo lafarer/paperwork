@@ -800,6 +800,7 @@ class InboxControllerTest {
         selectedRuleId,
         selectedTagIds,
         ready,
+        ready,
         List.of(),
         List.of(),
         null);

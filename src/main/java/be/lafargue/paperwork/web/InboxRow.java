@@ -16,9 +16,9 @@ import java.util.stream.Collectors;
 /**
  * View model for an {@link InboxEntry}: carries a URL-safe form of the path (each segment
  * percent-encoded, slashes kept literal) so templates never have to reason about encoding.
- * {@code selectedType}/{@code selectedRuleId}/{@code selectedTagIds}/{@code ready} are
- * null/empty/false unless built with a {@link Proposition} (backlog.md tranche 9, 10 : filtres de
- * l'inbox).
+ * {@code selectedType}/{@code selectedRuleId}/{@code selectedTagIds}/{@code ready}/
+ * {@code canValidate} are null/empty/false unless built with a {@link Proposition} (backlog.md
+ * tranche 9, 10 : filtres de l'inbox).
  */
 public record InboxRow(
     String relativePath,
@@ -34,6 +34,7 @@ public record InboxRow(
     String selectedRuleId,
     List<String> selectedTagIds,
     boolean ready,
+    boolean canValidate,
     List<RuleCandidate> ruleCandidates,
     List<RuleCandidate> inactiveRuleCandidates,
     String fallbackPreview) {
@@ -100,6 +101,7 @@ public record InboxRow(
         proposition.selectedRuleId(),
         List.copyOf(retainedTagIds),
         proposition.ready(),
+        proposition.canValidate(),
         proposition.ruleCandidates(),
         proposition.inactiveRuleCandidates(),
         fallbackPreview);

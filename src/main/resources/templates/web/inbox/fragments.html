@@ -67,6 +67,10 @@
                                         th:attr="hx-post=@{/inbox/reanalyze(relativePath=${row.relativePath()}, refreshMain=false, status=${status}, type=${type}, rule=${rule}, tags=${tags}, view=${view})}"
                                         hx-target="#inbox-list" hx-swap="outerHTML"
                                         th:text="#{inbox_action_reanalyze}">Ré-analyser</sl:dropdown-menu-item>
+                <sl:dropdown-menu-item th:if="${row.supported()}" th:disabled="${!row.canValidate()}"
+                                        th:attr="hx-post=@{/inbox/validate-row(relativePath=${row.relativePath()}, status=${status}, type=${type}, rule=${rule}, tags=${tags}, view=${view})}"
+                                        hx-target="#inbox-list" hx-swap="outerHTML"
+                                        th:text="#{inbox_action_validate}">Valider</sl:dropdown-menu-item>
                 <sl:dropdown-menu-separator th:if="${row.supported()}"/>
                 <sl:dropdown-menu-item variant="destructive"
                                         th:attr="commandfor=|inbox-delete-${idPrefix}-${rowIndex}|, command='show-modal'"
