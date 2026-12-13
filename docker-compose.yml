@@ -2,6 +2,7 @@ services:
   paperwork:
     image: ghcr.io/lafarer/paperwork:latest
     environment:
+      SPRING_PROFILES_ACTIVE: prod
       SERVER_ADDRESS: 0.0.0.0
       PAPERWORK_INBOX: /inbox
       PAPERWORK_ARCHIVE: /archive
