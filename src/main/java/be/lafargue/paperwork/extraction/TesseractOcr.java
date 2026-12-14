@@ -26,11 +26,13 @@ class TesseractOcr {
   private final String command;
   private final String languages;
   private final Duration timeout;
+  private final TesseractAvailabilityCheck tesseractAvailabilityCheck;
 
-  TesseractOcr(PaperworkProperties properties) {
+  TesseractOcr(PaperworkProperties properties, TesseractAvailabilityCheck tesseractAvailabilityCheck) {
     this.command = properties.tesseractCommand();
     this.languages = properties.tesseractLanguages();
     this.timeout = properties.ocrTimeout();
+    this.tesseractAvailabilityCheck = tesseractAvailabilityCheck;
   }
 
   List<Word> recognize(Path imageFile, int imageWidth, int imageHeight) throws TextExtractionException {
@@ -39,6 +41,7 @@ class TesseractOcr {
     try {
       process = builder.start();
     } catch (IOException e) {
+      recheckAvailabilityIfNeeded();
       throw new TextExtractionException("Could not start Tesseract (" + command + ")", e);
     }
 
@@ -50,6 +53,7 @@ class TesseractOcr {
         throw new TextExtractionException("Tesseract timed out after " + timeout);
       }
       if (process.exitValue() != 0) {
+        recheckAvailabilityIfNeeded();
         throw new TextExtractionException("Tesseract exited with code " + process.exitValue());
       }
       return TesseractTsvParser.parse(output.get(), imageWidth, imageHeight);
@@ -59,6 +63,18 @@ class TesseractOcr {
       throw new TextExtractionException("Interrupted while waiting for Tesseract", e);
     } catch (ExecutionException e) {
       throw new TextExtractionException("Could not read Tesseract's output", e.getCause());
+    }
+  }
+
+  /**
+   * A binary that won't start or exits non-zero (missing language data is one way it does) likely
+   * means Tesseract just became unavailable - recheck right away so the inbox banner shows up on
+   * its very next load instead of waiting for the periodic check (architecture.md 7). Skipped when
+   * already known unavailable, so a batch of failing documents does not spawn a check per document.
+   */
+  private void recheckAvailabilityIfNeeded() {
+    if (tesseractAvailabilityCheck.current().ok()) {
+      tesseractAvailabilityCheck.recheckNow();
     }
   }
 

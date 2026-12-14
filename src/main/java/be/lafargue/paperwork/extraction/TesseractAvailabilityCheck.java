@@ -76,6 +76,11 @@ public class TesseractAvailabilityCheck {
     return status;
   }
 
+  /** Triggers an immediate check instead of waiting for the next periodic one (the inbox banner's "recheck" button). */
+  public void recheckNow() {
+    checkSafely();
+  }
+
   private void checkSafely() {
     try {
       status = check();

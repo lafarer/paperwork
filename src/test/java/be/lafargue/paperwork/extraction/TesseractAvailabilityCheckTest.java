@@ -32,6 +32,20 @@ class TesseractAvailabilityCheckTest {
     assertThat(TesseractAvailabilityCheck.missingLanguages(output, List.of("fra", "nld"))).containsExactly("fra", "nld");
   }
 
+  @Test
+  void recheckNowUpdatesTheStatusWithoutWaitingForThePeriodicCheck() {
+    PaperworkProperties properties =
+        new PaperworkProperties(
+            "ignored", List.of(), Duration.ofSeconds(5), Duration.ofSeconds(5), "ignored", "ignored", "ignored",
+            Duration.ofSeconds(5), 2, Duration.ofSeconds(5), "/no/such/tesseract-binary", "eng", Duration.ofMinutes(5));
+    TesseractAvailabilityCheck check = new TesseractAvailabilityCheck(properties);
+
+    check.recheckNow();
+
+    assertThat(check.current().ok()).isFalse();
+    assertThat(check.current().binaryAvailable()).isFalse();
+  }
+
   @Tag("tesseract")
   @Test
   void reportsOkWhenTesseractAndItsLanguagesAreInstalled() {

@@ -101,6 +101,13 @@ public class InboxController {
     return "web/inbox/list";
   }
 
+  @PostMapping("/inbox/tesseract/recheck")
+  public String recheckTesseract(Model model) {
+    reviewService.recheckTesseract();
+    model.addAttribute("tesseractStatus", reviewService.tesseractStatus());
+    return "web/inbox/list :: tesseractBanner";
+  }
+
   @GetMapping("/inbox/list")
   public String list(
       @RequestParam(required = false, defaultValue = DEFAULT_STATUS) String status,

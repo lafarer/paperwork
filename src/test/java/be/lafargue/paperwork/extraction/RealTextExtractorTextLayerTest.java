@@ -26,23 +26,24 @@ class RealTextExtractorTextLayerTest {
 
   @TempDir Path tempDir;
 
+  private static final PaperworkProperties PROPERTIES =
+      new PaperworkProperties(
+          "ignored",
+          List.of(),
+          Duration.ofSeconds(5),
+          Duration.ofSeconds(5),
+          "ignored",
+          "ignored",
+          "ignored",
+          Duration.ofSeconds(5),
+          2,
+          Duration.ofSeconds(5),
+          "/no/such/tesseract-binary",
+          "fra",
+          Duration.ofMinutes(5));
+
   private final RealTextExtractor extractor =
-      new RealTextExtractor(
-          new TesseractOcr(
-              new PaperworkProperties(
-                  "ignored",
-                  List.of(),
-                  Duration.ofSeconds(5),
-                  Duration.ofSeconds(5),
-                  "ignored",
-                  "ignored",
-                  "ignored",
-                  Duration.ofSeconds(5),
-                  2,
-                  Duration.ofSeconds(5),
-                  "/no/such/tesseract-binary",
-                  "fra",
-                  Duration.ofMinutes(5))));
+      new RealTextExtractor(new TesseractOcr(PROPERTIES, new TesseractAvailabilityCheck(PROPERTIES)));
 
   @Test
   void extractsTextFromThePdfTextLayerWithoutCallingTesseract() throws Exception {

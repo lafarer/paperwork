@@ -41,7 +41,8 @@ class RealTextExtractorOcrTest {
     Path file = tempDir.resolve("scan.pdf");
     writeScannedPdf(file, "FACTURE");
 
-    RealTextExtractor extractor = new RealTextExtractor(new TesseractOcr(properties(Duration.ofSeconds(30))));
+    PaperworkProperties properties = properties(Duration.ofSeconds(30));
+    RealTextExtractor extractor = new RealTextExtractor(new TesseractOcr(properties, new TesseractAvailabilityCheck(properties)));
     ExtractedText text = extractor.extract(file, DocumentFormat.PDF);
 
     assertThat(text.normalizedText()).contains("facture");

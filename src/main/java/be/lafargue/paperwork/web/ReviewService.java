@@ -277,6 +277,11 @@ public class ReviewService {
     return tesseractAvailabilityCheck.current();
   }
 
+  /** Forces an immediate Tesseract check instead of waiting for the next periodic one. */
+  public void recheckTesseract() {
+    tesseractAvailabilityCheck.recheckNow();
+  }
+
   /** Saves the type chosen or typed in the review, creating it if it is a new name. */
   public Proposition chooseType(String sha256, String typeInput) throws IOException {
     String trimmed = typeInput == null ? "" : typeInput.trim();

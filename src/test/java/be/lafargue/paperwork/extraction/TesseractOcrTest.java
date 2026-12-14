@@ -35,7 +35,8 @@ class TesseractOcrTest {
     Path image = tempDir.resolve("facture.png");
     writeImageWithText(image, "FACTURE");
 
-    TesseractOcr ocr = new TesseractOcr(properties(Duration.ofSeconds(30)));
+    PaperworkProperties properties = properties(Duration.ofSeconds(30));
+    TesseractOcr ocr = new TesseractOcr(properties, new TesseractAvailabilityCheck(properties));
     List<Word> words = ocr.recognize(image, 600, 200);
 
     assertThat(words).extracting(Word::text).anyMatch(text -> text.equalsIgnoreCase("FACTURE"));
@@ -47,7 +48,8 @@ class TesseractOcrTest {
     Path image = tempDir.resolve("facture.png");
     writeImageWithText(image, "FACTURE");
 
-    TesseractOcr ocr = new TesseractOcr(properties(Duration.ofMillis(1)));
+    PaperworkProperties properties = properties(Duration.ofMillis(1));
+    TesseractOcr ocr = new TesseractOcr(properties, new TesseractAvailabilityCheck(properties));
 
     assertThatThrownBy(() -> ocr.recognize(image, 600, 200)).isInstanceOf(TextExtractionException.class);
   }
