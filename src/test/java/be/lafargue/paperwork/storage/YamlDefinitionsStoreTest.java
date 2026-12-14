@@ -55,7 +55,7 @@ class YamlDefinitionsStoreTest {
     assertThat(store.current().rules()).isEmpty();
     assertThat(store.current().tags()).isEmpty();
     assertThat(store.current().categories()).extracting(Category::name)
-        .containsExactlyInAnyOrder("personne", "habitation", "véhicule", "compte", "émetteur");
+        .containsExactlyInAnyOrder("Personne", "Habitation", "Véhicule", "Compte bancaire", "Emetteur", "Employeur");
   }
 
   @Test
