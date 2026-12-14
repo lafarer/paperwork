@@ -234,6 +234,12 @@
         syncHighlights();
     </script>
 
+    <sl:tabs id="review-tabs" active="fields">
+    <sl:tabs-list th:attr="aria-label=#{inbox_tabs_label}">
+        <sl:tabs-trigger tab="fields" th:text="#{inbox_tab_fields}">Champs</sl:tabs-trigger>
+        <sl:tabs-trigger tab="text" th:text="#{inbox_tab_text}">Texte extrait</sl:tabs-trigger>
+    </sl:tabs-list>
+    <sl:tabs-content tab="fields">
     <div id="rule-section" th:fragment="ruleChoice(oob)"
          th:with="waiting=${row.extractionStatus() != null and row.extractionStatus().name() == 'WAITING'},
                   previewUrl=@{'/inbox/preview/' + ${row.encodedPath()}}"
@@ -473,6 +479,15 @@
             </sl:card-content>
         </sl:card>
     </div>
+    </sl:tabs-content>
+    <sl:tabs-content tab="text">
+        <p th:if="${extractedTextPages.isEmpty()}" th:text="#{inbox_text_empty}">Pas encore de texte extrait.</p>
+        <div th:each="pageText : ${extractedTextPages}">
+            <p class="extracted-text-page-label" th:text="#{inbox_text_page_label(${pageText.number()})}">Page 1</p>
+            <p class="extracted-text-page" th:text="${pageText.text()}">...</p>
+        </div>
+    </sl:tabs-content>
+    </sl:tabs>
 
     </div>
     </div>

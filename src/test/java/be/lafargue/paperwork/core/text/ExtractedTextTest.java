@@ -79,4 +79,14 @@ class ExtractedTextTest {
 
     assertThat(text.rectanglesOf(new TextPosition(1, 0, 1))).containsExactly(first, second);
   }
+
+  @Test
+  void originalTextByPageJoinsEachPageSWordsWithASingleSpace() {
+    Page page1 = new Page(1, List.of(new Word("Facture", ANY), new Word("SWDE", ANY)));
+    Page page2 = new Page(2, List.of(new Word("électricité", ANY)));
+    ExtractedText text = ExtractedText.from(List.of(page1, page2));
+
+    assertThat(text.originalTextByPage())
+        .containsExactly(new ExtractedText.PageText(1, "Facture SWDE"), new ExtractedText.PageText(2, "électricité"));
+  }
 }

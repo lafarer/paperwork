@@ -10,6 +10,7 @@ import be.lafargue.paperwork.core.detection.Proposition;
 import be.lafargue.paperwork.core.detection.TagCandidate;
 import be.lafargue.paperwork.core.detection.TypeCandidate;
 import be.lafargue.paperwork.core.document.DocumentFormat;
+import be.lafargue.paperwork.core.text.ExtractedText;
 import be.lafargue.paperwork.extraction.ExtractionQueue;
 import be.lafargue.paperwork.inbox.InboxEntry;
 import be.lafargue.paperwork.inbox.InboxFiles;
@@ -126,6 +127,7 @@ public class InboxController {
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
     addProposition(model, entry);
     addHighlights(model, entry);
+    addExtractedText(model, entry);
     model.addAttribute("tesseractUnavailable", tesseractUnavailable());
     return "web/inbox/preview";
   }
@@ -136,6 +138,7 @@ public class InboxController {
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
     addProposition(model, entry);
     addHighlights(model, entry);
+    addExtractedText(model, entry);
     model.addAttribute("tesseractUnavailable", tesseractUnavailable());
     return "web/inbox/preview :: mainRefresh";
   }
@@ -234,6 +237,7 @@ public class InboxController {
       model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
       addProposition(model, entry);
     addHighlights(model, entry);
+    addExtractedText(model, entry);
       return "web/inbox/preview";
     }
     try {
@@ -244,6 +248,7 @@ public class InboxController {
       model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
       addProposition(model, entry);
     addHighlights(model, entry);
+    addExtractedText(model, entry);
       return "web/inbox/preview";
     }
     return "redirect:/inbox";
@@ -444,6 +449,16 @@ public class InboxController {
     model.addAttribute("highlightPages", highlights.stream().map(Highlight::page).distinct().sorted().toList());
   }
 
+  private void addExtractedText(Model model, InboxEntry entry) {
+    List<ExtractedText.PageText> pages =
+        analysisStore
+            .find(entry.sha256())
+            .map(Analysis::extractedText)
+            .map(ExtractedText::originalTextByPage)
+            .orElse(List.of());
+    model.addAttribute("extractedTextPages", pages);
+  }
+
   @GetMapping("/inbox/file/{*path}")
   public ResponseEntity<InputStreamResource> file(@PathVariable String path) {
     String relativePath = stripLeadingSlash(path);
@@ -495,6 +510,7 @@ public class InboxController {
       addProgress(model);
       addProposition(model, entry);
       addHighlights(model, entry);
+      addExtractedText(model, entry);
       model.addAttribute("tesseractUnavailable", tesseractUnavailable());
       return "web/inbox/preview :: mainRefresh";
     }

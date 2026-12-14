@@ -2,6 +2,7 @@ package be.lafargue.paperwork.core.text;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * A document's text, kept both as original words per page (for highlighting, architecture.md 4.3)
@@ -78,5 +79,15 @@ public record ExtractedText(List<Page> pages, String normalizedText, List<Normal
       }
     }
     return List.of();
+  }
+
+  /** One page's original (non-normalized) words, joined back into readable text. */
+  public record PageText(int number, String text) {}
+
+  /** The original text of each page, for display (not for matching - see {@link #normalizedText}). */
+  public List<PageText> originalTextByPage() {
+    return pages.stream()
+        .map(page -> new PageText(page.number(), page.words().stream().map(Word::text).collect(Collectors.joining(" "))))
+        .toList();
   }
 }
