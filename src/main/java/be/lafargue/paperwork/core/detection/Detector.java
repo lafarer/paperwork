@@ -189,7 +189,7 @@ public final class Detector {
       String pathPreview = PathTemplate.resolve(rule.path(), previewValues);
       String fileNamePreview =
           rule.fileName() != null
-              ? PathTemplate.resolve(rule.fileName(), previewValues)
+              ? PathTemplate.resolveFileName(rule.fileName(), previewValues)
               : NameTemplate.defaultName(previewDate, selectedType);
       candidates.add(new RuleCandidate(rule.id(), rule.name(), pathPreview, fileNamePreview));
     }

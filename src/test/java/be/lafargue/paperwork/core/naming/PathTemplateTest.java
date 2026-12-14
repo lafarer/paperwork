@@ -30,6 +30,37 @@ class PathTemplateTest {
   }
 
   @Test
+  void slugifiesTheRuleSFixedTextOnceItsSegmentIsFullyResolved() {
+    assertThat(PathTemplate.resolve("Emploi/{employeur}", Map.of("employeur", "azerty"))).isEqualTo("emploi/azerty");
+  }
+
+  @Test
+  void aLiteralUnderscoreInAPathIsJustTextToSlugifyNotAStructuralSeparator() {
+    assertThat(PathTemplate.resolve("Emploi_{employeur}", Map.of("employeur", "azerty"))).isEqualTo("emploi-azerty");
+  }
+
+  @Test
+  void leavesASegmentSFixedTextUnslugifiedWhileOneOfItsTokensIsStillUnknown() {
+    assertThat(PathTemplate.resolve("Emploi_{employeur}", Map.of())).isEqualTo("Emploi_{employeur}");
+  }
+
+  @Test
+  void resolveFileNameSlugifiesEachPartButKeepsTheUnderscoreThatSeparatesThem() {
+    assertThat(PathTemplate.resolveFileName("Emploi_{employeur}", Map.of("employeur", "azerty"))).isEqualTo("emploi_azerty");
+  }
+
+  @Test
+  void resolveFileNameKeepsMatchingAnAlreadySlugifiedFileNameTemplate() {
+    assertThat(PathTemplate.resolveFileName("{date}_fiche-de-paie_acme", Map.of("date", "2026-03-01")))
+        .isEqualTo("2026-03-01_fiche-de-paie_acme");
+  }
+
+  @Test
+  void resolveFileNameSlugifiesAResolvedPartEvenWhileAnotherPartSTokenIsStillUnknown() {
+    assertThat(PathTemplate.resolveFileName("Emploi_{employeur}", Map.of())).isEqualTo("emploi_{employeur}");
+  }
+
+  @Test
   void tokensInListsEachTokenNameInOrderWithoutBraces() {
     assertThat(PathTemplate.tokensIn("{type}/{annee}_{type}")).containsExactly("type", "annee", "type");
   }

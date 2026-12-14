@@ -150,7 +150,7 @@ public class ArchivingService {
     String baseName =
         selectedRule
             .map(Rule::fileName)
-            .map(fileName -> PathTemplate.resolve(fileName, values))
+            .map(fileName -> PathTemplate.resolveFileName(fileName, values))
             .orElseGet(() -> NameTemplate.defaultName(date, typeName));
     return new Target(folder, baseName, extension);
   }
