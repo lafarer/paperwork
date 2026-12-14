@@ -110,7 +110,7 @@ class ExtractionQueueTest {
     PaperworkProperties properties =
         new PaperworkProperties(
             "ignored", List.of(), Duration.ofSeconds(5), Duration.ofSeconds(5), "ignored", "ignored", "ignored",
-            Duration.ofSeconds(5), 1, Duration.ofSeconds(5), "ignored", "ignored");
+            Duration.ofSeconds(5), 1, Duration.ofSeconds(5), "ignored", "ignored", Duration.ofMinutes(5));
     queue = new ExtractionQueue(textExtractor, analysisStore, properties, fixedClock());
     queue.start();
   }

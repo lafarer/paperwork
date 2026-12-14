@@ -41,7 +41,7 @@
   hardcoded here would match one and mismatch the other.
 */-->
 <sl:button th:fragment="reanalyzeButton(target, refreshMain, id, oob, size)" th:size="${size}" variant="outline"
-           th:if="${row.extractionStatus() != null}" th:disabled="${!row.canReanalyze()}"
+           th:if="${row.extractionStatus() != null}" th:disabled="${!row.canReanalyze()} or ${tesseractUnavailable}"
            th:attr="id=${id},
                     hx-swap-oob=${oob} ? 'true' : null,
                     hx-target=${target}, hx-swap='outerHTML',

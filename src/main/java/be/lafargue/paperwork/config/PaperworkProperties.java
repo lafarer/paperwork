@@ -26,7 +26,8 @@ public record PaperworkProperties(
     @DefaultValue("2") int ocrWorkers,
     @DefaultValue("120s") Duration ocrTimeout,
     @DefaultValue("tesseract") String tesseractCommand,
-    @DefaultValue("fra+nld+eng") String tesseractLanguages) {
+    @DefaultValue("fra+nld+eng") String tesseractLanguages,
+    @DefaultValue("5m") Duration tesseractCheckDelay) {
 
   public PaperworkProperties {
     if (inbox == null) {

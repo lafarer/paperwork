@@ -71,7 +71,8 @@ class ArchivingServiceTest {
             2,
             Duration.ofSeconds(120),
             "tesseract",
-            "fra+nld+eng");
+            "fra+nld+eng",
+            Duration.ofMinutes(5));
     inboxFiles = new FileSystemInboxFiles(properties);
     archiveFiles = new FileSystemArchiveFiles(properties);
     analysisStore = new InMemoryAnalysisStore();

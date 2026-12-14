@@ -152,6 +152,7 @@ Paramètres techniques regroupés dans `PaperworkProperties` (`@ConfigurationPro
 | `PAPERWORK_OCR_TIMEOUT` | 120 s |
 | `PAPERWORK_TESSERACT_COMMAND` | `tesseract` |
 | `PAPERWORK_TESSERACT_LANGUAGES` | `fra+nld+eng` |
+| `PAPERWORK_TESSERACT_CHECK_DELAY` | 5 min |
 | `SERVER_ADDRESS` | `127.0.0.1` |
 
 Au démarrage, l'application vérifie que les dossiers existent (ou les crée) et que Tesseract répond. Sinon, elle affiche un message clair plutôt qu'une erreur technique.

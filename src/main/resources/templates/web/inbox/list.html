@@ -19,6 +19,17 @@
         <sl:alert-title th:text="#{inbox_definitions_error_title}">Définitions invalides</sl:alert-title>
         <sl:alert-description th:text="${definitionsError}">message</sl:alert-description>
     </sl:alert>
+    <sl:alert th:if="${tesseractStatus != null and !tesseractStatus.ok()}" variant="destructive">
+        <sl:alert-title th:text="#{inbox_tesseract_missing_title}">OCR indisponible</sl:alert-title>
+        <sl:alert-description>
+            <span th:if="${!tesseractStatus.binaryAvailable()}"
+                  th:text="#{inbox_tesseract_missing_binary}">Tesseract introuvable.</span>
+            <span th:if="${tesseractStatus.binaryAvailable() and !tesseractStatus.missingLanguages().isEmpty()}"
+                  th:text="#{inbox_tesseract_missing_languages(${#strings.listJoin(tesseractStatus.missingLanguages(), ', ')})}">Langue(s) manquante(s).</span>
+            <a href="https://tesseract-ocr.github.io/tessdoc/Installation.html" target="_blank" rel="noopener"
+               th:text="#{inbox_tesseract_install_link}">Instructions d'installation</a>
+        </sl:alert-description>
+    </sl:alert>
     <sl:alert th:if="${bulkSucceeded != null}">
         <sl:alert-title th:text="#{inbox_bulk_result(${bulkSucceeded}, ${bulkFailed})}">3 archivés, 0 échecs</sl:alert-title>
     </sl:alert>
@@ -209,7 +220,7 @@
             <sl:icon name="chevron-down"/>
         </sl:dropdown-menu-trigger>
         <sl:dropdown-menu-content align="end">
-            <sl:dropdown-menu-item
+            <sl:dropdown-menu-item th:disabled="${tesseractUnavailable}"
                     th:attr="hx-post=@{/inbox/selection/reanalyze(status=${status}, type=${type}, rule=${rule}, tags=${tags}, view=${view})}"
                     hx-target="#inbox-list" hx-swap="outerHTML"
                     th:text="#{inbox_action_reanalyze}">Ré-analyser</sl:dropdown-menu-item>

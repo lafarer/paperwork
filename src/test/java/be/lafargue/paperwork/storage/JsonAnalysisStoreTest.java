@@ -41,7 +41,8 @@ class JsonAnalysisStoreTest {
             2,
             Duration.ofSeconds(120),
             "tesseract",
-            "fra+nld+eng");
+            "fra+nld+eng",
+            Duration.ofMinutes(5));
     store = new JsonAnalysisStore(properties);
     store.ensureRootExists();
     analysesFolder = tempDir.resolve("data").resolve("analyses");

@@ -19,6 +19,7 @@ import be.lafargue.paperwork.core.text.Page;
 import be.lafargue.paperwork.core.text.Rectangle;
 import be.lafargue.paperwork.core.text.TextPosition;
 import be.lafargue.paperwork.core.text.Word;
+import be.lafargue.paperwork.extraction.TesseractAvailabilityCheck;
 import be.lafargue.paperwork.storage.Analysis;
 import be.lafargue.paperwork.storage.InMemoryAnalysisStore;
 import be.lafargue.paperwork.storage.InMemoryDefinitionsStore;
@@ -60,8 +61,11 @@ class ReviewServiceTest {
             2,
             Duration.ofSeconds(120),
             "tesseract",
-            "fra+nld+eng");
-    reviewService = new ReviewService(analysisStore, definitionsStore, usageStore, clock, properties);
+            "fra+nld+eng",
+            Duration.ofMinutes(5));
+    reviewService =
+        new ReviewService(
+            analysisStore, definitionsStore, usageStore, clock, properties, new TesseractAvailabilityCheck(properties));
   }
 
   @Test

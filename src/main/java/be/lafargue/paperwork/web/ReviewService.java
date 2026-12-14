@@ -20,6 +20,7 @@ import be.lafargue.paperwork.core.naming.Ids;
 import be.lafargue.paperwork.core.text.ExtractedText;
 import be.lafargue.paperwork.core.text.Rectangle;
 import be.lafargue.paperwork.core.text.TextPosition;
+import be.lafargue.paperwork.extraction.TesseractAvailabilityCheck;
 import be.lafargue.paperwork.storage.Analysis;
 import be.lafargue.paperwork.storage.AnalysisStore;
 import be.lafargue.paperwork.storage.DefinitionsStore;
@@ -53,18 +54,21 @@ public class ReviewService {
   private final UsageStore usageStore;
   private final Clock clock;
   private final PaperworkProperties properties;
+  private final TesseractAvailabilityCheck tesseractAvailabilityCheck;
 
   public ReviewService(
       AnalysisStore analysisStore,
       DefinitionsStore definitionsStore,
       UsageStore usageStore,
       Clock clock,
-      PaperworkProperties properties) {
+      PaperworkProperties properties,
+      TesseractAvailabilityCheck tesseractAvailabilityCheck) {
     this.analysisStore = analysisStore;
     this.definitionsStore = definitionsStore;
     this.usageStore = usageStore;
     this.clock = clock;
     this.properties = properties;
+    this.tesseractAvailabilityCheck = tesseractAvailabilityCheck;
   }
 
   public Proposition propositionFor(String sha256) {
@@ -266,6 +270,11 @@ public class ReviewService {
   /** A hand-edit error on the definitions files, if any (analyse-fonctionnelle.md 9.3). */
   public String lastDefinitionsError() {
     return definitionsStore.lastReloadError();
+  }
+
+  /** Whether Tesseract responds and has the configured languages installed (architecture.md 7). */
+  public TesseractAvailabilityCheck.Status tesseractStatus() {
+    return tesseractAvailabilityCheck.current();
   }
 
   /** Saves the type chosen or typed in the review, creating it if it is a new name. */

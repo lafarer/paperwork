@@ -41,7 +41,8 @@ class YamlDefinitionsStoreTest {
             2,
             Duration.ofSeconds(120),
             "tesseract",
-            "fra+nld+eng");
+            "fra+nld+eng",
+            Duration.ofMinutes(5));
     typesFile = tempDir.resolve("data").resolve("definitions").resolve("types.yaml");
     rulesFile = tempDir.resolve("data").resolve("definitions").resolve("rules.yaml");
     store = new YamlDefinitionsStore(properties);
@@ -75,7 +76,8 @@ class YamlDefinitionsStoreTest {
             2,
             Duration.ofSeconds(120),
             "tesseract",
-            "fra+nld+eng");
+            "fra+nld+eng",
+            Duration.ofMinutes(5));
     store.save(
         new Definitions(
             Definitions.CURRENT_VERSION,

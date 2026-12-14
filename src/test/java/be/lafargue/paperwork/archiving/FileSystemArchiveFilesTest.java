@@ -36,7 +36,8 @@ class FileSystemArchiveFilesTest {
             2,
             Duration.ofSeconds(120),
             "tesseract",
-            "fra+nld+eng");
+            "fra+nld+eng",
+            Duration.ofMinutes(5));
     archiveFiles = new FileSystemArchiveFiles(properties);
   }
 

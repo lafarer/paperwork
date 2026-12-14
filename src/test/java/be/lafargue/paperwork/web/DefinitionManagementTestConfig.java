@@ -1,6 +1,7 @@
 package be.lafargue.paperwork.web;
 
 import be.lafargue.paperwork.config.PaperworkProperties;
+import be.lafargue.paperwork.extraction.TesseractAvailabilityCheck;
 import be.lafargue.paperwork.storage.AnalysisStore;
 import be.lafargue.paperwork.storage.DefinitionsStore;
 import be.lafargue.paperwork.storage.InMemoryAnalysisStore;
@@ -43,8 +44,18 @@ class DefinitionManagementTestConfig {
   }
 
   @Bean
+  TesseractAvailabilityCheck tesseractAvailabilityCheck(PaperworkProperties properties) {
+    return new TesseractAvailabilityCheck(properties);
+  }
+
+  @Bean
   ReviewService reviewService(
-      AnalysisStore analysisStore, DefinitionsStore definitionsStore, UsageStore usageStore, Clock clock, PaperworkProperties properties) {
-    return new ReviewService(analysisStore, definitionsStore, usageStore, clock, properties);
+      AnalysisStore analysisStore,
+      DefinitionsStore definitionsStore,
+      UsageStore usageStore,
+      Clock clock,
+      PaperworkProperties properties,
+      TesseractAvailabilityCheck tesseractAvailabilityCheck) {
+    return new ReviewService(analysisStore, definitionsStore, usageStore, clock, properties, tesseractAvailabilityCheck);
   }
 }

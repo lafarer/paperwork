@@ -41,7 +41,8 @@ class RealTextExtractorTextLayerTest {
                   2,
                   Duration.ofSeconds(5),
                   "/no/such/tesseract-binary",
-                  "fra")));
+                  "fra",
+                  Duration.ofMinutes(5))));
 
   @Test
   void extractsTextFromThePdfTextLayerWithoutCallingTesseract() throws Exception {

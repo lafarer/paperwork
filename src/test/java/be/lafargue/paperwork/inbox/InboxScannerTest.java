@@ -44,7 +44,8 @@ class InboxScannerTest {
             2,
             Duration.ofSeconds(120),
             "tesseract",
-            "fra+nld+eng");
+            "fra+nld+eng",
+            Duration.ofMinutes(5));
     clock = new MutableClock(Instant.parse("2026-01-01T10:00:00Z"));
     ExtractionQueue extractionQueue =
         new ExtractionQueue(

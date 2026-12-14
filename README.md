@@ -33,6 +33,7 @@ ouvert automatiquement au démarrage.
 | `PAPERWORK_OCR_TIMEOUT` | 120 s | délai maximal d'un appel Tesseract avant échec |
 | `PAPERWORK_TESSERACT_COMMAND` | `tesseract` | commande/chemin de l'exécutable Tesseract |
 | `PAPERWORK_TESSERACT_LANGUAGES` | `fra+nld+eng` | langues passées à Tesseract |
+| `PAPERWORK_TESSERACT_CHECK_DELAY` | 5 min | intervalle entre deux vérifications de la disponibilité de Tesseract |
 | `SERVER_ADDRESS` | `127.0.0.1` | adresse d'écoute (`0.0.0.0` en conteneur) |
 
 Au démarrage, l'application vérifie que les dossiers existent (ou les crée) et que Tesseract

@@ -10,6 +10,10 @@
     margin-block-end: 1.5rem;
 }
 
+.alert {
+    margin-block-end: 1rem;
+}
+
 .page-title-bar h1 {
     font-size: 1.5rem;
     font-weight: 600;

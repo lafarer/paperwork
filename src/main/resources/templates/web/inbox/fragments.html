@@ -63,7 +63,7 @@
                 <sl:dropdown-menu-item as="a" th:if="${row.supported()}"
                                         th:href="@{'/inbox/preview/' + ${row.encodedPath()}}"
                                         th:text="#{inbox_action_preview}">Prévisualiser</sl:dropdown-menu-item>
-                <sl:dropdown-menu-item th:if="${row.extractionStatus() != null}" th:disabled="${!row.canReanalyze()}"
+                <sl:dropdown-menu-item th:if="${row.extractionStatus() != null}" th:disabled="${!row.canReanalyze()} or ${tesseractUnavailable}"
                                         th:attr="hx-post=@{/inbox/reanalyze(relativePath=${row.relativePath()}, refreshMain=false, status=${status}, type=${type}, rule=${rule}, tags=${tags}, view=${view})}"
                                         hx-target="#inbox-list" hx-swap="outerHTML"
                                         th:text="#{inbox_action_reanalyze}">Ré-analyser</sl:dropdown-menu-item>

@@ -95,6 +95,7 @@ public class InboxController {
       Model model) {
     addRowsAndProgress(model, status, type, rule, tags, view);
     model.addAttribute("definitionsError", reviewService.lastDefinitionsError());
+    model.addAttribute("tesseractStatus", reviewService.tesseractStatus());
     model.addAttribute("bulkSucceeded", bulkSucceeded);
     model.addAttribute("bulkFailed", bulkFailed);
     return "web/inbox/list";
@@ -118,6 +119,7 @@ public class InboxController {
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
     addProposition(model, entry);
     addHighlights(model, entry);
+    model.addAttribute("tesseractUnavailable", tesseractUnavailable());
     return "web/inbox/preview";
   }
 
@@ -127,6 +129,7 @@ public class InboxController {
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
     addProposition(model, entry);
     addHighlights(model, entry);
+    model.addAttribute("tesseractUnavailable", tesseractUnavailable());
     return "web/inbox/preview :: mainRefresh";
   }
 
@@ -485,6 +488,7 @@ public class InboxController {
       addProgress(model);
       addProposition(model, entry);
       addHighlights(model, entry);
+      model.addAttribute("tesseractUnavailable", tesseractUnavailable());
       return "web/inbox/preview :: mainRefresh";
     }
     addRowsAndProgress(model, status, type, rule, tags, view);
@@ -547,7 +551,15 @@ public class InboxController {
     model.addAttribute("selectedPaths", selectedPaths);
     model.addAttribute("allVisibleSelected", selectableVisibleCount > 0 && selectedVisibleCount == selectableVisibleCount);
     model.addAttribute("someVisibleSelected", selectedVisibleCount > 0 && selectedVisibleCount < selectableVisibleCount);
+    model.addAttribute("tesseractUnavailable", tesseractUnavailable());
     addProgress(model, rows);
+  }
+
+  /** Whether the "Ré-analyser" action should be frozen (architecture.md 7): Tesseract missing or
+   * missing a configured language. Never false-positive on a mocked ReviewService in tests. */
+  private boolean tesseractUnavailable() {
+    var status = reviewService.tesseractStatus();
+    return status != null && !status.ok();
   }
 
   private void addProgress(Model model) {
