@@ -140,7 +140,8 @@ public class YamlDefinitionsStore implements DefinitionsStore {
         new Category(Ids.fresh(), "Habitation", "#22c55e", true),
         new Category(Ids.fresh(), "Véhicule", "#f97316", true),
         new Category(Ids.fresh(), "Compte bancaire", "#a855f7", true),
-        new Category(Ids.fresh(), "Emetteur", "#ef4444", true));
+        new Category(Ids.fresh(), "Emetteur", "#ef4444", true),
+        new Category(Ids.fresh(), "Employeur", "#cef73b", true));
   }
 
   private <T> T readFile(Path file, TypeReference<T> type) throws IOException {
