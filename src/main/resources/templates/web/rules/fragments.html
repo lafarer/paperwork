@@ -20,6 +20,10 @@
                         <span th:text="#{inbox_rule_path_filename_label} + ':'">Chemin / Nom de fichier:</span>
                         <span th:text="${item.definition().path()} + '/' + ${item.definition().fileName() != null ? item.definition().fileName() : '{date}_{type}'}">divers/eau/{date}_eau</span>
                     </div>
+                    <div class="definition-path-preview">
+                        <sl:icon name="arrow-right" size="14"/>
+                        <span th:text="${pathFilenamePreviewById.get(item.definition().id())}">divers/eau/{date}_eau</span>
+                    </div>
                     <div class="definition-card-meta">
                         <span class="definition-card-meta-item">
                             <sl:icon name="calendar" size="16"/>

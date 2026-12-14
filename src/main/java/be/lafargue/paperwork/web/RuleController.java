@@ -63,7 +63,7 @@ public class RuleController {
   public String createForm(
       @RequestParam(required = false) String returnUrl, @RequestParam(required = false) String forSha256, Model model) {
     model.addAttribute("ruleForm", new RuleForm("", List.of(), ""));
-    addContainsFields(model, "", false, "", "", null);
+    addContainsFields(model, "", "", false, "", "", null);
     addFormContext(model, null, null, ReturnUrl.resolve(returnUrl, "/rules"), forSha256);
     return "web/rules/form";
   }
@@ -78,6 +78,7 @@ public class RuleController {
     model.addAttribute("ruleForm", new RuleForm(current.name(), current.typeIds(), current.path()));
     addContainsFields(
         model,
+        current.path(),
         current.contains() != null ? String.join(", ", current.contains().flattenedTexts()) : "",
         current.contains() != null && current.contains().isAnyOfSingleTexts(),
         current.fileName(),
@@ -101,13 +102,13 @@ public class RuleController {
       Model model) {
     String resolvedReturnUrl = ReturnUrl.resolve(returnUrl, "/rules");
     if (bindingResult.hasErrors()) {
-      addContainsFields(model, contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedCategoryIds);
+      addContainsFields(model, ruleForm.path(), contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedCategoryIds);
       addFormContext(model, null, null, resolvedReturnUrl, forSha256);
       return "web/rules/form";
     }
     List<String> unknownTokens = unknownTemplateTokens(ruleForm.path(), fileName, requestedCategoryIds);
     if (!unknownTokens.isEmpty()) {
-      addContainsFields(model, contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedCategoryIds);
+      addContainsFields(model, ruleForm.path(), contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedCategoryIds);
       addFormContext(model, null, null, resolvedReturnUrl, forSha256);
       addUnknownTokenErrors(model, ruleForm.path(), fileName, unknownTokens);
       return "web/rules/form";
@@ -121,13 +122,13 @@ public class RuleController {
       }
     } catch (IllegalArgumentException e) {
       model.addAttribute("formError", e.getMessage());
-      addContainsFields(model, contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedCategoryIds);
+      addContainsFields(model, ruleForm.path(), contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedCategoryIds);
       addFormContext(model, null, null, resolvedReturnUrl, forSha256);
       return "web/rules/form";
     } catch (IOException e) {
       log.warn("Could not save the new rule", e);
       model.addAttribute("formError", "Could not save the rule, please try again.");
-      addContainsFields(model, contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedCategoryIds);
+      addContainsFields(model, ruleForm.path(), contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedCategoryIds);
       addFormContext(model, null, null, resolvedReturnUrl, forSha256);
       return "web/rules/form";
     }
@@ -141,7 +142,7 @@ public class RuleController {
       @RequestParam(required = false) String returnUrl,
       @RequestParam(required = false) String forSha256,
       Model model) {
-    addContainsFields(model, "", false, "", "", null);
+    addContainsFields(model, ruleForm.path(), "", false, "", "", null);
     addFormContext(model, null, null, ReturnUrl.resolve(returnUrl, "/rules"), forSha256);
     return "web/rules/form :: ruleFormFragment";
   }
@@ -161,13 +162,13 @@ public class RuleController {
       Model model) {
     String resolvedReturnUrl = ReturnUrl.resolve(returnUrl, "/rules");
     if (bindingResult.hasErrors()) {
-      addContainsFields(model, contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedCategoryIds);
+      addContainsFields(model, ruleForm.path(), contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedCategoryIds);
       addFormContext(model, id, ruleOf(id).name(), resolvedReturnUrl, forSha256);
       return "web/rules/form";
     }
     List<String> unknownTokens = unknownTemplateTokens(ruleForm.path(), fileName, requestedCategoryIds);
     if (!unknownTokens.isEmpty()) {
-      addContainsFields(model, contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedCategoryIds);
+      addContainsFields(model, ruleForm.path(), contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedCategoryIds);
       addFormContext(model, id, ruleOf(id).name(), resolvedReturnUrl, forSha256);
       addUnknownTokenErrors(model, ruleForm.path(), fileName, unknownTokens);
       return "web/rules/form";
@@ -180,13 +181,13 @@ public class RuleController {
       }
     } catch (IllegalArgumentException e) {
       model.addAttribute("formError", e.getMessage());
-      addContainsFields(model, contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedCategoryIds);
+      addContainsFields(model, ruleForm.path(), contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedCategoryIds);
       addFormContext(model, id, ruleOf(id).name(), resolvedReturnUrl, forSha256);
       return "web/rules/form";
     } catch (IOException e) {
       log.warn("Could not update the rule {}", id, e);
       model.addAttribute("formError", "Could not save the rule, please try again.");
-      addContainsFields(model, contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedCategoryIds);
+      addContainsFields(model, ruleForm.path(), contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedCategoryIds);
       addFormContext(model, id, ruleOf(id).name(), resolvedReturnUrl, forSha256);
       return "web/rules/form";
     }
@@ -201,7 +202,7 @@ public class RuleController {
       @RequestParam(required = false) String returnUrl,
       @RequestParam(required = false) String forSha256,
       Model model) {
-    addContainsFields(model, "", false, "", "", null);
+    addContainsFields(model, ruleForm.path(), "", false, "", "", null);
     addFormContext(model, id, ruleOf(id).name(), ReturnUrl.resolve(returnUrl, "/rules"), forSha256);
     return "web/rules/form :: ruleFormFragment";
   }
@@ -266,7 +267,13 @@ public class RuleController {
 
   /** The rule fields not covered by RuleForm (name/typeIds/path), rendered by web/rules/fields.html's ruleFormFields. */
   private void addContainsFields(
-      Model model, String containsText, boolean containsMatchAny, String fileName, String preferredDateLabel, List<String> requestedCategoryIds) {
+      Model model,
+      String path,
+      String containsText,
+      boolean containsMatchAny,
+      String fileName,
+      String preferredDateLabel,
+      List<String> requestedCategoryIds) {
     model.addAttribute("containsText", containsText);
     model.addAttribute("containsMatchAny", containsMatchAny);
     model.addAttribute("fileName", fileName);
@@ -276,6 +283,19 @@ public class RuleController {
     model.addAttribute("unknownTokens", List.of());
     model.addAttribute("pathTokenError", false);
     model.addAttribute("fileNameTokenError", false);
+    model.addAttribute("pathFilenamePreview", pathFilenamePreview(path, fileName));
+  }
+
+  /**
+   * What a rule's path/filename becomes once slugified, with no document's tag values known yet
+   * - every {@code {token}} is left bracketed, only the rule's own fixed text is normalized
+   * (analyse-fonctionnelle.md 4.1), shown next to the raw template on the rule's own screens.
+   */
+  private static String pathFilenamePreview(String path, String fileName) {
+    String pathPart = path == null || path.isBlank() ? "" : PathTemplate.resolve(path, Map.of());
+    String fileNamePart =
+        fileName == null || fileName.isBlank() ? "{date}_{type}" : PathTemplate.resolveFileName(fileName, Map.of());
+    return pathPart.isBlank() ? fileNamePart : pathPart + "/" + fileNamePart;
   }
 
   /** Overrides the defaults set by {@link #addContainsFields} once an unknown-token error was found at save time. */
@@ -339,6 +359,13 @@ public class RuleController {
     model.addAttribute("categories", definitions.allCategories());
     model.addAttribute("typeNameById", definitions.allTypes().stream().collect(Collectors.toMap(Type::id, Type::name)));
     model.addAttribute("ruleCountsInInbox", ruleCountsInInbox);
+    model.addAttribute(
+        "pathFilenamePreviewById",
+        rows.stream()
+            .collect(
+                Collectors.toMap(
+                    item -> item.definition().id(),
+                    item -> pathFilenamePreview(item.definition().path(), item.definition().fileName()))));
     model.addAttribute("status", status);
     model.addAttribute("neverUsed", neverUsed);
     model.addAttribute("inInbox", inInbox);

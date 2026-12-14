@@ -54,6 +54,9 @@
             <span th:text="#{inbox_rule_path_filename_description}">Variables : {type}, {date}, {annee}, {mois}, {jour}</span
             ><span th:id="${idPrefix} + '-category-tokens'"
                    th:text="${categoryTokens.isEmpty()} ? '' : ', ' + ${#strings.listJoin(categoryTokens, ', ')}">, {personne}</span>
+            <br/>
+            <span th:text="#{inbox_rule_path_filename_preview_label}">Une fois slugifié :</span>
+            <code th:text="${pathFilenamePreview}">emploi/{employeur}</code>
         </sl:field-description>
         <div th:if="${#fields.hasErrors('path')} or ${!unknownTokens.isEmpty()}" class="field-error" th:attr="id=${idPrefix} + '-path-error'"
              th:text="${#fields.hasErrors('path')} ? ${#fields.errors('path')[0]} : #{inbox_rule_unknown_tokens(${#strings.listJoin(unknownTokens, ', ')})}">message
