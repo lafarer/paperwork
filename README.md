@@ -68,7 +68,8 @@ services:
     #   - "traefik.enable=true"
     #   - "traefik.http.routers.paperwork.rule=Host(`paperwork.home.<domaine>`)"
     #   - "traefik.http.routers.paperwork.tls=true"
-    #   - "traefik.http.routers.paperwork.middlewares=ipallowlist@file"
+    #   - "traefik.http.routers.paperwork.middlewares=paperwork-auth@docker"
+    #   - "traefik.http.middlewares.paperwork-auth.basicauth.users=eric:$$apr1$$xxxxxxxx$$yyyyyyyyyyyyyyyyyyyyyy"
     #   - "traefik.http.services.paperwork.loadbalancer.server.port=8000"
 ```
 
@@ -76,6 +77,18 @@ Adapter les chemins `/volume1/...` à l'emplacement réel des dossiers sur le NA
 `docker-compose.yml` à la racine du dépôt utilise des variables d'environnement
 (`PAPERWORK_INBOX_PATH`, `PAPERWORK_ARCHIVE_PATH`, `PAPERWORK_DATA_PATH`) à la place de chemins
 en dur, pratique pour un `.env` local.
+
+L'accès est protégé par Basic Auth (un identifiant/mot de passe partagé par le foyer), pas de
+comptes individuels. Générer le hash du mot de passe à coller dans le label `basicauth.users`
+(format `utilisateur:hash`) :
+
+```bash
+htpasswd -nb <utilisateur> <mot-de-passe>
+```
+
+Sans `htpasswd` installé : `openssl passwd -apr1 <mot-de-passe>` produit un hash compatible (il
+faut alors composer soi-même `utilisateur:hash`). Dans un label `docker-compose.yml`, chaque `$`
+du hash doit être doublé (`$$`), sinon Compose tente de l'interpréter comme une variable.
 
 ## Paquet natif (Mac/Windows)
 

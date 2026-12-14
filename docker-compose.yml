@@ -18,5 +18,6 @@ services:
     #   - "traefik.enable=true"
     #   - "traefik.http.routers.paperwork.rule=Host(`paperwork.home.<domaine>`)"
     #   - "traefik.http.routers.paperwork.tls=true"
-    #   - "traefik.http.routers.paperwork.middlewares=ipallowlist@file"
+    #   - "traefik.http.routers.paperwork.middlewares=paperwork-auth@docker"
+    #   - "traefik.http.middlewares.paperwork-auth.basicauth.users=eric:$$apr1$$xxxxxxxx$$yyyyyyyyyyyyyyyyyyyyyy"
     #   - "traefik.http.services.paperwork.loadbalancer.server.port=8000"

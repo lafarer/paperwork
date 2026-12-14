@@ -155,7 +155,7 @@ Remarque sur l'ordre : la tranche 3 (Validation) arrive avant les types, les dat
 
 **Objectif :** faire tourner l'application sur le NAS, accessible uniquement depuis le réseau local.
 
-**Inclus :** image Docker (JRE 25 + Tesseract avec les langues fra/nld/eng), trois volumes (inbox, archive, données), aucun port publié, labels Traefik (routeur, TLS Let's Encrypt, middleware `ipAllowList`), écoute sur `0.0.0.0` dans le conteneur. L'image est déjà construite et publiée automatiquement sur GHCR par la CI (architecture §10) ; reste le déploiement réel sur le NAS (Traefik, domaine, volumes) pour clore la tranche.
+**Inclus :** image Docker (JRE 25 + Tesseract avec les langues fra/nld/eng), trois volumes (inbox, archive, données), aucun port publié, labels Traefik (routeur, TLS Let's Encrypt, middleware `basicAuth`), écoute sur `0.0.0.0` dans le conteneur. L'image est déjà construite et publiée automatiquement sur GHCR par la CI (architecture §10) ; reste le déploiement réel sur le NAS (Traefik, domaine, volumes) pour clore la tranche.
 
 **Exclus :** comptes utilisateurs, accès depuis l'extérieur du réseau local.
 

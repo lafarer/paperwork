@@ -385,12 +385,12 @@ PDF, JPEG, PNG, archivés tels quels. Le HEIC n'est pas supporté. Chaque image 
 
 ## 10. Déploiement et sécurité
 
-Accès **réseau local uniquement**, sans comptes ni mot de passe.
+Accès **réseau local**, protégé par un mot de passe partagé (Basic Auth) sur le NAS.
 
 - **Machine locale** : l'application écoute sur `127.0.0.1` par défaut. Un paramètre permet de l'ouvrir au réseau. Les dossiers prennent leurs valeurs par défaut.
 - **NAS (Docker)** :
   - le conteneur ne publie aucun port. Traefik le sert sur `paperwork.home.<domaine>` avec le certificat Let's Encrypt existant (`*.home` pointe vers l'IP interne du NAS) ;
-  - un middleware Traefik `ipAllowList` limité au sous-réseau local protège l'accès, même si un port était un jour redirigé vers le NAS ;
+  - un middleware Traefik `basicAuth` protège l'accès : un identifiant et un mot de passe partagés par le foyer, hash généré avec `htpasswd` ou `openssl passwd -apr1` ;
   - les trois dossiers sont montés comme volumes et fixés dans le `docker-compose` (dans le conteneur, `~` est le dossier personnel du conteneur) ;
   - l'inbox est partagée en écriture et l'archive en lecture seule pour la famille. `PAPERWORK_DATA` n'est pas partagé.
 
@@ -405,7 +405,7 @@ Accès **réseau local uniquement**, sans comptes ni mot de passe.
 | Pour changer un chemin, un seul endroit ? | La règle. Pour changer le dossier d'un sujet : le nom du tag. |
 | Plusieurs règles conviennent ? | La review les propose toutes et l'utilisateur choisit. |
 | Mécanisme ou règle de plus ? | Tags pour les sujets et quelques émetteurs (ils évitent de répéter adresses, plaques et noms). Tout le reste se fait par des règles. |
-| Protection sans comptes ? | Réseau local uniquement : `127.0.0.1` en local, Traefik et `ipAllowList` sur le NAS. |
+| Protection sans comptes ? | `127.0.0.1` en local. Sur le NAS : Traefik derrière un `basicAuth` (identifiant/mot de passe partagés, pas de comptes individuels). |
 | Corbeille ? | Non. Suppression après confirmation. |
 | Définitions modifiables dans l'interface ? | Oui, entièrement. Les fichiers YAML restent modifiables à la main. |
 
