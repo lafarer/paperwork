@@ -214,6 +214,14 @@ public class RuleController {
     return "web/rules/fields :: categoryTokensFragment";
   }
 
+  /** Live preview of the slugified path/filename (hx-get from the path/fileName inputs, mirrors categoryTokensFragment above). */
+  @GetMapping("/rules/path-filename-preview")
+  public String pathFilenamePreviewFragment(
+      @RequestParam(required = false) String path, @RequestParam(required = false) String fileName, Model model) {
+    model.addAttribute("pathFilenamePreview", pathFilenamePreview(path, fileName));
+    return "web/rules/fields :: pathFilenamePreviewFragment";
+  }
+
   @PostMapping("/rules/{id}/active")
   public String setActive(
       @PathVariable String id,
