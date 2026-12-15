@@ -151,7 +151,7 @@ Remarque sur l'ordre : la tranche 3 (Validation) arrive avant les types, les dat
 
 ## Tranche 11 — Déploiement Docker
 
-**Statut :** à faire.
+**Statut :** faite.
 
 **Objectif :** faire tourner l'application sur le NAS, accessible uniquement depuis le réseau local.
 
