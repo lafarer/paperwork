@@ -52,20 +52,14 @@
     </sl:item-group>
 
     <th:block th:fragment="pathFilenameRows(item)">
-        <div>
-            <span th:text="#{inbox_rule_filename_default_label} + ':'">Nom de fichier par défaut:</span>
-            <span th:text="${item.definition().path()} + '/' + ${item.definition().fileName() != null ? item.definition().fileName() : '{date}_{type}'}">divers/eau/{date}_eau</span>
-        </div>
         <div class="definition-path-preview">
+            <span th:text="#{definitions_default_label} + ':'">Défaut:</span>
             <sl:icon name="arrow-right" size="14"/>
             <span th:text="${pathFilenamePreviewById.get(item.definition().id())}">divers/eau/{date}_eau</span>
         </div>
         <th:block th:each="entry : ${item.definition().fileNameByType()}">
-            <div>
-                <span th:text="#{inbox_rule_filename_for_type_label(${typeNameById.get(entry.key)})} + ':'">Nom de fichier pour Facture:</span>
-                <span th:text="${item.definition().path()} + '/' + ${entry.value}">divers/acme/{emetteur}</span>
-            </div>
             <div class="definition-path-preview">
+                <span th:text="${typeNameById.get(entry.key)} + ':'">Facture:</span>
                 <sl:icon name="arrow-right" size="14"/>
                 <span th:text="${fileNameByTypePreviewById.get(item.definition().id()).get(entry.key)}">divers/acme/jean-dupont</span>
             </div>
