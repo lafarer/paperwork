@@ -594,6 +594,64 @@ class DetectorTest {
   }
 
   @Test
+  void aRequestedCategoryNeverUsedInThePathOrFileNameIsNeverReportedAsMissing() {
+    ExtractedText text = textOf("facture acme");
+    Rule rule =
+        new Rule(
+            "r1",
+            "Facture Acme",
+            List.of("facture"),
+            null,
+            "divers/acme",
+            "{date}_{emetteur}",
+            Map.of(),
+            null,
+            List.of("emetteur", "employeur"),
+            true);
+    Definitions definitions =
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(type("facture", "Facture", "facture")),
+            List.of(rule),
+            List.of(category("emetteur", "emetteur"), category("employeur", "employeur")),
+            List.of(tag("acme", "Acme", "emetteur", "acme")));
+
+    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE, TODAY);
+
+    assertThat(proposition.missingRequestedCategoryNames()).isEmpty();
+  }
+
+  @Test
+  void aRequestedCategoryUsedOnlyInAnotherTypesFileNameOverrideIsNotMissingForTheSelectedType() {
+    ExtractedText text = textOf("fiche de paie umons");
+    Rule rule =
+        new Rule(
+            "r1",
+            "Salaire",
+            List.of("facture", "paie"),
+            null,
+            "divers/acme",
+            "{date}_{emetteur}",
+            Map.of("paie", "{date}_{employeur}"),
+            null,
+            List.of("emetteur", "employeur"),
+            true);
+    Definitions definitions =
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(type("facture", "Facture", "facture"), type("paie", "Fiche de paie", "paie")),
+            List.of(rule),
+            List.of(category("emetteur", "emetteur"), category("employeur", "employeur")),
+            List.of(tag("umons", "Umons", "employeur", "umons")));
+    UserChoices choice = new UserChoices("paie", null, null, Map.of());
+
+    Proposition proposition = Detector.detect(text, definitions, choice, TODAY);
+
+    assertThat(proposition.selectedRuleId()).isEqualTo("r1");
+    assertThat(proposition.missingRequestedCategoryNames()).isEmpty();
+  }
+
+  @Test
   void resolvesACategoryTokenInTheRulesPathAndFileNamePreviewFromTheRetainedTag() {
     ExtractedText text = textOf("facture rue de la paix bruxelles");
     Rule rule =

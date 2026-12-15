@@ -42,6 +42,10 @@ public final class Detector {
         userChoices.typeId() != null
             ? definitions.typeById(userChoices.typeId()).map(Type::name).orElse(null)
             : preselectType(typeCandidates);
+    Optional<String> selectedTypeId =
+        selectedType != null
+            ? definitions.types().stream().filter(type -> type.name().equals(selectedType)).map(Type::id).findFirst()
+            : Optional.empty();
 
     List<CategorySelection> tagSelections = matchTags(text, definitions, userChoices.tagChoices());
 
@@ -53,14 +57,15 @@ public final class Detector {
     LocalDate provisionalDate = userChoices.date() != null ? userChoices.date() : preselectDate(dateCandidates, null);
 
     List<RuleCandidate> ruleCandidates =
-        matchRules(text, definitions.activeRules(), definitions, selectedType, tagSelections, provisionalDate);
+        matchRules(text, definitions.activeRules(), definitions, selectedType, selectedTypeId, tagSelections, provisionalDate);
     String selectedRuleId = resolveSelectedRule(ruleCandidates, userChoices.ruleId());
     Optional<Rule> selectedRule = selectedRuleId != null ? definitions.ruleById(selectedRuleId) : Optional.empty();
 
     LocalDate selectedDate =
         userChoices.date() != null ? userChoices.date() : preselectDate(dateCandidates, selectedRule.orElse(null));
 
-    List<String> missingRequestedCategoryNames = missingRequestedCategoryNames(selectedRule.orElse(null), definitions, tagSelections);
+    List<String> missingRequestedCategoryNames =
+        missingRequestedCategoryNames(selectedRule.orElse(null), selectedTypeId.orElse(null), definitions, tagSelections);
 
     // Only worth computing once nothing active matches: otherwise a deactivated rule's own
     // preview is never shown anywhere, so there is nothing to warn the inbox list about.
@@ -71,6 +76,7 @@ public final class Detector {
                 definitions.rules().stream().filter(rule -> !rule.active()).toList(),
                 definitions,
                 selectedType,
+                selectedTypeId,
                 tagSelections,
                 provisionalDate)
             : List.of();
@@ -158,14 +164,10 @@ public final class Detector {
       List<Rule> rulePool,
       Definitions definitions,
       String selectedType,
+      Optional<String> selectedTypeId,
       List<CategorySelection> tagSelections,
       LocalDate previewDate) {
-    if (selectedType == null) {
-      return List.of();
-    }
-    Optional<String> selectedTypeId =
-        definitions.types().stream().filter(type -> type.name().equals(selectedType)).map(Type::id).findFirst();
-    if (selectedTypeId.isEmpty()) {
+    if (selectedType == null || selectedTypeId.isEmpty()) {
       return List.of();
     }
     String paddedText = PhraseMatcher.pad(text.normalizedText());
@@ -178,10 +180,13 @@ public final class Detector {
             .filter(rule -> rule.contains() == null || rule.contains().matches(paddedText))
             .toList();
     boolean anyCategoriesResolved =
-        typeAndTextMatches.stream().anyMatch(rule -> requestedCategoriesResolved(rule, selectionByCategoryId, definitions));
+        typeAndTextMatches.stream()
+            .anyMatch(rule -> requestedCategoriesResolved(rule, selectedTypeId.get(), selectionByCategoryId, definitions));
     List<Rule> matchingRules =
         anyCategoriesResolved
-            ? typeAndTextMatches.stream().filter(rule -> requestedCategoriesResolved(rule, selectionByCategoryId, definitions)).toList()
+            ? typeAndTextMatches.stream()
+                .filter(rule -> requestedCategoriesResolved(rule, selectedTypeId.get(), selectionByCategoryId, definitions))
+                .toList()
             : typeAndTextMatches;
 
     List<RuleCandidate> candidates = new ArrayList<>();
@@ -283,13 +288,14 @@ public final class Detector {
   }
 
   /** A requested category (analyse-fonctionnelle.md 3.4) whose value is neither a retained tag nor free text is missing. */
-  private static List<String> missingRequestedCategoryNames(Rule selectedRule, Definitions definitions, List<CategorySelection> tagSelections) {
-    if (selectedRule == null || selectedRule.requestedCategories().isEmpty()) {
+  private static List<String> missingRequestedCategoryNames(
+      Rule selectedRule, String selectedTypeId, Definitions definitions, List<CategorySelection> tagSelections) {
+    if (selectedRule == null || selectedTypeId == null || selectedRule.requestedCategories().isEmpty()) {
       return List.of();
     }
     Map<String, CategorySelection> selectionByCategoryId = selectionByCategoryId(tagSelections);
     List<String> missing = new ArrayList<>();
-    for (String categoryId : selectedRule.requestedCategories()) {
+    for (String categoryId : requiredCategoryIdsFor(selectedRule, selectedTypeId, definitions)) {
       CategorySelection selection = selectionByCategoryId.get(categoryId);
       String resolved = selection != null ? resolvedValue(selection, definitions) : null;
       if (resolved == null) {
@@ -305,14 +311,37 @@ public final class Detector {
    * those, the ones with a resolved category win over the ones without. A rule alone is never
    * excluded by this — see {@code matchRules}.
    */
-  private static boolean requestedCategoriesResolved(Rule rule, Map<String, CategorySelection> selectionByCategoryId, Definitions definitions) {
-    for (String categoryId : rule.requestedCategories()) {
+  private static boolean requestedCategoriesResolved(
+      Rule rule, String selectedTypeId, Map<String, CategorySelection> selectionByCategoryId, Definitions definitions) {
+    for (String categoryId : requiredCategoryIdsFor(rule, selectedTypeId, definitions)) {
       CategorySelection selection = selectionByCategoryId.get(categoryId);
       if (selection == null || resolvedValue(selection, definitions) == null) {
         return false;
       }
     }
     return true;
+  }
+
+  /**
+   * Of a rule's requested categories, only those whose {@code {token}} actually appears in the
+   * path or in the file name pattern for {@code selectedTypeId} (two typeIds of the same rule can
+   * use different categories in their own {@code fileNameByType} override - analyse-fonctionnelle.md
+   * 3.4): a category requested for another type is neither missing nor required for this one.
+   */
+  private static Set<String> requiredCategoryIdsFor(Rule rule, String selectedTypeId, Definitions definitions) {
+    Set<String> usedTokens = new HashSet<>(PathTemplate.tokensIn(rule.path()));
+    String fileNamePattern = rule.fileNamePatternFor(selectedTypeId);
+    if (fileNamePattern != null) {
+      usedTokens.addAll(PathTemplate.tokensIn(fileNamePattern));
+    }
+    Set<String> required = new HashSet<>();
+    for (String categoryId : rule.requestedCategories()) {
+      definitions
+          .categoryById(categoryId)
+          .filter(category -> usedTokens.contains(Slugifier.slugify(category.name())))
+          .ifPresent(category -> required.add(categoryId));
+    }
+    return required;
   }
 
   private static Map<String, CategorySelection> selectionByCategoryId(List<CategorySelection> tagSelections) {
