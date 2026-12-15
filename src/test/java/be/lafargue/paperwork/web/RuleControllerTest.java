@@ -2,7 +2,6 @@ package be.lafargue.paperwork.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -242,11 +241,11 @@ class RuleControllerTest {
   }
 
   @Test
-  void createDoesNotShowTheFileNameByTypeSectionWithASingleSelectedType() throws Exception {
+  void createShowsTheFileNameByTypeSectionEvenWithASingleSelectedType() throws Exception {
     mockMvc
         .perform(post("/rules/validate").param("name", "Eau SWDE").param("typeIds", "facture").param("path", "divers/eau"))
         .andExpect(status().isOk())
-        .andExpect(content().string(not(containsString("fileNameByTypeValues"))));
+        .andExpect(content().string(containsString("fileNameByTypeValues")));
   }
 
   @Test
