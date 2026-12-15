@@ -16,6 +16,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -99,7 +100,7 @@ class DefinitionManagementServiceTest {
   void rulesCitingTypeListsTheRuleNamesUsingIt() throws IOException {
     service.createType("Facture", "facture");
     String typeId = definitionsStore.current().types().get(0).id();
-    service.createRule("Eau SWDE", List.of(typeId), "swde", false, "divers/eau", null, null, null);
+    service.createRule("Eau SWDE", List.of(typeId), "swde", false, "divers/eau", null, Map.of(), null, null);
 
     assertThat(service.rulesCitingType(typeId)).containsExactly("Eau SWDE");
   }
@@ -111,7 +112,7 @@ class DefinitionManagementServiceTest {
     List<Type> types = definitionsStore.current().types();
     String factureId = types.get(0).id();
     String avisId = types.get(1).id();
-    service.createRule("Eau SWDE", List.of(factureId, avisId), "swde", false, "divers/eau", null, null, null);
+    service.createRule("Eau SWDE", List.of(factureId, avisId), "swde", false, "divers/eau", null, Map.of(), null, null);
 
     assertThat(service.rulesCitingType(factureId)).containsExactly("Eau SWDE");
     assertThat(service.rulesCitingType(avisId)).containsExactly("Eau SWDE");
@@ -159,7 +160,8 @@ class DefinitionManagementServiceTest {
     service.createCategory("habitation", "#22c55e");
     String typeId = definitionsStore.current().types().get(0).id();
     String categoryId = definitionsStore.current().categories().get(0).id();
-    service.createRule("Facture generique", List.of(typeId), "facture", false, "personnes/{habitation}", null, null, List.of(categoryId));
+    service.createRule(
+        "Facture generique", List.of(typeId), "facture", false, "personnes/{habitation}", null, Map.of(), null, List.of(categoryId));
 
     assertThat(service.rulesCitingCategory(categoryId)).containsExactly("Facture generique");
   }
@@ -237,7 +239,7 @@ class DefinitionManagementServiceTest {
     service.createType("Facture", "facture");
     String typeId = definitionsStore.current().types().get(0).id();
 
-    service.createRule("Eau SWDE", List.of(typeId), "swde", false, "divers/eau", "{date}_eau", "Periode du", null);
+    service.createRule("Eau SWDE", List.of(typeId), "swde", false, "divers/eau", "{date}_eau", Map.of(), "Periode du", null);
 
     Rule created = definitionsStore.current().rules().get(0);
     assertThat(created.id()).isNotBlank();
@@ -253,11 +255,11 @@ class DefinitionManagementServiceTest {
   void updateRuleChangesFieldsButKeepsIdAndActive() throws IOException {
     service.createType("Facture", "facture");
     String typeId = definitionsStore.current().types().get(0).id();
-    service.createRule("Eau SWDE", List.of(typeId), "swde", false, "divers/eau", null, null, null);
+    service.createRule("Eau SWDE", List.of(typeId), "swde", false, "divers/eau", null, Map.of(), null, null);
     String ruleId = definitionsStore.current().rules().get(0).id();
     service.setRuleActive(ruleId, false);
 
-    service.updateRule(ruleId, "Eau SWDE Wallonie", List.of(typeId), "swde, wallonie", false, "divers/eau", null, null, null);
+    service.updateRule(ruleId, "Eau SWDE Wallonie", List.of(typeId), "swde, wallonie", false, "divers/eau", null, Map.of(), null, null);
 
     Rule updated = definitionsStore.current().ruleById(ruleId).orElseThrow();
     assertThat(updated.name()).isEqualTo("Eau SWDE Wallonie");
@@ -268,7 +270,7 @@ class DefinitionManagementServiceTest {
   void setRuleActiveTogglesWithoutTouchingOtherFields() throws IOException {
     service.createType("Facture", "facture");
     String typeId = definitionsStore.current().types().get(0).id();
-    service.createRule("Eau SWDE", List.of(typeId), "swde", false, "divers/eau", null, null, null);
+    service.createRule("Eau SWDE", List.of(typeId), "swde", false, "divers/eau", null, Map.of(), null, null);
     String ruleId = definitionsStore.current().rules().get(0).id();
 
     service.setRuleActive(ruleId, false);
@@ -277,10 +279,72 @@ class DefinitionManagementServiceTest {
   }
 
   @Test
+  void createRulePersistsTheFileNameByTypeOverride() throws IOException {
+    service.createType("Facture", "facture");
+    service.createType("Contrat", "contrat");
+    String factureId = definitionsStore.current().types().get(0).id();
+    String contratId = definitionsStore.current().types().get(1).id();
+
+    service.createRule(
+        "Acme",
+        List.of(factureId, contratId),
+        "acme",
+        false,
+        "divers/acme",
+        "{date}_{type}",
+        Map.of(factureId, "{emetteur}"),
+        null,
+        null);
+
+    Rule created = definitionsStore.current().rules().get(0);
+    assertThat(created.fileNameByType()).containsExactly(Map.entry(factureId, "{emetteur}"));
+  }
+
+  @Test
+  void updateRuleReplacesTheFileNameByTypeOverride() throws IOException {
+    service.createType("Facture", "facture");
+    service.createType("Contrat", "contrat");
+    String factureId = definitionsStore.current().types().get(0).id();
+    String contratId = definitionsStore.current().types().get(1).id();
+    service.createRule(
+        "Acme", List.of(factureId, contratId), "acme", false, "divers/acme", "{date}_{type}", Map.of(factureId, "{emetteur}"), null, null);
+    String ruleId = definitionsStore.current().rules().get(0).id();
+
+    service.updateRule(
+        ruleId,
+        "Acme",
+        List.of(factureId, contratId),
+        "acme",
+        false,
+        "divers/acme",
+        "{date}_{type}",
+        Map.of(contratId, "{employeur}"),
+        null,
+        null);
+
+    Rule updated = definitionsStore.current().ruleById(ruleId).orElseThrow();
+    assertThat(updated.fileNameByType()).containsExactly(Map.entry(contratId, "{employeur}"));
+  }
+
+  @Test
+  void createRuleDropsAFileNameByTypeEntryForATypeNotInTypeIds() throws IOException {
+    service.createType("Facture", "facture");
+    service.createType("Contrat", "contrat");
+    String factureId = definitionsStore.current().types().get(0).id();
+    String contratId = definitionsStore.current().types().get(1).id();
+
+    service.createRule(
+        "Acme", List.of(factureId), "acme", false, "divers/acme", "{date}_{type}", Map.of(contratId, "{employeur}"), null, null);
+
+    Rule created = definitionsStore.current().rules().get(0);
+    assertThat(created.fileNameByType()).isEmpty();
+  }
+
+  @Test
   void deleteRuleRemovesItAndItsUsageStatisticsWithNoCitationCheck() throws IOException {
     service.createType("Facture", "facture");
     String typeId = definitionsStore.current().types().get(0).id();
-    service.createRule("Eau SWDE", List.of(typeId), "swde", false, "divers/eau", null, null, null);
+    service.createRule("Eau SWDE", List.of(typeId), "swde", false, "divers/eau", null, Map.of(), null, null);
     String ruleId = definitionsStore.current().rules().get(0).id();
 
     service.deleteRule(ruleId);

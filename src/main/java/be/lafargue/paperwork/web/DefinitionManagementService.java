@@ -16,7 +16,9 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.function.Function;
 import org.springframework.stereotype.Component;
@@ -210,6 +212,7 @@ public class DefinitionManagementService {
       boolean containsMatchAny,
       String path,
       String fileName,
+      Map<String, String> fileNameByType,
       String preferredDateLabel,
       List<String> requestedCategoryIds)
       throws IOException {
@@ -224,6 +227,7 @@ public class DefinitionManagementService {
             parseOptionalContains(containsInput, containsMatchAny),
             path,
             blankToNull(fileName),
+            cleanFileNameByType(fileNameByType, typeIds),
             blankToNull(preferredDateLabel),
             requestedCategoryIds == null ? List.of() : requestedCategoryIds,
             true);
@@ -242,6 +246,7 @@ public class DefinitionManagementService {
       boolean containsMatchAny,
       String path,
       String fileName,
+      Map<String, String> fileNameByType,
       String preferredDateLabel,
       List<String> requestedCategoryIds)
       throws IOException {
@@ -255,6 +260,7 @@ public class DefinitionManagementService {
             parseOptionalContains(containsInput, containsMatchAny),
             path,
             blankToNull(fileName),
+            cleanFileNameByType(fileNameByType, typeIds),
             blankToNull(preferredDateLabel),
             requestedCategoryIds == null ? List.of() : requestedCategoryIds,
             existing.active()));
@@ -270,6 +276,7 @@ public class DefinitionManagementService {
             existing.contains(),
             existing.path(),
             existing.fileName(),
+            existing.fileNameByType(),
             existing.preferredDateLabel(),
             existing.requestedCategories(),
             active));
@@ -281,6 +288,21 @@ public class DefinitionManagementService {
         throw new IllegalArgumentException("Unknown type " + typeId);
       }
     }
+  }
+
+  /** Drops any entry whose type is no longer among typeIds or whose value is blank - the controller already filters this, this is defense in depth. */
+  private static Map<String, String> cleanFileNameByType(Map<String, String> fileNameByType, List<String> typeIds) {
+    if (fileNameByType == null || fileNameByType.isEmpty()) {
+      return Map.of();
+    }
+    Map<String, String> cleaned = new LinkedHashMap<>();
+    fileNameByType.forEach(
+        (typeId, value) -> {
+          if (typeIds.contains(typeId) && value != null && !value.isBlank()) {
+            cleaned.put(typeId, value);
+          }
+        });
+    return cleaned;
   }
 
   /** A rule is never cited by anything else: it can always be deleted directly. */

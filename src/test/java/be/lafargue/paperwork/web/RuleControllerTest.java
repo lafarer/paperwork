@@ -2,6 +2,7 @@ package be.lafargue.paperwork.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -16,6 +17,7 @@ import be.lafargue.paperwork.core.definitions.Type;
 import be.lafargue.paperwork.storage.InMemoryDefinitionsStore;
 import be.lafargue.paperwork.storage.InMemoryUsageStore;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -162,6 +164,143 @@ class RuleControllerTest {
         .andExpect(content().string(containsString("{bar}")));
 
     assertThat(definitionsStore.current().rules()).isEmpty();
+  }
+
+  @Test
+  void createRejectsAnUnknownVariableInAFileNameByTypeOverride() throws Exception {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(new Type("facture", "Facture", List.of("facture"), true), new Type("paie", "Fiche de paie", List.of("paie"), true))));
+
+    mockMvc
+        .perform(
+            post("/rules")
+                .param("name", "Acme")
+                .param("typeIds", "facture")
+                .param("typeIds", "paie")
+                .param("path", "divers/acme")
+                .param("fileNameByTypeIds", "facture")
+                .param("fileNameByTypeValues", "{bar}"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("inconnues")))
+        .andExpect(content().string(containsString("{bar}")));
+
+    assertThat(definitionsStore.current().rules()).isEmpty();
+  }
+
+  @Test
+  void createPersistsADifferentFileNameByTypeForEachSelectedType() throws Exception {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(new Type("facture", "Facture", List.of("facture"), true), new Type("paie", "Fiche de paie", List.of("paie"), true))));
+
+    mockMvc
+        .perform(
+            post("/rules")
+                .param("name", "Acme")
+                .param("typeIds", "facture")
+                .param("typeIds", "paie")
+                .param("path", "divers/acme")
+                .param("fileName", "{date}_{type}")
+                .param("fileNameByTypeIds", "facture")
+                .param("fileNameByTypeIds", "paie")
+                .param("fileNameByTypeValues", "{date}_facture-override")
+                .param("fileNameByTypeValues", "{date}_paie-override"))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/rules"));
+
+    Rule created = definitionsStore.current().rules().get(0);
+    assertThat(created.fileNameByType())
+        .containsExactlyInAnyOrderEntriesOf(Map.of("facture", "{date}_facture-override", "paie", "{date}_paie-override"));
+  }
+
+  @Test
+  void editFormShowsTheExistingFileNameByTypeOverrides() throws Exception {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(new Type("facture", "Facture", List.of("facture"), true), new Type("paie", "Fiche de paie", List.of("paie"), true)),
+            List.of(
+                new Rule(
+                    "acme",
+                    "Acme",
+                    List.of("facture", "paie"),
+                    null,
+                    "divers/acme",
+                    "{date}_{type}",
+                    Map.of("facture", "{emetteur}"),
+                    null,
+                    List.of(),
+                    true))));
+
+    mockMvc
+        .perform(get("/rules/acme/edit"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("{emetteur}")));
+  }
+
+  @Test
+  void createDoesNotShowTheFileNameByTypeSectionWithASingleSelectedType() throws Exception {
+    mockMvc
+        .perform(post("/rules/validate").param("name", "Eau SWDE").param("typeIds", "facture").param("path", "divers/eau"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(not(containsString("fileNameByTypeValues"))));
+  }
+
+  @Test
+  void fileNameByTypeFragmentRegeneratesOneRowPerSelectedType() throws Exception {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(new Type("facture", "Facture", List.of("facture"), true), new Type("paie", "Fiche de paie", List.of("paie"), true))));
+
+    mockMvc
+        .perform(get("/rules/file-name-by-type").param("typeIds", "facture").param("typeIds", "paie"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("Facture")))
+        .andExpect(content().string(containsString("Fiche de paie")));
+  }
+
+  @Test
+  void namingPreviewFragmentBroadcastsEveryPreviewAsOob() throws Exception {
+    mockMvc
+        .perform(
+            get("/rules/naming-preview")
+                .param("path", "divers/acme")
+                .param("fileName", "{date}_{type}")
+                .param("fileNameByTypeIds", "facture")
+                .param("fileNameByTypeValues", "Facture Acme"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("hx-swap-oob=\"true\"")))
+        .andExpect(content().string(containsString("divers/acme")))
+        .andExpect(content().string(containsString("facture-acme")));
+  }
+
+  @Test
+  void namingPreviewFragmentFallsBackAnEmptyOverrideRowToTheLiveDefault() throws Exception {
+    mockMvc
+        .perform(
+            get("/rules/naming-preview")
+                .param("path", "divers/acme")
+                .param("fileName", "facture-par-defaut")
+                .param("fileNameByTypeIds", "facture")
+                .param("fileNameByTypeValues", ""))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("divers/acme/facture-par-defaut")));
+  }
+
+  @Test
+  void namingPreviewFragmentFallsBackToTheDatePlaceholderWhenBothTheRowAndTheDefaultAreEmpty() throws Exception {
+    mockMvc
+        .perform(
+            get("/rules/naming-preview")
+                .param("path", "divers/acme")
+                .param("fileNameByTypeIds", "facture")
+                .param("fileNameByTypeValues", ""))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("divers/acme/{date}_{type}")));
   }
 
   @Test

@@ -187,9 +187,10 @@ public final class Detector {
     List<RuleCandidate> candidates = new ArrayList<>();
     for (Rule rule : matchingRules) {
       String pathPreview = PathTemplate.resolve(rule.path(), previewValues);
+      String pattern = rule.fileNamePatternFor(selectedTypeId.get());
       String fileNamePreview =
-          rule.fileName() != null
-              ? PathTemplate.resolveFileName(rule.fileName(), previewValues)
+          pattern != null
+              ? PathTemplate.resolveFileName(pattern, previewValues)
               : NameTemplate.defaultName(previewDate, selectedType);
       candidates.add(new RuleCandidate(rule.id(), rule.name(), pathPreview, fileNamePreview));
     }

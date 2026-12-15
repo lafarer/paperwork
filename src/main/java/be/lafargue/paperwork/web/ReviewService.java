@@ -398,6 +398,7 @@ public class ReviewService {
             parseOptionalContains(containsInput, containsMatchAny),
             path,
             blankToNull(fileNameInput),
+            Map.of(),
             blankToNull(preferredDateLabelInput),
             requestedCategoryIds == null ? List.of() : requestedCategoryIds,
             true);
@@ -440,6 +441,7 @@ public class ReviewService {
             parseOptionalContains(containsInput, containsMatchAny),
             path,
             blankToNull(fileNameInput),
+            Map.of(),
             blankToNull(preferredDateLabelInput),
             requestedCategoryIds == null ? List.of() : requestedCategoryIds,
             existing.active());

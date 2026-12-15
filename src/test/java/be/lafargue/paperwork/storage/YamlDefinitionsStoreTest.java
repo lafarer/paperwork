@@ -14,6 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -156,7 +157,7 @@ class YamlDefinitionsStoreTest {
     assertThat(store.current().rules()).containsExactly(rule);
     assertThat(Files.readString(rulesFile))
         .contains("\"eau-swde\"", "\"Eau SWDE\"", "typeIds:\n  - \"facture\"", "contains:\n  - - \"swde\"", "\"divers/eau\"")
-        .doesNotContain("fileName", "preferredDateLabel");
+        .doesNotContain("fileName", "fileNameByType", "preferredDateLabel");
   }
 
   @Test
@@ -235,6 +236,39 @@ class YamlDefinitionsStoreTest {
     assertThat(store.current().rules()).containsExactly(rule);
     assertThat(Files.readString(rulesFile))
         .contains("contains:\n  - - \"engie\"\n  - - \"electrabel\"", "\"{date}_facture_engie\"");
+  }
+
+  @Test
+  void savesAndReadsBackARuleWithAFileNameByTypeOverride() throws IOException {
+    Rule rule =
+        new Rule(
+            "acme",
+            "Acme",
+            List.of("facture", "contrat"),
+            null,
+            "divers/acme",
+            "{date}_{type}",
+            Map.of("facture", "{emetteur}", "contrat", "{employeur}"),
+            null,
+            List.of(),
+            true);
+
+    store.save(new Definitions(Definitions.CURRENT_VERSION, List.of(), List.of(rule)));
+
+    assertThat(store.current().rules()).containsExactly(rule);
+    assertThat(Files.readString(rulesFile)).contains("fileNameByType:", "facture: \"{emetteur}\"", "contrat: \"{employeur}\"");
+  }
+
+  @Test
+  void reloadsARulesFileWithoutFileNameByTypeForBackwardCompatibility() throws IOException {
+    Files.writeString(
+        rulesFile,
+        "- id: \"eau-swde\"\n  name: \"Eau SWDE\"\n  active: true\n  typeIds: [facture]\n  contains: [[\"swde\"]]\n  path: \"divers/eau\"\n");
+
+    store.reload();
+
+    assertThat(store.lastReloadError()).isNull();
+    assertThat(store.current().rules().get(0).fileNameByType()).isEmpty();
   }
 
   @Test

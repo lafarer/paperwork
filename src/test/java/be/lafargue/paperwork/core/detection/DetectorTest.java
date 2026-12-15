@@ -191,6 +191,52 @@ class DetectorTest {
   }
 
   @Test
+  void previewsTheFileNameByTypeOverrideForItsOwnType() {
+    ExtractedText text = textOfLines(new LineSpec("Facture Acme SWDE du 15 octobre 2026", 0));
+    Definitions definitions =
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(type("facture", "Facture", "facture"), type("contrat", "Contrat", "contrat")),
+            List.of(
+                ruleWithFileNameByType(
+                    "acme",
+                    "Acme",
+                    List.of("facture", "contrat"),
+                    "divers/acme",
+                    "{date}_{type}",
+                    Map.of("facture", "{emetteur}"),
+                    "swde")));
+
+    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE, TODAY);
+
+    assertThat(proposition.ruleCandidates())
+        .containsExactly(new RuleCandidate("acme", "Acme", "divers/acme", "{emetteur}"));
+  }
+
+  @Test
+  void fallsBackToFileNameWhenNoOverrideMatchesTheSelectedType() {
+    ExtractedText text = textOfLines(new LineSpec("Contrat Acme SWDE du 15 octobre 2026", 0));
+    Definitions definitions =
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(type("facture", "Facture", "facture"), type("contrat", "Contrat", "contrat")),
+            List.of(
+                ruleWithFileNameByType(
+                    "acme",
+                    "Acme",
+                    List.of("facture", "contrat"),
+                    "divers/acme",
+                    "{date}_{type}",
+                    Map.of("facture", "{emetteur}"),
+                    "swde")));
+
+    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE, TODAY);
+
+    assertThat(proposition.ruleCandidates())
+        .containsExactly(new RuleCandidate("acme", "Acme", "divers/acme", "2026-10-15_contrat"));
+  }
+
+  @Test
   void aRuleWhoseConditionDoesNotMatchIsNotACandidate() {
     ExtractedText text = textOf("facture engie du mois");
     Definitions definitions =
@@ -642,6 +688,27 @@ class DetectorTest {
 
   private static Rule ruleWithTypes(String id, String name, List<String> typeIds, String path, String fileName, String... containsTexts) {
     return new Rule(id, name, typeIds, new ContainsExpression(List.of(List.of(containsTexts))), path, fileName, true);
+  }
+
+  private static Rule ruleWithFileNameByType(
+      String id,
+      String name,
+      List<String> typeIds,
+      String path,
+      String fileName,
+      Map<String, String> fileNameByType,
+      String... containsTexts) {
+    return new Rule(
+        id,
+        name,
+        typeIds,
+        new ContainsExpression(List.of(List.of(containsTexts))),
+        path,
+        fileName,
+        fileNameByType,
+        null,
+        List.of(),
+        true);
   }
 
   private static Rule ruleWithPreferredDateLabel(

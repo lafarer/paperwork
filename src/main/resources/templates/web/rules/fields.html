@@ -7,11 +7,38 @@
   and for the /rules/validate, /rules/{id}/validate validation-as-you-type responses. th:object
   must name a real model attribute ("ruleForm") for th:field's error lookup to work, see
   web/types/fields.html's typeFormFields comment for why. Only name and typeIds are bound via
-  th:object/th:field; path shares one sl:field with fileName (one label, one description), so -
-  same reason as tagFormFields' "searchValues" - it reads/writes *{path} by hand instead, with
-  #fields used for its error state. The rest (contains, fileName, preferredDateLabel,
-  requestedCategoryIds) stays as plain, unbound inputs read as request parameters, populated by
-  RuleController from the persisted rule or the submitted values.
+  th:object/th:field; path reads/writes *{path} by hand instead, with #fields used for its error
+  state - same reason as tagFormFields' "searchValues". The rest (contains, fileName,
+  fileNameByType, preferredDateLabel, requestedCategoryIds) stays as plain, unbound inputs read as
+  request parameters, populated by RuleController from the persisted rule or the submitted values.
+  The fileNameByType rows (one per selected type, shown only with 2+ types - with a single type it
+  would just duplicate fileName) are posted as two parallel lists, fileNameByTypeIds/Values, rather
+  than a fileNameByType[id] convention, since RuleController reads them as plain @RequestParam like
+  fileName already, not through a Spring-bound bean.
+
+  .naming-section wraps an sl:alert (the path/filename token list - a plain field-description would
+  have been visually buried, so it's its own info alert, ahead of everything else, shared since the
+  same tokens work in path and every filename), the path field, and one sl:accordion (type="multiple")
+  holding both the default fileName and every per-type override as accordion-items - the default item
+  is always first and unconditional, per-type items follow (one per selected type, shown only with
+  2+ types). Keeping them in the same accordion means fileNameByTypeFragment (swapped wholesale on
+  the typeIds combobox's "change") must also re-render the default item, which is why RuleController
+  passes it fileName/defaultFileNamePreview too, not just the per-type ones. Each accordion-trigger
+  carries its own label ("Nom de fichier pour <type>", or "Nom de fichier par défaut") followed by
+  its live slugified preview, so its field inside skips sl:field-label - no separate description
+  needed either, the trigger already shows the full archived path. The default item always starts open
+  only if it already has its own override (editing an existing rule), closed otherwise. It carries
+  a single hx-get/hx-trigger="input changed delay:300ms"/hx-swap="none" to /rules/naming-preview,
+  relying on "input"/"change" bubbling from whichever descendant field the user is editing -
+  including an accordion item added later by fileNameByTypeFragment, since the listener lives on
+  this stable ancestor, never replaced by that swap. hx-include="closest .naming-section" then
+  collects every field in the group (path, the default fileName, and every item's value/hidden id)
+  in that one request, because path and the default fileName both affect every item's live preview
+  (a type override falls back to the default, analyse-fonctionnelle.md 4.2) - simpler than tracking
+  which field's change affects which other field. hx-swap="none": the response is pure hx-swap-oob
+  content (see namingPreviewFragment below) - nothing is ever reinjected into an <input>, which
+  would drop the caret/focus mid-typing; only the small <code> preview elements (living inside each
+  accordion-trigger/field-label rather than a field-description) are swapped.
 */-->
 <sl:field-group th:fragment="ruleFormFields(idPrefix, containsText, containsMatchAny, fileName, preferredDateLabel, requestedCategoryIds, categoryTokens, types, categories)">
     <sl:field th:field="*{name}" th:attr="for=${idPrefix} + '-name'">
@@ -19,71 +46,130 @@
         <sl:input th:attr="placeholder=#{inbox_rule_name_placeholder}"/>
         <sl:field-error/>
     </sl:field>
-    <sl:field th:field="*{typeIds}" th:attr="for=${idPrefix} + '-type'">
-        <sl:field-label th:text="#{inbox_rule_type_label}">Type</sl:field-label>
-        <sl:combobox multiple th:attr="placeholder=#{inbox_rule_type_placeholder}">
-            <sl:combobox-item th:each="type : ${types}" th:value="${type.id()}" th:text="${type.name()}">Facture</sl:combobox-item>
-        </sl:combobox>
-        <sl:field-error/>
-    </sl:field>
-    <sl:field>
-        <sl:field-label th:text="#{inbox_rule_contains_label}">Contient (facultatif)</sl:field-label>
-        <div class="contains-row">
-            <sl:select name="containsMode" th:attr="aria-label=#{contains_mode_label}">
-                <sl:select-item value="all" th:selected="${!containsMatchAny}" th:text="#{contains_match_all}">All</sl:select-item>
-                <sl:select-item value="any" th:selected="${containsMatchAny}" th:text="#{contains_match_any}">Any</sl:select-item>
-            </sl:select>
-            <input class="input" type="text" name="contains" th:value="${containsText}"
-                   th:attr="placeholder=#{inbox_rule_contains_placeholder}"/>
+
+    <div class="field-row">
+        <!--/*
+          The regeneration hx-get lives on this wrapper, not on the combobox below - th:field +
+          th:validate make shadleaf add its own hx-select="[data-validate-field='typeIds']" to the
+          <select> itself for its live-validation morph. Our own hx-get used to sit on that same
+          <select>, so it inherited that hx-select too: our response (the regenerated accordion)
+          has no such data-validate-field element, so htmx found nothing to swap and emptied the
+          accordion on every type change. Delegating from this plain wrapper (relying on "change"
+          bubbling from the combobox) avoids the clash entirely. Because the hx-get now sits on a
+          plain div instead of the select, htmx no longer auto-includes the triggering control's
+          own value - hx-include must list the select itself (#...-type) explicitly, alongside
+          #...-naming, or the request goes out with no typeIds at all.
+        */-->
+        <div class="type-field-wrapper"
+             th:attr="hx-get=@{/rules/file-name-by-type}, hx-target='#' + ${idPrefix} + '-filename-by-type',
+                      hx-include='#' + ${idPrefix} + '-type, #' + ${idPrefix} + '-naming'"
+             hx-trigger="change" hx-swap="outerHTML">
+            <sl:field th:field="*{typeIds}" th:attr="for=${idPrefix} + '-type'">
+                <sl:field-label th:text="#{inbox_rule_type_label}">Type</sl:field-label>
+                <sl:combobox multiple th:attr="placeholder=#{inbox_rule_type_placeholder}">
+                    <sl:combobox-item th:each="type : ${types}" th:value="${type.id()}" th:text="${type.name()}">Facture</sl:combobox-item>
+                </sl:combobox>
+                <sl:field-error/>
+            </sl:field>
         </div>
-        <sl:field-description th:text="#{inbox_rule_contains_description}">Séparés par des virgules...</sl:field-description>
-    </sl:field>
-    <sl:field th:attr="for=${idPrefix} + '-path', data-invalid=(${#fields.hasErrors('path')} or ${!unknownTokens.isEmpty()}) ? 'true' : null">
-        <sl:field-label th:text="#{inbox_rule_path_filename_label}">Chemin / Nom de fichier</sl:field-label>
-        <div class="contains-row">
+        <sl:field>
+            <sl:field-label th:text="#{inbox_rule_requested_categories_label}">Categories demandés (facultatif)</sl:field-label>
+            <sl:combobox name="requestedCategoryIds" multiple
+                         hx-get="/rules/category-tokens" hx-trigger="change" hx-swap="outerHTML"
+                         th:attr="placeholder=#{inbox_rule_requested_categories_placeholder}, hx-target='#' + ${idPrefix} + '-category-tokens'">
+                <sl:combobox-item th:each="category : ${categories}" th:value="${category.id()}"
+                                  th:selected="${requestedCategoryIds != null and requestedCategoryIds.contains(category.id())}"
+                                  th:text="${category.name()}">habitation</sl:combobox-item>
+            </sl:combobox>
+        </sl:field>
+    </div>
+
+    <div class="field-row">
+        <sl:field>
+            <sl:field-label th:text="#{inbox_rule_contains_label}">Contient (facultatif)</sl:field-label>
+            <div class="contains-row">
+                <sl:select name="containsMode" th:attr="aria-label=#{contains_mode_label}">
+                    <sl:select-item value="all" th:selected="${!containsMatchAny}" th:text="#{contains_match_all}">All</sl:select-item>
+                    <sl:select-item value="any" th:selected="${containsMatchAny}" th:text="#{contains_match_any}">Any</sl:select-item>
+                </sl:select>
+                <input class="input" type="text" name="contains" th:value="${containsText}"
+                       th:attr="placeholder=#{inbox_rule_contains_placeholder}"/>
+            </div>
+            <sl:field-description th:text="#{inbox_rule_contains_description}">Séparés par des virgules...</sl:field-description>
+        </sl:field>
+        <sl:field>
+            <sl:field-label th:text="#{inbox_rule_preferred_date_label}">Libellé de date préféré (facultatif)</sl:field-label>
+            <input class="input" type="text" name="preferredDateLabel" th:value="${preferredDateLabel}"
+                   th:attr="placeholder=#{inbox_rule_date_label_placeholder}"/>
+            <sl:field-description th:text="#{inbox_rule_preferred_date_description}">Sinon...</sl:field-description>
+        </sl:field>
+    </div>
+
+    <div class="naming-section field-group" th:id="${idPrefix} + '-naming'"
+         th:attr="hx-get=@{/rules/naming-preview}"
+         hx-trigger="input changed delay:300ms" hx-swap="none" hx-include="closest .naming-section">
+
+        <sl:alert variant="info">
+            <sl:icon name="info"/>
+            <sl:alert-title th:text="#{inbox_rule_path_filename_description}">Variables utilisables dans le chemin et le nom de fichier</sl:alert-title>
+            <sl:alert-description>
+                <span><span th:text="#{inbox_rule_path_filename_tokens}">{type}, {date}, {annee}, {mois}, {jour}</span
+                       ><span th:id="${idPrefix} + '-category-tokens'"
+                              th:text="${categoryTokens.isEmpty()} ? '' : ', ' + ${#strings.listJoin(categoryTokens, ', ')}">, {personne}</span></span>
+            </sl:alert-description>
+        </sl:alert>
+
+        <sl:field th:attr="for=${idPrefix} + '-path', data-invalid=(${#fields.hasErrors('path')} or ${!unknownTokens.isEmpty()}) ? 'true' : null">
+            <sl:field-label>
+                <span th:text="#{inbox_rule_path_label}">Chemin</span><span th:text="#{inbox_rule_label_slug_separator}">:</span>
+                <code th:id="${idPrefix} + '-path-preview'" th:text="${pathPreview}">divers/eau</code>
+            </sl:field-label>
             <input class="input" type="text" name="path" th:value="*{path}" th:id="${idPrefix} + '-path'"
                    th:attr="placeholder=#{inbox_rule_path_placeholder},
                             aria-invalid=(${#fields.hasErrors('path')} or ${pathTokenError}) ? 'true' : null,
-                            aria-describedby=${idPrefix} + '-path-filename-description' + ((${#fields.hasErrors('path')} or ${!unknownTokens.isEmpty()}) ? ' ' + ${idPrefix} + '-path-error' : ''),
-                            hx-get=@{/rules/path-filename-preview}, hx-trigger='input changed delay:300ms',
-                            hx-target='#' + ${idPrefix} + '-path-filename-preview', hx-swap='outerHTML',
-                            hx-include='closest .contains-row'"/>
-            <span class="path-filename-separator">/</span>
-            <input class="input" type="text" name="fileName" th:value="${fileName}" th:id="${idPrefix} + '-filename'"
-                   th:attr="placeholder=#{inbox_rule_filename_placeholder},
-                            aria-invalid=${fileNameTokenError} ? 'true' : null,
-                            hx-get=@{/rules/path-filename-preview}, hx-trigger='input changed delay:300ms',
-                            hx-target='#' + ${idPrefix} + '-path-filename-preview', hx-swap='outerHTML',
-                            hx-include='closest .contains-row'"/>
-        </div>
-        <sl:field-description th:attr="id=${idPrefix} + '-path-filename-description'">
-            <span th:text="#{inbox_rule_path_filename_description}">Variables : {type}, {date}, {annee}, {mois}, {jour}</span
-            ><span th:id="${idPrefix} + '-category-tokens'"
-                   th:text="${categoryTokens.isEmpty()} ? '' : ', ' + ${#strings.listJoin(categoryTokens, ', ')}">, {personne}</span>
-            <br/>
-            <span th:text="#{inbox_rule_path_filename_preview_label}">Une fois slugifié :</span>
-            <code th:id="${idPrefix} + '-path-filename-preview'" th:text="${pathFilenamePreview}">emploi/{employeur}</code>
-        </sl:field-description>
-        <div th:if="${#fields.hasErrors('path')} or ${!unknownTokens.isEmpty()}" class="field-error" th:attr="id=${idPrefix} + '-path-error'"
-             th:text="${#fields.hasErrors('path')} ? ${#fields.errors('path')[0]} : #{inbox_rule_unknown_tokens(${#strings.listJoin(unknownTokens, ', ')})}">message
-        </div>
-    </sl:field>
-    <sl:field>
-        <sl:field-label th:text="#{inbox_rule_preferred_date_label}">Libellé de date préféré (facultatif)</sl:field-label>
-        <input class="input" type="text" name="preferredDateLabel" th:value="${preferredDateLabel}"
-               th:attr="placeholder=#{inbox_rule_date_label_placeholder}"/>
-        <sl:field-description th:text="#{inbox_rule_preferred_date_description}">Sinon...</sl:field-description>
-    </sl:field>
-    <sl:field>
-        <sl:field-label th:text="#{inbox_rule_requested_categories_label}">Categories demandés (facultatif)</sl:field-label>
-        <sl:combobox name="requestedCategoryIds" multiple
-                     hx-get="/rules/category-tokens" hx-trigger="change" hx-swap="outerHTML"
-                     th:attr="placeholder=#{inbox_rule_requested_categories_placeholder}, hx-target='#' + ${idPrefix} + '-category-tokens'">
-            <sl:combobox-item th:each="category : ${categories}" th:value="${category.id()}"
-                              th:selected="${requestedCategoryIds != null and requestedCategoryIds.contains(category.id())}"
-                              th:text="${category.name()}">habitation</sl:combobox-item>
-        </sl:combobox>
-    </sl:field>
+                            aria-describedby=(${#fields.hasErrors('path')} or ${!unknownTokens.isEmpty()}) ? ${idPrefix} + '-path-error' : null"/>
+            <div th:if="${#fields.hasErrors('path')} or ${!unknownTokens.isEmpty()}" class="field-error" th:attr="id=${idPrefix} + '-path-error'"
+                 th:text="${#fields.hasErrors('path')} ? ${#fields.errors('path')[0]} : #{inbox_rule_unknown_tokens(${#strings.listJoin(unknownTokens, ', ')})}">message
+            </div>
+        </sl:field>
+
+        <sl:accordion type="multiple" th:id="${idPrefix} + '-filename-by-type'">
+            <sl:accordion-item open>
+                <sl:accordion-trigger>
+                    <span th:text="#{inbox_rule_filename_default_label}">Nom de fichier par défaut</span><span th:text="#{inbox_rule_label_slug_separator}">:</span>
+                    <code th:id="${idPrefix} + '-filename-default-preview'" th:text="${defaultFileNamePreview}">divers/eau/{date}_eau</code>
+                </sl:accordion-trigger>
+                <sl:accordion-content>
+                    <sl:field th:attr="for=${idPrefix} + '-filename-default'">
+                        <input class="input" type="text" name="fileName" th:value="${fileName}"
+                               th:id="${idPrefix} + '-filename-default'"
+                               th:attr="placeholder='{date}_{type}', aria-invalid=${fileNameTokenError} ? 'true' : null"/>
+                        <sl:field-description th:text="#{inbox_rule_filename_default_description}">Sans valeur, le modèle par défaut {date}_{type} s'applique...</sl:field-description>
+                        <div th:if="${fileNameTokenError}" class="field-error"
+                             th:text="#{inbox_rule_unknown_tokens(${#strings.listJoin(unknownTokens, ', ')})}">message</div>
+                    </sl:field>
+                </sl:accordion-content>
+            </sl:accordion-item>
+            <sl:accordion-item th:each="typeId : ${ruleForm.typeIds}" th:if="${ruleForm.typeIds.size() >= 2}"
+                               th:attr="open=${fileNameByType.get(typeId) != null and !fileNameByType.get(typeId).isBlank()} ? true : null">
+                <sl:accordion-trigger>
+                    <span th:text="#{inbox_rule_filename_for_type_label(${typeNameById.get(typeId)})}">Nom de fichier pour Facture</span><span th:text="#{inbox_rule_label_slug_separator}">:</span>
+                    <code th:id="${idPrefix} + '-filename-by-type-preview-' + ${typeId}"
+                          th:text="${fileNameByTypePreview.get(typeId)}">divers/acme/{emetteur}</code>
+                </sl:accordion-trigger>
+                <sl:accordion-content>
+                    <sl:field th:attr="for=${idPrefix} + '-filename-by-type-' + ${typeId}">
+                        <input class="input" type="text" name="fileNameByTypeValues" th:value="${fileNameByType.get(typeId)}"
+                               th:id="${idPrefix} + '-filename-by-type-' + ${typeId}"
+                               th:attr="placeholder=${fileName != null and !fileName.isEmpty()} ? ${fileName} : '{date}_{type}', aria-invalid=${fileNameByTypeErrors.containsKey(typeId)} ? 'true' : null"/>
+                        <input type="hidden" name="fileNameByTypeIds" th:value="${typeId}"/>
+                        <div th:if="${fileNameByTypeErrors.containsKey(typeId)}" class="field-error"
+                             th:text="#{inbox_rule_unknown_tokens(${#strings.listJoin(fileNameByTypeErrors.get(typeId), ', ')})}">message</div>
+                    </sl:field>
+                </sl:accordion-content>
+            </sl:accordion-item>
+        </sl:accordion>
+    </div>
 </sl:field-group>
 
 <!--/*
@@ -99,12 +185,65 @@
 </th:block>
 
 <!--/*
-  Standalone target for the path/fileName inputs' "change" event (hx-get above): re-renders just
-  the slugified preview <code>, same reasoning/limitation as categoryTokensFragment above (only
-  caller always renders ruleFormFields with idPrefix='rule-form', so the id is hardcoded here).
+  Standalone target for the typeIds combobox's "change" event (hx-get above): re-renders the whole
+  set of per-type override rows for the types now selected, same reasoning/limitation as
+  categoryTokensFragment above (only caller always renders ruleFormFields with idPrefix='rule-form',
+  so the id is hardcoded here). No hx-get of its own on each row's input: it's a descendant of
+  .naming-section, whose delegated listener (see the comment near the top of this file) picks up
+  its "input" events once inserted, even though this whole accordion was just swapped in.
 */-->
-<th:block th:fragment="pathFilenamePreviewFragment">
-    <code id="rule-form-path-filename-preview" th:text="${pathFilenamePreview}">emploi/{employeur}</code>
+<th:block th:fragment="fileNameByTypeFragment">
+    <sl:accordion type="multiple" id="rule-form-filename-by-type">
+        <sl:accordion-item open>
+            <sl:accordion-trigger>
+                <span th:text="#{inbox_rule_filename_default_label}">Par défaut</span><span th:text="#{inbox_rule_label_slug_separator}">:</span>
+                <code id="rule-form-filename-default-preview" th:text="${defaultFileNamePreview}">divers/eau/{date}_eau</code>
+            </sl:accordion-trigger>
+            <sl:accordion-content>
+                <sl:field th:attr="for='rule-form-filename-default'">
+                    <input class="input" type="text" name="fileName" th:value="${fileName}"
+                           id="rule-form-filename-default"
+                           th:attr="placeholder='{date}_{type}', aria-invalid=${fileNameTokenError} ? 'true' : null"/>
+                    <sl:field-description th:text="#{inbox_rule_filename_default_description}">Sans valeur, le modèle par défaut {date}_{type} s'applique...</sl:field-description>
+                    <div th:if="${fileNameTokenError}" class="field-error"
+                         th:text="#{inbox_rule_unknown_tokens(${#strings.listJoin(unknownTokens, ', ')})}">message</div>
+                </sl:field>
+            </sl:accordion-content>
+        </sl:accordion-item>
+        <sl:accordion-item th:each="typeId : ${selectedTypeIds}" th:if="${#lists.size(selectedTypeIds) >= 2}"
+                           th:attr="open=${fileNameByType.get(typeId) != null and !fileNameByType.get(typeId).isBlank()} ? true : null">
+            <sl:accordion-trigger>
+                <span th:text="#{inbox_rule_filename_for_type_label(${typeNameById.get(typeId)})}">Nom de fichier pour Facture</span><span th:text="#{inbox_rule_label_slug_separator}">:</span>
+                <code th:id="'rule-form-filename-by-type-preview-' + ${typeId}"
+                      th:text="${fileNameByTypePreview.get(typeId)}">divers/acme/{emetteur}</code>
+            </sl:accordion-trigger>
+            <sl:accordion-content>
+                <sl:field th:attr="for='rule-form-filename-by-type-' + ${typeId}">
+                    <input class="input" type="text" name="fileNameByTypeValues" th:value="${fileNameByType.get(typeId)}"
+                           th:id="'rule-form-filename-by-type-' + ${typeId}"
+                           th:attr="placeholder=${fileName != null and !fileName.isEmpty()} ? ${fileName} : '{date}_{type}', aria-invalid=${fileNameByTypeErrors.containsKey(typeId)} ? 'true' : null"/>
+                    <input type="hidden" name="fileNameByTypeIds" th:value="${typeId}"/>
+                    <div th:if="${fileNameByTypeErrors.containsKey(typeId)}" class="field-error"
+                         th:text="#{inbox_rule_unknown_tokens(${#strings.listJoin(fileNameByTypeErrors.get(typeId), ', ')})}">message</div>
+                </sl:field>
+            </sl:accordion-content>
+        </sl:accordion-item>
+    </sl:accordion>
+</th:block>
+
+<!--/*
+  Pure hx-swap-oob broadcast for .naming-section's delegated hx-get (see comment near the top of
+  this file): every preview <code> currently on screen is re-rendered here and swapped into place
+  by id, regardless of which field's "input" event triggered the request - path and the default
+  fileName both affect every row's preview, so recomputing everything is simpler than tracking
+  which field invalidates which other one. Nothing here is a primary hx-target (the triggering
+  element uses hx-swap="none"); only the ids matter.
+*/-->
+<th:block th:fragment="namingPreviewFragment">
+    <code id="rule-form-path-preview" th:text="${pathPreview}" hx-swap-oob="true">divers/eau</code>
+    <code id="rule-form-filename-default-preview" th:text="${defaultFileNamePreview}" hx-swap-oob="true">divers/eau/{date}_eau</code>
+    <code th:each="entry : ${fileNameByTypePreview}" th:id="'rule-form-filename-by-type-preview-' + ${entry.key}"
+          th:text="${entry.value}" hx-swap-oob="true">divers/acme/{emetteur}</code>
 </th:block>
 </body>
 </html>

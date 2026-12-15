@@ -32,6 +32,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -202,6 +203,62 @@ class ArchivingServiceTest {
     String archivedPath = archivingService.validate("facture.pdf", "sha-1");
 
     assertThat(archivedPath).isEqualTo("divers/eau/2026/03/05/2026-03-05_facture.pdf");
+  }
+
+  @Test
+  void usesTheOverrideFileNameForTheSelectedTypeWhenTheRuleHasOne() throws IOException {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(
+                new Type("facture", "Facture", List.of("facture"), true),
+                new Type("contrat", "Contrat", List.of("contrat"), true)),
+            List.of(
+                new Rule(
+                    "acme",
+                    "Acme",
+                    List.of("facture", "contrat"),
+                    new ContainsExpression(List.of(List.of("acme"))),
+                    "divers/acme",
+                    "{date}_{type}",
+                    Map.of("facture", "{date}_facture-override"),
+                    null,
+                    List.of(),
+                    true))));
+    writeInboxFile("facture.pdf");
+    saveChosenDate("sha-1", "facture.pdf", textOf("Facture Acme du mois"), LocalDate.of(2026, 10, 15));
+
+    String archivedPath = archivingService.validate("facture.pdf", "sha-1");
+
+    assertThat(archivedPath).isEqualTo("divers/acme/2026-10-15_facture-override.pdf");
+  }
+
+  @Test
+  void fallsBackToTheRulesFileNameWhenNoOverrideMatchesTheSelectedType() throws IOException {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(
+                new Type("facture", "Facture", List.of("facture"), true),
+                new Type("contrat", "Contrat", List.of("contrat"), true)),
+            List.of(
+                new Rule(
+                    "acme",
+                    "Acme",
+                    List.of("facture", "contrat"),
+                    new ContainsExpression(List.of(List.of("acme"))),
+                    "divers/acme",
+                    "{date}_{type}",
+                    Map.of("facture", "{date}_facture-override"),
+                    null,
+                    List.of(),
+                    true))));
+    writeInboxFile("contrat.pdf");
+    saveChosenDate("sha-1", "contrat.pdf", textOf("Contrat Acme du mois"), LocalDate.of(2026, 10, 15));
+
+    String archivedPath = archivingService.validate("contrat.pdf", "sha-1");
+
+    assertThat(archivedPath).isEqualTo("divers/acme/2026-10-15_contrat.pdf");
   }
 
   @Test

@@ -9,6 +9,7 @@ import be.lafargue.paperwork.core.naming.TemplateVariables;
 import jakarta.validation.Valid;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -63,7 +64,7 @@ public class RuleController {
   public String createForm(
       @RequestParam(required = false) String returnUrl, @RequestParam(required = false) String forSha256, Model model) {
     model.addAttribute("ruleForm", new RuleForm("", List.of(), ""));
-    addContainsFields(model, "", "", false, "", "", null);
+    addContainsFields(model, "", List.of(), "", false, "", Map.of(), "", null);
     addFormContext(model, null, null, ReturnUrl.resolve(returnUrl, "/rules"), forSha256);
     return "web/rules/form";
   }
@@ -79,9 +80,11 @@ public class RuleController {
     addContainsFields(
         model,
         current.path(),
+        current.typeIds(),
         current.contains() != null ? String.join(", ", current.contains().flattenedTexts()) : "",
         current.contains() != null && current.contains().isAnyOfSingleTexts(),
         current.fileName(),
+        current.fileNameByType(),
         current.preferredDateLabel(),
         current.requestedCategories());
     addFormContext(model, id, current.name(), ReturnUrl.resolve(returnUrl, "/rules"), forSha256);
@@ -95,40 +98,56 @@ public class RuleController {
       @RequestParam(required = false) String contains,
       @RequestParam(defaultValue = "all") String containsMode,
       @RequestParam(required = false) String fileName,
+      @RequestParam(required = false) List<String> fileNameByTypeIds,
+      @RequestParam(required = false) List<String> fileNameByTypeValues,
       @RequestParam(required = false) String preferredDateLabel,
       @RequestParam(required = false) List<String> requestedCategoryIds,
       @RequestParam(required = false) String returnUrl,
       @RequestParam(required = false) String forSha256,
       Model model) {
     String resolvedReturnUrl = ReturnUrl.resolve(returnUrl, "/rules");
+    Map<String, String> fileNameByType = fileNameByTypeOf(ruleForm.typeIds(), fileNameByTypeIds, fileNameByTypeValues);
     if (bindingResult.hasErrors()) {
-      addContainsFields(model, ruleForm.path(), contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedCategoryIds);
+      addContainsFields(
+          model, ruleForm.path(), ruleForm.typeIds(), contains, "any".equals(containsMode), fileName, fileNameByType, preferredDateLabel, requestedCategoryIds);
       addFormContext(model, null, null, resolvedReturnUrl, forSha256);
       return "web/rules/form";
     }
     List<String> unknownTokens = unknownTemplateTokens(ruleForm.path(), fileName, requestedCategoryIds);
-    if (!unknownTokens.isEmpty()) {
-      addContainsFields(model, ruleForm.path(), contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedCategoryIds);
+    Map<String, List<String>> unknownByType = unknownFileNameByTypeTokens(fileNameByType, requestedCategoryIds);
+    if (!unknownTokens.isEmpty() || !unknownByType.isEmpty()) {
+      addContainsFields(
+          model, ruleForm.path(), ruleForm.typeIds(), contains, "any".equals(containsMode), fileName, fileNameByType, preferredDateLabel, requestedCategoryIds);
       addFormContext(model, null, null, resolvedReturnUrl, forSha256);
-      addUnknownTokenErrors(model, ruleForm.path(), fileName, unknownTokens);
+      addUnknownTokenErrors(model, ruleForm.path(), fileName, unknownTokens, unknownByType);
       return "web/rules/form";
     }
     try {
       String createdId =
           definitions.createRule(
-              ruleForm.name(), ruleForm.typeIds(), contains, "any".equals(containsMode), ruleForm.path(), fileName, preferredDateLabel, requestedCategoryIds);
+              ruleForm.name(),
+              ruleForm.typeIds(),
+              contains,
+              "any".equals(containsMode),
+              ruleForm.path(),
+              fileName,
+              fileNameByType,
+              preferredDateLabel,
+              requestedCategoryIds);
       if (forSha256 != null) {
         reviewService.chooseRule(forSha256, createdId);
       }
     } catch (IllegalArgumentException e) {
       model.addAttribute("formError", e.getMessage());
-      addContainsFields(model, ruleForm.path(), contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedCategoryIds);
+      addContainsFields(
+          model, ruleForm.path(), ruleForm.typeIds(), contains, "any".equals(containsMode), fileName, fileNameByType, preferredDateLabel, requestedCategoryIds);
       addFormContext(model, null, null, resolvedReturnUrl, forSha256);
       return "web/rules/form";
     } catch (IOException e) {
       log.warn("Could not save the new rule", e);
       model.addAttribute("formError", "Could not save the rule, please try again.");
-      addContainsFields(model, ruleForm.path(), contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedCategoryIds);
+      addContainsFields(
+          model, ruleForm.path(), ruleForm.typeIds(), contains, "any".equals(containsMode), fileName, fileNameByType, preferredDateLabel, requestedCategoryIds);
       addFormContext(model, null, null, resolvedReturnUrl, forSha256);
       return "web/rules/form";
     }
@@ -139,10 +158,19 @@ public class RuleController {
   public String validateCreate(
       @Valid @ModelAttribute("ruleForm") RuleForm ruleForm,
       BindingResult bindingResult,
+      @RequestParam(required = false) String contains,
+      @RequestParam(defaultValue = "all") String containsMode,
+      @RequestParam(required = false) String fileName,
+      @RequestParam(required = false) List<String> fileNameByTypeIds,
+      @RequestParam(required = false) List<String> fileNameByTypeValues,
+      @RequestParam(required = false) String preferredDateLabel,
+      @RequestParam(required = false) List<String> requestedCategoryIds,
       @RequestParam(required = false) String returnUrl,
       @RequestParam(required = false) String forSha256,
       Model model) {
-    addContainsFields(model, ruleForm.path(), "", false, "", "", null);
+    Map<String, String> fileNameByType = fileNameByTypeOf(ruleForm.typeIds(), fileNameByTypeIds, fileNameByTypeValues);
+    addContainsFields(
+        model, ruleForm.path(), ruleForm.typeIds(), contains, "any".equals(containsMode), fileName, fileNameByType, preferredDateLabel, requestedCategoryIds);
     addFormContext(model, null, null, ReturnUrl.resolve(returnUrl, "/rules"), forSha256);
     return "web/rules/form :: ruleFormFragment";
   }
@@ -155,39 +183,56 @@ public class RuleController {
       @RequestParam(required = false) String contains,
       @RequestParam(defaultValue = "all") String containsMode,
       @RequestParam(required = false) String fileName,
+      @RequestParam(required = false) List<String> fileNameByTypeIds,
+      @RequestParam(required = false) List<String> fileNameByTypeValues,
       @RequestParam(required = false) String preferredDateLabel,
       @RequestParam(required = false) List<String> requestedCategoryIds,
       @RequestParam(required = false) String returnUrl,
       @RequestParam(required = false) String forSha256,
       Model model) {
     String resolvedReturnUrl = ReturnUrl.resolve(returnUrl, "/rules");
+    Map<String, String> fileNameByType = fileNameByTypeOf(ruleForm.typeIds(), fileNameByTypeIds, fileNameByTypeValues);
     if (bindingResult.hasErrors()) {
-      addContainsFields(model, ruleForm.path(), contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedCategoryIds);
+      addContainsFields(
+          model, ruleForm.path(), ruleForm.typeIds(), contains, "any".equals(containsMode), fileName, fileNameByType, preferredDateLabel, requestedCategoryIds);
       addFormContext(model, id, ruleOf(id).name(), resolvedReturnUrl, forSha256);
       return "web/rules/form";
     }
     List<String> unknownTokens = unknownTemplateTokens(ruleForm.path(), fileName, requestedCategoryIds);
-    if (!unknownTokens.isEmpty()) {
-      addContainsFields(model, ruleForm.path(), contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedCategoryIds);
+    Map<String, List<String>> unknownByType = unknownFileNameByTypeTokens(fileNameByType, requestedCategoryIds);
+    if (!unknownTokens.isEmpty() || !unknownByType.isEmpty()) {
+      addContainsFields(
+          model, ruleForm.path(), ruleForm.typeIds(), contains, "any".equals(containsMode), fileName, fileNameByType, preferredDateLabel, requestedCategoryIds);
       addFormContext(model, id, ruleOf(id).name(), resolvedReturnUrl, forSha256);
-      addUnknownTokenErrors(model, ruleForm.path(), fileName, unknownTokens);
+      addUnknownTokenErrors(model, ruleForm.path(), fileName, unknownTokens, unknownByType);
       return "web/rules/form";
     }
     try {
       definitions.updateRule(
-          id, ruleForm.name(), ruleForm.typeIds(), contains, "any".equals(containsMode), ruleForm.path(), fileName, preferredDateLabel, requestedCategoryIds);
+          id,
+          ruleForm.name(),
+          ruleForm.typeIds(),
+          contains,
+          "any".equals(containsMode),
+          ruleForm.path(),
+          fileName,
+          fileNameByType,
+          preferredDateLabel,
+          requestedCategoryIds);
       if (forSha256 != null) {
         reviewService.chooseRule(forSha256, id);
       }
     } catch (IllegalArgumentException e) {
       model.addAttribute("formError", e.getMessage());
-      addContainsFields(model, ruleForm.path(), contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedCategoryIds);
+      addContainsFields(
+          model, ruleForm.path(), ruleForm.typeIds(), contains, "any".equals(containsMode), fileName, fileNameByType, preferredDateLabel, requestedCategoryIds);
       addFormContext(model, id, ruleOf(id).name(), resolvedReturnUrl, forSha256);
       return "web/rules/form";
     } catch (IOException e) {
       log.warn("Could not update the rule {}", id, e);
       model.addAttribute("formError", "Could not save the rule, please try again.");
-      addContainsFields(model, ruleForm.path(), contains, "any".equals(containsMode), fileName, preferredDateLabel, requestedCategoryIds);
+      addContainsFields(
+          model, ruleForm.path(), ruleForm.typeIds(), contains, "any".equals(containsMode), fileName, fileNameByType, preferredDateLabel, requestedCategoryIds);
       addFormContext(model, id, ruleOf(id).name(), resolvedReturnUrl, forSha256);
       return "web/rules/form";
     }
@@ -199,10 +244,19 @@ public class RuleController {
       @PathVariable String id,
       @Valid @ModelAttribute("ruleForm") RuleForm ruleForm,
       BindingResult bindingResult,
+      @RequestParam(required = false) String contains,
+      @RequestParam(defaultValue = "all") String containsMode,
+      @RequestParam(required = false) String fileName,
+      @RequestParam(required = false) List<String> fileNameByTypeIds,
+      @RequestParam(required = false) List<String> fileNameByTypeValues,
+      @RequestParam(required = false) String preferredDateLabel,
+      @RequestParam(required = false) List<String> requestedCategoryIds,
       @RequestParam(required = false) String returnUrl,
       @RequestParam(required = false) String forSha256,
       Model model) {
-    addContainsFields(model, ruleForm.path(), "", false, "", "", null);
+    Map<String, String> fileNameByType = fileNameByTypeOf(ruleForm.typeIds(), fileNameByTypeIds, fileNameByTypeValues);
+    addContainsFields(
+        model, ruleForm.path(), ruleForm.typeIds(), contains, "any".equals(containsMode), fileName, fileNameByType, preferredDateLabel, requestedCategoryIds);
     addFormContext(model, id, ruleOf(id).name(), ReturnUrl.resolve(returnUrl, "/rules"), forSha256);
     return "web/rules/form :: ruleFormFragment";
   }
@@ -214,12 +268,51 @@ public class RuleController {
     return "web/rules/fields :: categoryTokensFragment";
   }
 
-  /** Live preview of the slugified path/filename (hx-get from the path/fileName inputs, mirrors categoryTokensFragment above). */
-  @GetMapping("/rules/path-filename-preview")
-  public String pathFilenamePreviewFragment(
-      @RequestParam(required = false) String path, @RequestParam(required = false) String fileName, Model model) {
-    model.addAttribute("pathFilenamePreview", pathFilenamePreview(path, fileName));
-    return "web/rules/fields :: pathFilenamePreviewFragment";
+  /**
+   * Live preview of every naming field at once (hx-get delegated to the whole {@code
+   * .naming-section}, triggered by an {@code input}/{@code change} bubbling from path, the default
+   * fileName, or any per-type row - see fields.html's comment on {@code .naming-section}). The
+   * response is pure {@code hx-swap-oob} content: nothing is ever swapped into an {@code <input>}
+   * (which would drop the user's caret/focus while typing), only the small {@code <code>} preview
+   * elements. Path and the default fileName both affect every row's preview (a type override falls
+   * back to the default, §4.2), so a single broadcast is simpler than tracking which field affects
+   * which other one.
+   */
+  @GetMapping("/rules/naming-preview")
+  public String namingPreviewFragment(
+      @RequestParam(required = false) String path,
+      @RequestParam(required = false) String fileName,
+      @RequestParam(required = false) List<String> fileNameByTypeIds,
+      @RequestParam(required = false) List<String> fileNameByTypeValues,
+      Model model) {
+    List<String> ids = fileNameByTypeIds == null ? List.of() : fileNameByTypeIds;
+    Map<String, String> fileNameByType = fileNameByTypeOf(ids, fileNameByTypeIds, fileNameByTypeValues);
+    model.addAttribute("pathPreview", pathPreview(path));
+    model.addAttribute("defaultFileNamePreview", combinedPreview(path, effectivePattern(fileName, null)));
+    model.addAttribute("fileNameByTypePreview", rowPreviews(path, fileName, ids, fileNameByType));
+    return "web/rules/fields :: namingPreviewFragment";
+  }
+
+  /** Regenerates one override row per currently selected type (hx-get from the typeIds combobox's "change"), keeping what was already typed for a type that stays selected. */
+  @GetMapping("/rules/file-name-by-type")
+  public String fileNameByTypeFragment(
+      @RequestParam(required = false) List<String> typeIds,
+      @RequestParam(required = false) String path,
+      @RequestParam(required = false) String fileName,
+      @RequestParam(required = false) List<String> fileNameByTypeIds,
+      @RequestParam(required = false) List<String> fileNameByTypeValues,
+      Model model) {
+    List<String> selectedTypeIds = typeIds == null ? List.of() : typeIds;
+    Map<String, String> fileNameByType = fileNameByTypeOf(selectedTypeIds, fileNameByTypeIds, fileNameByTypeValues);
+    model.addAttribute("selectedTypeIds", selectedTypeIds);
+    model.addAttribute("typeNameById", typeNameById());
+    model.addAttribute("fileName", fileName);
+    model.addAttribute("defaultFileNamePreview", combinedPreview(path, effectivePattern(fileName, null)));
+    model.addAttribute("fileNameByType", fileNameByType);
+    model.addAttribute("fileNameByTypePreview", rowPreviews(path, fileName, selectedTypeIds, fileNameByType));
+    model.addAttribute("fileNameTokenError", false);
+    model.addAttribute("fileNameByTypeErrors", Map.of());
+    return "web/rules/fields :: fileNameByTypeFragment";
   }
 
   @PostMapping("/rules/{id}/active")
@@ -277,40 +370,121 @@ public class RuleController {
   private void addContainsFields(
       Model model,
       String path,
+      List<String> typeIds,
       String containsText,
       boolean containsMatchAny,
       String fileName,
+      Map<String, String> fileNameByType,
       String preferredDateLabel,
       List<String> requestedCategoryIds) {
     model.addAttribute("containsText", containsText);
     model.addAttribute("containsMatchAny", containsMatchAny);
     model.addAttribute("fileName", fileName);
+    model.addAttribute("fileNameByType", fileNameByType == null ? Map.of() : fileNameByType);
+    model.addAttribute("fileNameByTypeErrors", Map.of());
+    model.addAttribute("typeNameById", typeNameById());
     model.addAttribute("preferredDateLabel", preferredDateLabel);
     model.addAttribute("requestedCategoryIds", requestedCategoryIds);
     model.addAttribute("categoryTokens", categoryTokens(requestedCategoryIds));
     model.addAttribute("unknownTokens", List.of());
     model.addAttribute("pathTokenError", false);
     model.addAttribute("fileNameTokenError", false);
-    model.addAttribute("pathFilenamePreview", pathFilenamePreview(path, fileName));
+    model.addAttribute("pathPreview", pathPreview(path));
+    model.addAttribute("defaultFileNamePreview", combinedPreview(path, effectivePattern(fileName, null)));
+    model.addAttribute(
+        "fileNameByTypePreview",
+        rowPreviews(path, fileName, typeIds == null ? List.of() : typeIds, fileNameByType == null ? Map.of() : fileNameByType));
   }
 
   /**
-   * What a rule's path/filename becomes once slugified, with no document's tag values known yet
-   * - every {@code {token}} is left bracketed, only the rule's own fixed text is normalized
-   * (analyse-fonctionnelle.md 4.1), shown next to the raw template on the rule's own screens.
+   * What a rule's path becomes once slugified, with no document's tag values known yet - every
+   * {@code {token}} is left bracketed, only the rule's own fixed text is normalized
+   * (analyse-fonctionnelle.md 4.1).
    */
-  private static String pathFilenamePreview(String path, String fileName) {
-    String pathPart = path == null || path.isBlank() ? "" : PathTemplate.resolve(path, Map.of());
-    String fileNamePart =
-        fileName == null || fileName.isBlank() ? "{date}_{type}" : PathTemplate.resolveFileName(fileName, Map.of());
+  private static String pathPreview(String path) {
+    return path == null || path.isBlank() ? "" : PathTemplate.resolve(path, Map.of());
+  }
+
+  /**
+   * The file name cascade (mirrors {@link be.lafargue.paperwork.core.definitions.Rule#fileNamePatternFor},
+   * but applied to draft text before a Rule exists): this type's own override when non-blank,
+   * otherwise the default fileName being typed, otherwise {@code null} - the caller then falls
+   * back to the {@code {date}_{type}} placeholder text (see {@link #resolvedFileNamePreview}).
+   */
+  private static String effectivePattern(String rowValue, String defaultFileName) {
+    if (rowValue != null && !rowValue.isBlank()) {
+      return rowValue;
+    }
+    return defaultFileName != null && !defaultFileName.isBlank() ? defaultFileName : null;
+  }
+
+  private static String resolvedFileNamePreview(String pattern) {
+    return pattern == null ? "{date}_{type}" : PathTemplate.resolveFileName(pattern, Map.of());
+  }
+
+  /** {@link #pathPreview} and {@link #resolvedFileNamePreview} joined, the full archived path a row would preview. */
+  private static String combinedPreview(String path, String pattern) {
+    String pathPart = pathPreview(path);
+    String fileNamePart = resolvedFileNamePreview(pattern);
     return pathPart.isBlank() ? fileNamePart : pathPart + "/" + fileNamePart;
   }
 
+  /** {@link #combinedPreview} for every currently selected type, falling back to {@code defaultFileName} per {@link #effectivePattern}. */
+  private static Map<String, String> rowPreviews(
+      String path, String defaultFileName, List<String> selectedTypeIds, Map<String, String> fileNameByType) {
+    Map<String, String> previews = new LinkedHashMap<>();
+    for (String typeId : selectedTypeIds) {
+      previews.put(typeId, combinedPreview(path, effectivePattern(fileNameByType.get(typeId), defaultFileName)));
+    }
+    return previews;
+  }
+
+  /** {@code Type.id -> Type.name}, for the per-type override rows' labels (web/rules/fields.html). */
+  private Map<String, String> typeNameById() {
+    return definitions.allTypes().stream().collect(Collectors.toMap(Type::id, Type::name));
+  }
+
+  /** Reconstructs typeId -> template from the two parallel lists posted by the per-type override rows, dropping blank values or types no longer selected. */
+  private static Map<String, String> fileNameByTypeOf(List<String> typeIds, List<String> ids, List<String> values) {
+    if (ids == null || values == null || typeIds == null) {
+      return Map.of();
+    }
+    Map<String, String> result = new LinkedHashMap<>();
+    for (int i = 0; i < ids.size() && i < values.size(); i++) {
+      String typeId = ids.get(i);
+      String value = values.get(i);
+      if (value != null && !value.isBlank() && typeIds.contains(typeId)) {
+        result.put(typeId, value);
+      }
+    }
+    return result;
+  }
+
   /** Overrides the defaults set by {@link #addContainsFields} once an unknown-token error was found at save time. */
-  private void addUnknownTokenErrors(Model model, String path, String fileName, List<String> unknownTokens) {
+  private void addUnknownTokenErrors(
+      Model model, String path, String fileName, List<String> unknownTokens, Map<String, List<String>> unknownByType) {
     model.addAttribute("unknownTokens", unknownTokens.stream().map(token -> "{" + token + "}").toList());
     model.addAttribute("pathTokenError", containsAnyToken(path, unknownTokens));
     model.addAttribute("fileNameTokenError", fileName != null && containsAnyToken(fileName, unknownTokens));
+    model.addAttribute(
+        "fileNameByTypeErrors",
+        unknownByType.entrySet().stream()
+            .collect(Collectors.toMap(Map.Entry::getKey, e -> e.getValue().stream().map(t -> "{" + t + "}").toList())));
+  }
+
+  /** Same validation as {@link #unknownTemplateTokens}, per entry of fileNameByType - so each override row can show its own tokens. */
+  private Map<String, List<String>> unknownFileNameByTypeTokens(Map<String, String> fileNameByType, List<String> requestedCategoryIds) {
+    List<String> knownCategorySlugs = categorySlugs(requestedCategoryIds);
+    Map<String, List<String>> result = new LinkedHashMap<>();
+    fileNameByType.forEach(
+        (typeId, pattern) -> {
+          List<String> unknown = new ArrayList<>();
+          collectUnknownTokens(unknown, pattern, knownCategorySlugs);
+          if (!unknown.isEmpty()) {
+            result.put(typeId, unknown);
+          }
+        });
+    return result;
   }
 
   /** {@code {slug}} for each requested category, in the order chosen, for the path/filename description. */
@@ -365,7 +539,7 @@ public class RuleController {
     model.addAttribute("rows", rows);
     model.addAttribute("types", definitions.allTypes());
     model.addAttribute("categories", definitions.allCategories());
-    model.addAttribute("typeNameById", definitions.allTypes().stream().collect(Collectors.toMap(Type::id, Type::name)));
+    model.addAttribute("typeNameById", typeNameById());
     model.addAttribute("ruleCountsInInbox", ruleCountsInInbox);
     model.addAttribute(
         "pathFilenamePreviewById",
@@ -373,7 +547,7 @@ public class RuleController {
             .collect(
                 Collectors.toMap(
                     item -> item.definition().id(),
-                    item -> pathFilenamePreview(item.definition().path(), item.definition().fileName()))));
+                    item -> combinedPreview(item.definition().path(), effectivePattern(item.definition().fileName(), null)))));
     model.addAttribute("status", status);
     model.addAttribute("neverUsed", neverUsed);
     model.addAttribute("inInbox", inInbox);

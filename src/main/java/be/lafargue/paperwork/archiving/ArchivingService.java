@@ -147,10 +147,12 @@ public class ArchivingService {
             : Optional.empty();
 
     String folder = selectedRule.map(rule -> PathTemplate.resolve(rule.path(), values)).orElseGet(properties::fallbackPath);
+    Optional<String> selectedTypeId =
+        typeName != null ? definitionsStore.current().typeByName(typeName).map(Type::id) : Optional.empty();
     String baseName =
         selectedRule
-            .map(Rule::fileName)
-            .map(fileName -> PathTemplate.resolveFileName(fileName, values))
+            .map(rule -> selectedTypeId.map(rule::fileNamePatternFor).orElseGet(rule::fileName))
+            .map(pattern -> PathTemplate.resolveFileName(pattern, values))
             .orElseGet(() -> NameTemplate.defaultName(date, typeName));
     return new Target(folder, baseName, extension);
   }
