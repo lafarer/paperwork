@@ -70,10 +70,6 @@
 
         <form method="post" th:id="|duplicate-rule-${idPrefix}-${rowIndex}|"
               th:action="@{'/rules/' + ${item.definition().id()} + '/duplicate'}">
-            <input type="hidden" name="status" th:value="${status}"/>
-            <input type="hidden" name="neverUsed" th:value="${neverUsed}"/>
-            <input type="hidden" name="inInbox" th:value="${inInbox}"/>
-            <input type="hidden" name="view" th:value="${view}"/>
         </form>
 
         <sl:dropdown-menu th:id="|rule-actions-${idPrefix}-${rowIndex}|">

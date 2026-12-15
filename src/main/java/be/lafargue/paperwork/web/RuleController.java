@@ -334,20 +334,14 @@ public class RuleController {
   }
 
   @PostMapping("/rules/{id}/duplicate")
-  public String duplicate(
-      @PathVariable String id,
-      @RequestParam(defaultValue = "all") String status,
-      @RequestParam(defaultValue = "false") boolean neverUsed,
-      @RequestParam(defaultValue = "false") boolean inInbox,
-      @RequestParam(defaultValue = "table") String view,
-      Model model) {
+  public String duplicate(@PathVariable String id) {
     try {
-      definitions.duplicateRule(id);
+      String copyId = definitions.duplicateRule(id);
+      return "redirect:/rules/" + copyId + "/edit?returnUrl=/rules";
     } catch (IOException e) {
       log.warn("Could not duplicate rule {}", id, e);
+      return "redirect:/rules";
     }
-    addRows(model, status, neverUsed, inInbox, view);
-    return "web/rules/list";
   }
 
   @PostMapping("/rules/{id}/delete")
