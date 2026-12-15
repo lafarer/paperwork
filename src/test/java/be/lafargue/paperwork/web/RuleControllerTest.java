@@ -53,6 +53,35 @@ class RuleControllerTest {
   }
 
   @Test
+  void listsPathAndFileNameForTheDefaultAndEachTypeOverride() throws Exception {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(new Type("facture", "Facture", List.of("facture"), true), new Type("paie", "Fiche de paie", List.of("paie"), true)),
+            List.of(
+                new Rule(
+                    "acme",
+                    "Acme",
+                    List.of("facture", "paie"),
+                    new ContainsExpression(List.of(List.of("acme"))),
+                    "divers/acme",
+                    "{date}_{type}",
+                    Map.of("paie", "{date}_Fiche-De-Paie"),
+                    null,
+                    List.of(),
+                    true))));
+
+    mockMvc
+        .perform(get("/rules"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("Nom de fichier par défaut")))
+        .andExpect(content().string(containsString("divers/acme/{date}_{type}")))
+        .andExpect(content().string(containsString("Nom de fichier pour Fiche de paie")))
+        .andExpect(content().string(containsString("divers/acme/{date}_Fiche-De-Paie")))
+        .andExpect(content().string(containsString("divers/acme/{date}_fiche-de-paie")));
+  }
+
+  @Test
   void createsANewRule() throws Exception {
     mockMvc
         .perform(

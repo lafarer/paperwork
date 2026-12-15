@@ -559,6 +559,20 @@ public class RuleController {
                 Collectors.toMap(
                     item -> item.definition().id(),
                     item -> combinedPreview(item.definition().path(), effectivePattern(item.definition().fileName(), null)))));
+    model.addAttribute(
+        "fileNameByTypePreviewById",
+        rows.stream()
+            .collect(
+                Collectors.toMap(
+                    item -> item.definition().id(),
+                    item ->
+                        item.definition().fileNameByType().entrySet().stream()
+                            .collect(
+                                Collectors.toMap(
+                                    Map.Entry::getKey,
+                                    entry -> combinedPreview(item.definition().path(), entry.getValue()),
+                                    (a, b) -> a,
+                                    LinkedHashMap::new)))));
     model.addAttribute("status", status);
     model.addAttribute("neverUsed", neverUsed);
     model.addAttribute("inInbox", inInbox);

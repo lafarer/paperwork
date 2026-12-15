@@ -16,14 +16,7 @@
                                       ><span th:text="${typeNameById.get(typeId)}">Facture</span><span th:unless="${iter.last}">, </span></th:block>
                         </span>
                     </div>
-                    <div>
-                        <span th:text="#{inbox_rule_path_filename_label} + ':'">Chemin / Nom de fichier:</span>
-                        <span th:text="${item.definition().path()} + '/' + ${item.definition().fileName() != null ? item.definition().fileName() : '{date}_{type}'}">divers/eau/{date}_eau</span>
-                    </div>
-                    <div class="definition-path-preview">
-                        <sl:icon name="arrow-right" size="14"/>
-                        <span th:text="${pathFilenamePreviewById.get(item.definition().id())}">divers/eau/{date}_eau</span>
-                    </div>
+                    <th:block th:insert="~{::pathFilenameRows(item=${item})}"></th:block>
                     <div class="definition-card-meta">
                         <span class="definition-card-meta-item">
                             <sl:icon name="calendar" size="16"/>
@@ -57,6 +50,27 @@
             </sl:item-actions>
         </sl:item>
     </sl:item-group>
+
+    <th:block th:fragment="pathFilenameRows(item)">
+        <div>
+            <span th:text="#{inbox_rule_filename_default_label} + ':'">Nom de fichier par défaut:</span>
+            <span th:text="${item.definition().path()} + '/' + ${item.definition().fileName() != null ? item.definition().fileName() : '{date}_{type}'}">divers/eau/{date}_eau</span>
+        </div>
+        <div class="definition-path-preview">
+            <sl:icon name="arrow-right" size="14"/>
+            <span th:text="${pathFilenamePreviewById.get(item.definition().id())}">divers/eau/{date}_eau</span>
+        </div>
+        <th:block th:each="entry : ${item.definition().fileNameByType()}">
+            <div>
+                <span th:text="#{inbox_rule_filename_for_type_label(${typeNameById.get(entry.key)})} + ':'">Nom de fichier pour Facture:</span>
+                <span th:text="${item.definition().path()} + '/' + ${entry.value}">divers/acme/{emetteur}</span>
+            </div>
+            <div class="definition-path-preview">
+                <sl:icon name="arrow-right" size="14"/>
+                <span th:text="${fileNameByTypePreviewById.get(item.definition().id()).get(entry.key)}">divers/acme/jean-dupont</span>
+            </div>
+        </th:block>
+    </th:block>
 
     <th:block th:fragment="rowActions(item, inboxCount, rowIndex, idPrefix, editHref)">
         <form method="post" th:id="|toggle-active-${idPrefix}-${rowIndex}|"

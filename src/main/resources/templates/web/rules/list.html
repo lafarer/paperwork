@@ -104,13 +104,7 @@
                                     <span th:text="#{definitions_never_used}">Jamais utilisé</span>
                                 </span>
                             </td>
-                            <td data-priority="5">
-                                <div th:text="${item.definition().path()} + '/' + ${item.definition().fileName() != null ? item.definition().fileName() : '{date}_{type}'}">divers/eau/{date}_eau</div>
-                                <div class="definition-path-preview">
-                                    <sl:icon name="arrow-right" size="14"/>
-                                    <span th:text="${pathFilenamePreviewById.get(item.definition().id())}">divers/eau/{date}_eau</span>
-                                </div>
-                            </td>
+                            <td data-priority="5" th:insert="~{web/rules/fragments :: pathFilenameRows(item=${item})}"></td>
                             <td data-priority="6" th:text="${item.lastUsedAtDisplay()}">—</td>
                             <td data-priority="7" th:text="${item.useCount()}">0</td>
                             <td data-priority="8" th:text="${inboxCount}">0</td>
