@@ -333,6 +333,23 @@ public class RuleController {
     return "web/rules/list";
   }
 
+  @PostMapping("/rules/{id}/duplicate")
+  public String duplicate(
+      @PathVariable String id,
+      @RequestParam(defaultValue = "all") String status,
+      @RequestParam(defaultValue = "false") boolean neverUsed,
+      @RequestParam(defaultValue = "false") boolean inInbox,
+      @RequestParam(defaultValue = "table") String view,
+      Model model) {
+    try {
+      definitions.duplicateRule(id);
+    } catch (IOException e) {
+      log.warn("Could not duplicate rule {}", id, e);
+    }
+    addRows(model, status, neverUsed, inInbox, view);
+    return "web/rules/list";
+  }
+
   @PostMapping("/rules/{id}/delete")
   public String delete(
       @PathVariable String id,

@@ -20,7 +20,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 /**
@@ -264,6 +266,45 @@ public class DefinitionManagementService {
             blankToNull(preferredDateLabel),
             requestedCategoryIds == null ? List.of() : requestedCategoryIds,
             existing.active()));
+  }
+
+  /** Returns the generated id of the copy, so the controller can re-render the list with it visible. */
+  public String duplicateRule(String id) throws IOException {
+    Definitions definitions = definitionsStore.current();
+    Rule existing = ruleOf(id);
+    String newId = Ids.fresh();
+    Rule copy =
+        new Rule(
+            newId,
+            freeCopyName(existing.name(), definitions.rules()),
+            existing.typeIds(),
+            existing.contains(),
+            existing.path(),
+            existing.fileName(),
+            existing.fileNameByType(),
+            existing.preferredDateLabel(),
+            existing.requestedCategories(),
+            existing.active());
+    List<Rule> updated = new ArrayList<>(definitions.rules());
+    updated.add(copy);
+    saveRules(definitions, updated);
+    usageStore.recordCreation(newId, Instant.now(clock));
+    return newId;
+  }
+
+  /** {@code "<name> (copie)"}, or {@code "<name> (copie 2)"}... if that is already taken by another rule. */
+  private static String freeCopyName(String name, List<Rule> existingRules) {
+    Set<String> existingNames = existingRules.stream().map(Rule::name).collect(Collectors.toSet());
+    String candidate = name + " (copie)";
+    if (!existingNames.contains(candidate)) {
+      return candidate;
+    }
+    int suffix = 2;
+    do {
+      candidate = name + " (copie " + suffix + ")";
+      suffix++;
+    } while (existingNames.contains(candidate));
+    return candidate;
   }
 
   public void setRuleActive(String id, boolean active) throws IOException {

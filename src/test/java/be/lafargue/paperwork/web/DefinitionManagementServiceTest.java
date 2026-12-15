@@ -279,6 +279,41 @@ class DefinitionManagementServiceTest {
   }
 
   @Test
+  void duplicateRuleCopiesEveryFieldUnderANewIdAndSuffixedName() throws IOException {
+    service.createType("Facture", "facture");
+    String typeId = definitionsStore.current().types().get(0).id();
+    service.createRule("Eau SWDE", List.of(typeId), "swde", false, "divers/eau", "{date}_eau", Map.of(), "Periode du", null);
+    String originalId = definitionsStore.current().rules().get(0).id();
+    service.setRuleActive(originalId, false);
+
+    String copyId = service.duplicateRule(originalId);
+
+    assertThat(copyId).isNotBlank().isNotEqualTo(originalId);
+    Rule copy = definitionsStore.current().ruleById(copyId).orElseThrow();
+    assertThat(copy.name()).isEqualTo("Eau SWDE (copie)");
+    assertThat(copy.typeIds()).containsExactly(typeId);
+    assertThat(copy.path()).isEqualTo("divers/eau");
+    assertThat(copy.fileName()).isEqualTo("{date}_eau");
+    assertThat(copy.preferredDateLabel()).isEqualTo("Periode du");
+    assertThat(copy.active()).isFalse();
+    assertThat(definitionsStore.current().ruleById(originalId)).isPresent();
+    assertThat(usageStore.find(copyId).orElseThrow().createdAt()).isEqualTo(Instant.parse("2026-12-02T10:00:00Z"));
+  }
+
+  @Test
+  void duplicateRuleFindsAFreeNameWhenACopyAlreadyExists() throws IOException {
+    service.createType("Facture", "facture");
+    String typeId = definitionsStore.current().types().get(0).id();
+    service.createRule("Eau SWDE", List.of(typeId), "swde", false, "divers/eau", null, Map.of(), null, null);
+    String originalId = definitionsStore.current().rules().get(0).id();
+    service.duplicateRule(originalId);
+
+    String secondCopyId = service.duplicateRule(originalId);
+
+    assertThat(definitionsStore.current().ruleById(secondCopyId).orElseThrow().name()).isEqualTo("Eau SWDE (copie 2)");
+  }
+
+  @Test
   void createRulePersistsTheFileNameByTypeOverride() throws IOException {
     service.createType("Facture", "facture");
     service.createType("Contrat", "contrat");

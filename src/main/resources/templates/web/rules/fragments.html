@@ -68,6 +68,14 @@
             <input type="hidden" name="view" th:value="${view}"/>
         </form>
 
+        <form method="post" th:id="|duplicate-rule-${idPrefix}-${rowIndex}|"
+              th:action="@{'/rules/' + ${item.definition().id()} + '/duplicate'}">
+            <input type="hidden" name="status" th:value="${status}"/>
+            <input type="hidden" name="neverUsed" th:value="${neverUsed}"/>
+            <input type="hidden" name="inInbox" th:value="${inInbox}"/>
+            <input type="hidden" name="view" th:value="${view}"/>
+        </form>
+
         <sl:dropdown-menu th:id="|rule-actions-${idPrefix}-${rowIndex}|">
             <sl:dropdown-menu-trigger variant="ghost" size="icon-sm"
                                        th:attr="aria-label=#{definitions_action_more}, title=#{definitions_action_more}">
@@ -81,6 +89,8 @@
                                         th:text="#{definitions_action_view_in_inbox}">Voir dans l'inbox</sl:dropdown-menu-item>
                 <sl:dropdown-menu-item type="submit" th:attr="form=|toggle-active-${idPrefix}-${rowIndex}|"
                                         th:text="${item.definition().active()} ? #{definitions_action_deactivate} : #{definitions_action_reactivate}">Désactiver</sl:dropdown-menu-item>
+                <sl:dropdown-menu-item type="submit" th:attr="form=|duplicate-rule-${idPrefix}-${rowIndex}|"
+                                        th:text="#{definitions_action_duplicate}">Dupliquer</sl:dropdown-menu-item>
                 <sl:dropdown-menu-separator/>
                 <sl:dropdown-menu-item variant="destructive"
                                         th:attr="commandfor=|delete-rule-${idPrefix}-${rowIndex}|, command='show-modal'"

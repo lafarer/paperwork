@@ -386,6 +386,20 @@ class RuleControllerTest {
   }
 
   @Test
+  void duplicatesARule() throws Exception {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(new Type("facture", "Facture", List.of("facture"), true)),
+            List.of(new Rule("eau-swde", "Eau SWDE", List.of("facture"), new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, true))));
+
+    mockMvc.perform(post("/rules/eau-swde/duplicate")).andExpect(status().isOk());
+
+    assertThat(definitionsStore.current().rules()).hasSize(2);
+    assertThat(definitionsStore.current().rules()).anySatisfy(rule -> assertThat(rule.name()).isEqualTo("Eau SWDE (copie)"));
+  }
+
+  @Test
   void deletesARuleDirectlyWithNoCitationCheck() throws Exception {
     definitionsStore.save(
         new Definitions(
