@@ -150,7 +150,7 @@
                     </sl:field>
                 </sl:accordion-content>
             </sl:accordion-item>
-            <sl:accordion-item th:each="typeId : ${ruleForm.typeIds}" th:if="${ruleForm.typeIds.size() >= 2}"
+            <sl:accordion-item th:each="typeId : ${ruleForm.typeIds}"
                                th:attr="open=${fileNameByType.get(typeId) != null and !fileNameByType.get(typeId).isBlank()} ? true : null">
                 <sl:accordion-trigger>
                     <span th:text="#{inbox_rule_filename_for_type_label(${typeNameById.get(typeId)})}">Nom de fichier pour Facture</span><span th:text="#{inbox_rule_label_slug_separator}">:</span>
@@ -210,7 +210,7 @@
                 </sl:field>
             </sl:accordion-content>
         </sl:accordion-item>
-        <sl:accordion-item th:each="typeId : ${selectedTypeIds}" th:if="${#lists.size(selectedTypeIds) >= 2}"
+        <sl:accordion-item th:each="typeId : ${selectedTypeIds}"
                            th:attr="open=${fileNameByType.get(typeId) != null and !fileNameByType.get(typeId).isBlank()} ? true : null">
             <sl:accordion-trigger>
                 <span th:text="#{inbox_rule_filename_for_type_label(${typeNameById.get(typeId)})}">Nom de fichier pour Facture</span><span th:text="#{inbox_rule_label_slug_separator}">:</span>
