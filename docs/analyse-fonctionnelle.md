@@ -138,6 +138,8 @@ Chaque partie d'un nom ou d'un chemin est slugifiée, qu'elle vienne d'un tag, d
 |---|---|
 | `{date}` / `{datum}` | date retenue dans la review (`aaaa-mm-jj`) |
 | `{annee}` / `{year}` / `{jaar}` | année de `{date}` (`aaaa`) |
+| `{annee-1}` / `{year-1}` / `{jaar-1}` | année précédant celle de `{date}` (`aaaa`) |
+| `{annee+1}` / `{year+1}` / `{jaar+1}` | année suivant celle de `{date}` (`aaaa`) |
 | `{mois}` / `{month}` / `{maand}` | mois de `{date}` (`mm`) |
 | `{jour}` / `{day}` / `{dag}` | jour de `{date}` (`jj`) |
 | `{type}` | type retenu |
@@ -146,7 +148,7 @@ Chaque partie d'un nom ou d'un chemin est slugifiée, qu'elle vienne d'un tag, d
 
 Le nom du token est le nom de la catégorie **slugifiée** (voir 4.1) : une catégorie nommée « Émetteur » ou « Véhicule » se référence par `{emetteur}` ou `{vehicule}`, jamais avec la casse ou les accents d'origine, ni avec un caractère diacritique.
 
-Les quatre tokens de date sont les seuls à avoir plusieurs orthographes équivalentes, une par langue de l'application (français, anglais, néerlandais) : une règle peut écrire `{annee}`, `{year}` ou `{jaar}`, au choix, le résultat est identique. Les tokens de catégorie, eux, n'ont qu'une seule orthographe : celle du nom de la catégorie slugifiée, qui vient de l'utilisateur.
+Les tokens de date sont les seuls à avoir plusieurs orthographes équivalentes, une par langue de l'application (français, anglais, néerlandais) : une règle peut écrire `{annee}`, `{year}` ou `{jaar}`, au choix, le résultat est identique. Les tokens de catégorie, eux, n'ont qu'une seule orthographe : celle du nom de la catégorie slugifiée, qui vient de l'utilisateur.
 
 Une valeur obligatoire qui manque est demandée dans la review. Une valeur saisie peut être transformée en tag : on indique alors sa catégorie et ses valeurs de recherche.
 

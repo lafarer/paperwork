@@ -223,6 +223,8 @@ public final class Detector {
     if (date != null) {
       putAll(values, date.toString(), "date", "datum");
       putAll(values, String.valueOf(date.getYear()), "annee", "year", "jaar");
+      putAll(values, String.valueOf(date.getYear() - 1), "annee-1", "year-1", "jaar-1");
+      putAll(values, String.valueOf(date.getYear() + 1), "annee+1", "year+1", "jaar+1");
       putAll(values, String.format("%02d", date.getMonthValue()), "mois", "month", "maand");
       putAll(values, String.format("%02d", date.getDayOfMonth()), "jour", "day", "dag");
     }

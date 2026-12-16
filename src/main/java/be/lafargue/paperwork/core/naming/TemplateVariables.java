@@ -11,7 +11,9 @@ import java.util.Set;
 public final class TemplateVariables {
 
   public static final Set<String> BASE_TOKENS =
-      Set.of("type", "date", "datum", "annee", "year", "jaar", "mois", "month", "maand", "jour", "day", "dag");
+      Set.of(
+          "type", "date", "datum", "annee", "year", "jaar", "annee-1", "year-1", "jaar-1", "annee+1", "year+1",
+          "jaar+1", "mois", "month", "maand", "jour", "day", "dag");
 
   private TemplateVariables() {}
 }

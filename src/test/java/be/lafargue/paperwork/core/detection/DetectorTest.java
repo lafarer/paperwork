@@ -176,6 +176,22 @@ class DetectorTest {
   }
 
   @Test
+  void previewsThePreviousAndNextYearOfTheRulesDate() {
+    ExtractedText text = textOfLines(new LineSpec("Facture SWDE du 15 octobre 2026", 0));
+    Definitions definitions =
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(type("facture", "Facture", "facture")),
+            List.of(
+                rule("eau-swde", "Eau SWDE", "facture", "divers/eau/{annee-1}/{annee+1}", "{date}_{type}_swde", "swde")));
+
+    Proposition proposition = Detector.detect(text, definitions, NO_CHOICE, TODAY);
+
+    assertThat(proposition.ruleCandidates())
+        .containsExactly(new RuleCandidate("eau-swde", "Eau SWDE", "divers/eau/2025/2027", "2026-10-15_facture_swde"));
+  }
+
+  @Test
   void previewsTheDefaultDateAndTypeNameWhenTheRuleHasNoFileNameOfItsOwn() {
     ExtractedText text = textOfLines(new LineSpec("Facture SWDE du 15 octobre 2026", 0));
     Definitions definitions =
