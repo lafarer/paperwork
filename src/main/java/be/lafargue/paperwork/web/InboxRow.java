@@ -38,7 +38,8 @@ public record InboxRow(
     List<RuleCandidate> ruleCandidates,
     List<RuleCandidate> inactiveRuleCandidates,
     String fallbackPreview,
-    List<String> missingCategoryNames) {
+    List<String> missingCategoryNames,
+    boolean dateMissing) {
 
   public InboxRow {
     selectedTagIds = List.copyOf(selectedTagIds);
@@ -107,7 +108,8 @@ public record InboxRow(
         proposition.ruleCandidates(),
         proposition.inactiveRuleCandidates(),
         fallbackPreview,
-        proposition.missingRequestedCategoryNames());
+        proposition.missingRequestedCategoryNames(),
+        proposition.selectedDate() == null);
   }
 
   private static String encode(String relativePath) {

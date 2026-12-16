@@ -193,6 +193,9 @@
                                           th:text="#{inbox_selection_reason_values(${#strings.listJoin(row.missingCategoryNames(), ', ')})}">
                                     Valeurs manquantes
                                 </sl:badge>
+                                <sl:badge th:if="${row.dateMissing()}" variant="warning" th:text="#{inbox_selection_reason_date}">
+                                    Date manquante
+                                </sl:badge>
                             </td>
                             <td data-priority="3">
                                 <sl:badge th:if="${!row.supported()}" variant="secondary"
