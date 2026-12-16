@@ -202,9 +202,11 @@ Le traitement se fait en deux temps : une **extraction** lente et conservée, pu
 Les extractions passent par une **file d'attente en arrière-plan**, dans l'ordre d'arrivée, avec un nombre d'extractions simultanées réglable (`PAPERWORK_OCR_WORKERS`).
 
 Pour chaque document :
-- couche texte du PDF si elle existe, sinon OCR Tesseract (français, néerlandais, anglais) ;
+- couche texte du PDF si elle existe **et semble fiable**, sinon OCR Tesseract (français, néerlandais, anglais) ;
 - position de chaque mot ;
 - texte normalisé et sa correspondance avec le texte original (pour le surlignage).
+
+Certains PDF scannés par un logiciel tiers portent déjà une couche texte, issue d'un OCR fait à l'époque, parfois de mauvaise qualité (colonnes mélangées, mots fusionnés). Une telle couche est détectée et traitée comme absente : l'extraction bascule sur l'OCR normal plutôt que de reproduire indéfiniment le même texte illisible, y compris après « Ré-analyser ».
 
 Le résultat est écrit dans `PAPERWORK_DATA/analyses/`, indexé par l'empreinte du contenu du fichier. Il ne change plus, sauf si on demande « ré-analyser ». Un fichier remplacé dans l'inbox a une autre empreinte : c'est un nouveau document, extrait automatiquement.
 

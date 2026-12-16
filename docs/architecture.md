@@ -104,7 +104,7 @@ La normalisation (§3.6) produit le texte normalisé **et une table de correspon
 ### 6.2 Extraction
 
 - Une **file bornée**, traitée par `PAPERWORK_OCR_WORKERS` workers (threads virtuels).
-- **PDF** : PDFBox extrait le texte et la position des mots. Une page sans texte exploitable est rendue en image (300 dpi) et passée à Tesseract.
+- **PDF** : PDFBox extrait le texte et la position des mots. Une page sans texte exploitable, **ou dont le texte est jugé illisible** (`GarbledTextDetector`, D10 - couche OCR historique de mauvaise qualité), est rendue en image (300 dpi) et passée à Tesseract.
 - **JPEG, PNG** : directement Tesseract.
 - **Tesseract** est lancé en **processus externe** :
   `tesseract <image> stdout -l fra+nld+eng tsv`
@@ -195,3 +195,4 @@ Toutes les données de test sont **fictives**. Aucun vrai document dans le dép�
 | D7 | Positions des mots normalisées entre 0 et 1 et surlignage calculé par le serveur | même traitement pour les PDF à couche texte et les images |
 | D8 | Écritures atomiques et sérialisées, verrou d'archivage | ne jamais perdre ni écraser un fichier |
 | D9 | Instance unique du paquet natif garantie par un verrou de fichier (`FileLock` sur `PAPERWORK_DATA/paperwork.lock`), actif uniquement hors profil `prod` et hors Spring DevTools ; un second lancement lit le port dans ce fichier et ouvre le navigateur dessus plutôt que de démarrer un second contexte | le port est choisi par l'OS (dynamique), un second lancement ne peut pas le deviner autrement ; en conteneur, l'orchestrateur garantit déjà une seule instance, le verrou n'apporterait rien |
+| D10 | Couche texte PDF jugée illisible (heuristique d'alternances lettre/chiffre dans les mots, `GarbledTextDetector`) traitée comme absente, fallback OCR | certains PDF scannés portent déjà une couche OCR historique de mauvaise qualité (colonnes mélangées) ; sans cette détection, elle était relue telle quelle indéfiniment, même après « Ré-analyser » |

@@ -2,6 +2,7 @@ package be.lafargue.paperwork.extraction;
 
 import be.lafargue.paperwork.core.document.DocumentFormat;
 import be.lafargue.paperwork.core.text.ExtractedText;
+import be.lafargue.paperwork.core.text.GarbledTextDetector;
 import be.lafargue.paperwork.core.text.Page;
 import be.lafargue.paperwork.core.text.Word;
 import java.awt.image.BufferedImage;
@@ -18,8 +19,9 @@ import org.apache.pdfbox.rendering.PDFRenderer;
 import org.springframework.stereotype.Component;
 
 /**
- * Text layer first (PDFBox), OCR (Tesseract) as a fallback for pages without extractable text or
- * for image documents (architecture.md 6.2).
+ * Text layer first (PDFBox), OCR (Tesseract) as a fallback for pages without extractable text, for
+ * pages whose text layer looks like a bad historic OCR pass ({@link GarbledTextDetector},
+ * architecture.md D10), or for image documents.
  */
 @Component
 public class RealTextExtractor implements TextExtractor {
@@ -46,7 +48,7 @@ public class RealTextExtractor implements TextExtractor {
       List<Page> pages = new ArrayList<>();
       for (int pageIndex = 0; pageIndex < document.getNumberOfPages(); pageIndex++) {
         List<Word> words = PdfTextLayerExtractor.wordsOfPage(document, pageIndex);
-        if (words.isEmpty()) {
+        if (words.isEmpty() || GarbledTextDetector.isGarbled(words)) {
           words = ocrPage(renderer, pageIndex);
         }
         pages.add(new Page(pageIndex + 1, words));
