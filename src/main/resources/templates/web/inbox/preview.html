@@ -258,38 +258,49 @@
                       th:with="selectedCandidate=${proposition.selectedRuleCandidate().orElse(null)}">
                     <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
                     <sl:field>
-                        <div class="field-inline">
-                            <sl:select name="ruleId" th:disabled="${waiting}"
-                                       th:attr="hx-post=@{/inbox/choose-rule}"
-                                       hx-trigger="change" hx-include="closest form"
-                                       hx-target="closest #rule-section" hx-swap="outerHTML">
-                                <sl:select-item value="" th:selected="${proposition.selectedRuleId() == null}" th:text="#{inbox_select_none}">—</sl:select-item>
-                                <sl:select-item th:each="candidate : ${proposition.ruleCandidates()}"
-                                                th:value="${candidate.id()}"
-                                                th:selected="${candidate.id() == proposition.selectedRuleId()}"
-                                                th:text="${candidate.name()}">
-                                    Eau SWDE
-                                </sl:select-item>
-                            </sl:select>
-                            <sl:button as="a" size="icon-xs" variant="ghost" th:disabled="${selectedRuleDefinition == null or waiting}"
-                                       th:href="@{/rules/{id}/edit(id=${selectedRuleDefinition != null ? selectedRuleDefinition.id() : ''}, returnUrl=${previewUrl}, forSha256=${row.sha256()})}"
-                                       th:attr="aria-label=#{definitions_action_edit}">
-                                <sl:icon name="pencil"/>
-                            </sl:button>
-                            <sl:button as="a" size="icon-xs" variant="ghost" th:disabled="${waiting}"
-                                       th:href="@{/rules/new(returnUrl=${previewUrl}, forSha256=${row.sha256()})}"
-                                       th:attr="aria-label=#{inbox_rule_create}">
-                                <sl:icon name="plus"/>
-                            </sl:button>
-                        </div>
-                        <sl:field-description th:if="${selectedCandidate != null}"
-                                               th:text="${selectedCandidate.pathPreview()} + '/' + ${selectedCandidate.fileNamePreview()}">
-                            divers/eau/2026-10-15_eau-swde
-                        </sl:field-description>
+                        <sl:radio-group>
+                            <sl:label>
+                                <sl:radio-group-item name="ruleId" value="" th:checked="${proposition.selectedRuleId() == null}"
+                                                      th:disabled="${waiting}"
+                                                      th:attr="hx-post=@{/inbox/choose-rule}"
+                                                      hx-trigger="change" hx-include="closest form"
+                                                      hx-target="closest #rule-section" hx-swap="outerHTML"/>
+                                <span th:text="#{inbox_select_none}">—</span>
+                            </sl:label>
+                            <sl:label th:each="candidate : ${proposition.ruleCandidates()}">
+                                <sl:radio-group-item name="ruleId" th:value="${candidate.id()}"
+                                                      th:checked="${candidate.id() == proposition.selectedRuleId()}"
+                                                      th:disabled="${waiting}"
+                                                      th:attr="hx-post=@{/inbox/choose-rule}"
+                                                      hx-trigger="change" hx-include="closest form"
+                                                      hx-target="closest #rule-section" hx-swap="outerHTML"/>
+                                <div>
+                                    <div th:text="${candidate.name()}">Eau SWDE</div>
+                                    <div class="definition-path-preview">
+                                        <sl:icon name="arrow-right" size="14"/>
+                                        <span th:text="${candidate.pathPreview()} + '/' + ${candidate.fileNamePreview()}">
+                                            divers/eau/2026-10-15_eau-swde
+                                        </span>
+                                    </div>
+                                </div>
+                            </sl:label>
+                        </sl:radio-group>
                         <sl:field-description th:unless="${selectedCandidate != null}" th:text="#{inbox_rule_fallback(${fallbackPreview})}">
                             Aucune règle ne convient, repli vers divers/a-classer/2026-10-15_facture.
                         </sl:field-description>
                     </sl:field>
+                    <div class="field-inline">
+                        <sl:button as="a" size="icon-xs" variant="ghost" th:disabled="${selectedRuleDefinition == null or waiting}"
+                                   th:href="@{/rules/{id}/edit(id=${selectedRuleDefinition != null ? selectedRuleDefinition.id() : ''}, returnUrl=${previewUrl}, forSha256=${row.sha256()})}"
+                                   th:attr="aria-label=#{definitions_action_edit}">
+                            <sl:icon name="pencil"/>
+                        </sl:button>
+                        <sl:button as="a" size="icon-xs" variant="ghost" th:disabled="${waiting}"
+                                   th:href="@{/rules/new(returnUrl=${previewUrl}, forSha256=${row.sha256()})}"
+                                   th:attr="aria-label=#{inbox_rule_create}">
+                            <sl:icon name="plus"/>
+                        </sl:button>
+                    </div>
                 </form>
                 <div class="rule-fallback" th:if="${row.supported() and proposition.ruleCandidates().isEmpty()}">
                     <p th:text="#{inbox_rule_fallback(${fallbackPreview})}">
