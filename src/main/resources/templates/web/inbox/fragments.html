@@ -17,7 +17,8 @@
             <sl:item-content>
                 <sl:item-title level="2" th:text="${row.relativePath()}">document.pdf</sl:item-title>
                 <sl:item-description>
-                    <sl:badge variant="secondary" th:text="#{inbox_rule_matching_count(${row.ruleCandidates().size()})}">
+                    <sl:badge th:attr="variant=${row.ruleCandidates().isEmpty() and row.inactiveRuleCandidates().isEmpty()} ? 'warning' : 'secondary'"
+                              th:text="#{inbox_rule_matching_count(${row.ruleCandidates().size()})}">
                         3 matching rules
                     </sl:badge>
                     <span th:if="${row.ruleCandidates().size() == 1}"
@@ -31,6 +32,10 @@
                               variant="warning"
                               th:text="#{inbox_rule_inactive_matching(${row.inactiveRuleCandidates().size()}, ${#strings.listJoin(row.inactiveRuleNames(), ', ')})}">
                         1 matching rule, deactivated: Fiche de paie
+                    </sl:badge>
+                    <sl:badge th:if="${!row.missingCategoryNames().isEmpty()}" variant="warning"
+                              th:text="#{inbox_selection_reason_values(${#strings.listJoin(row.missingCategoryNames(), ', ')})}">
+                        Valeurs manquantes
                     </sl:badge>
                 </sl:item-description>
                 <sl:item-footer>

@@ -815,6 +815,7 @@ class InboxControllerTest {
         ready,
         List.of(),
         List.of(),
-        null);
+        null,
+        List.of());
   }
 }

@@ -37,12 +37,14 @@ public record InboxRow(
     boolean canValidate,
     List<RuleCandidate> ruleCandidates,
     List<RuleCandidate> inactiveRuleCandidates,
-    String fallbackPreview) {
+    String fallbackPreview,
+    List<String> missingCategoryNames) {
 
   public InboxRow {
     selectedTagIds = List.copyOf(selectedTagIds);
     ruleCandidates = List.copyOf(ruleCandidates);
     inactiveRuleCandidates = List.copyOf(inactiveRuleCandidates);
+    missingCategoryNames = List.copyOf(missingCategoryNames);
   }
 
   public boolean supported() {
@@ -104,7 +106,8 @@ public record InboxRow(
         proposition.canValidate(),
         proposition.ruleCandidates(),
         proposition.inactiveRuleCandidates(),
-        fallbackPreview);
+        fallbackPreview,
+        proposition.missingRequestedCategoryNames());
   }
 
   private static String encode(String relativePath) {
