@@ -95,12 +95,33 @@
                                         th:text="${item.definition().active()} ? #{definitions_action_deactivate} : #{definitions_action_reactivate}">Désactiver</sl:dropdown-menu-item>
                 <sl:dropdown-menu-item type="submit" th:attr="form=|duplicate-rule-${idPrefix}-${rowIndex}|"
                                         th:text="#{definitions_action_duplicate}">Dupliquer</sl:dropdown-menu-item>
+                <sl:dropdown-menu-item th:attr="commandfor=|reset-usage-rule-${idPrefix}-${rowIndex}|, command='show-modal'"
+                                        th:text="#{definitions_action_reset_usage}">Réinitialiser les statistiques</sl:dropdown-menu-item>
                 <sl:dropdown-menu-separator/>
                 <sl:dropdown-menu-item variant="destructive"
                                         th:attr="commandfor=|delete-rule-${idPrefix}-${rowIndex}|, command='show-modal'"
                                         th:text="#{definitions_action_delete}">Supprimer</sl:dropdown-menu-item>
             </sl:dropdown-menu-content>
         </sl:dropdown-menu>
+
+        <sl:alert-dialog th:id="|reset-usage-rule-${idPrefix}-${rowIndex}|" size="sm">
+            <sl:alert-dialog-header>
+                <sl:alert-dialog-title th:text="#{definitions_reset_usage_confirm_title}">Réinitialiser les statistiques ?</sl:alert-dialog-title>
+                <sl:alert-dialog-description th:text="#{definitions_reset_usage_confirm_description}">
+                    La date de dernière utilisation et le nombre d'utilisations seront remis à zéro.
+                </sl:alert-dialog-description>
+            </sl:alert-dialog-header>
+            <sl:alert-dialog-footer>
+                <sl:alert-dialog-cancel/>
+                <form method="post" th:action="@{'/rules/' + ${item.definition().id()} + '/reset-usage'}">
+                    <input type="hidden" name="status" th:value="${status}"/>
+                    <input type="hidden" name="neverUsed" th:value="${neverUsed}"/>
+                    <input type="hidden" name="inInbox" th:value="${inInbox}"/>
+                    <input type="hidden" name="view" th:value="${view}"/>
+                    <sl:button type="submit" th:text="#{definitions_action_reset_usage}">Réinitialiser les statistiques</sl:button>
+                </form>
+            </sl:alert-dialog-footer>
+        </sl:alert-dialog>
 
         <sl:alert-dialog th:id="|delete-rule-${idPrefix}-${rowIndex}|" size="sm">
             <sl:alert-dialog-header>

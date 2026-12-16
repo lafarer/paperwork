@@ -160,6 +160,33 @@ public class CategoryController {
     return "web/categories/list";
   }
 
+  @PostMapping("/categories/{id}/reset-usage")
+  public String resetUsage(
+      @PathVariable String id,
+      @RequestParam(defaultValue = "all") String status,
+      @RequestParam(defaultValue = "false") boolean neverUsed,
+      @RequestParam(defaultValue = "table") String view,
+      @RequestParam(required = false) String returnUrl,
+      Model model) {
+    definitions.resetCategoryUsage(id);
+    if (returnUrl != null) {
+      return "redirect:" + returnUrl;
+    }
+    addRows(model, status, neverUsed, view);
+    return "web/categories/list";
+  }
+
+  @PostMapping("/categories/reset-usage")
+  public String resetAllUsage(
+      @RequestParam(defaultValue = "all") String status,
+      @RequestParam(defaultValue = "false") boolean neverUsed,
+      @RequestParam(defaultValue = "table") String view,
+      Model model) {
+    definitions.resetAllCategoryUsage();
+    addRows(model, status, neverUsed, view);
+    return "web/categories/list";
+  }
+
   private Category categoryOf(String id) {
     return definitions.listCategories().stream()
         .map(DefinitionRow::definition)

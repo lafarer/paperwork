@@ -38,4 +38,16 @@ public class InMemoryUsageStore implements UsageStore {
   public void delete(String definitionId) {
     usages.remove(definitionId);
   }
+
+  @Override
+  public void reset(Set<String> definitionIds) {
+    for (String id : definitionIds) {
+      usages.computeIfPresent(id, (definitionId, current) -> Usage.createdAt(definitionId, current.createdAt()));
+    }
+  }
+
+  @Override
+  public void resetAll() {
+    usages.replaceAll((id, usage) -> Usage.createdAt(id, usage.createdAt()));
+  }
 }

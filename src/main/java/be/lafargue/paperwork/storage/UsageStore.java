@@ -27,4 +27,10 @@ public interface UsageStore {
   void recordUsage(Set<String> definitionIds, Instant usedAt);
 
   void delete(String definitionId);
+
+  /** Clears the last-used date and use count of every listed id, keeping its creation date. Ids with no entry are left alone. */
+  void reset(Set<String> definitionIds);
+
+  /** Same, for every id currently tracked - the inbox's "reset everything" action. */
+  void resetAll();
 }

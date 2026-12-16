@@ -361,6 +361,35 @@ public class RuleController {
     return "web/rules/list";
   }
 
+  @PostMapping("/rules/{id}/reset-usage")
+  public String resetUsage(
+      @PathVariable String id,
+      @RequestParam(defaultValue = "all") String status,
+      @RequestParam(defaultValue = "false") boolean neverUsed,
+      @RequestParam(defaultValue = "false") boolean inInbox,
+      @RequestParam(defaultValue = "table") String view,
+      @RequestParam(required = false) String returnUrl,
+      Model model) {
+    definitions.resetRuleUsage(id);
+    if (returnUrl != null) {
+      return "redirect:" + returnUrl;
+    }
+    addRows(model, status, neverUsed, inInbox, view);
+    return "web/rules/list";
+  }
+
+  @PostMapping("/rules/reset-usage")
+  public String resetAllUsage(
+      @RequestParam(defaultValue = "all") String status,
+      @RequestParam(defaultValue = "false") boolean neverUsed,
+      @RequestParam(defaultValue = "false") boolean inInbox,
+      @RequestParam(defaultValue = "table") String view,
+      Model model) {
+    definitions.resetAllRuleUsage();
+    addRows(model, status, neverUsed, inInbox, view);
+    return "web/rules/list";
+  }
+
   private Rule ruleOf(String id) {
     return definitions.listRules().stream().map(DefinitionRow::definition).filter(rule -> rule.id().equals(id)).findFirst().orElseThrow();
   }

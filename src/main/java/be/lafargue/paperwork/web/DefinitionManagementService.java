@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -81,6 +82,14 @@ public class DefinitionManagementService {
     usageStore.delete(id);
   }
 
+  public void resetTypeUsage(String id) {
+    usageStore.reset(Set.of(id));
+  }
+
+  public void resetAllTypeUsage() {
+    usageStore.reset(definitionsStore.current().types().stream().map(Type::id).collect(Collectors.toSet()));
+  }
+
   private Type typeOf(String id) {
     return definitionsStore.current().typeById(id).orElseThrow(() -> new NoSuchElementException("Unknown type " + id));
   }
@@ -134,6 +143,25 @@ public class DefinitionManagementService {
     usageStore.delete(id);
   }
 
+  /** Resetting a category also resets its tags (analyse-fonctionnelle.md 3.7): a tag's own usage is meaningless once the category it belongs to is treated as unused. */
+  public void resetCategoryUsage(String id) {
+    usageStore.reset(idsOfCategoryAndItsTags(Set.of(id)));
+  }
+
+  public void resetAllCategoryUsage() {
+    Set<String> categoryIds = definitionsStore.current().categories().stream().map(Category::id).collect(Collectors.toSet());
+    usageStore.reset(idsOfCategoryAndItsTags(categoryIds));
+  }
+
+  private Set<String> idsOfCategoryAndItsTags(Set<String> categoryIds) {
+    Set<String> ids = new HashSet<>(categoryIds);
+    definitionsStore.current().tags().stream()
+        .filter(tag -> categoryIds.contains(tag.categoryId()))
+        .map(Tag::id)
+        .forEach(ids::add);
+    return ids;
+  }
+
   private Category categoryOf(String id) {
     return definitionsStore.current().categoryById(id).orElseThrow(() -> new NoSuchElementException("Unknown category " + id));
   }
@@ -185,6 +213,14 @@ public class DefinitionManagementService {
     Definitions definitions = definitionsStore.current();
     saveTags(definitions, definitions.tags().stream().filter(tag -> !tag.id().equals(id)).toList());
     usageStore.delete(id);
+  }
+
+  public void resetTagUsage(String id) {
+    usageStore.reset(Set.of(id));
+  }
+
+  public void resetAllTagUsage() {
+    usageStore.reset(definitionsStore.current().tags().stream().map(Tag::id).collect(Collectors.toSet()));
   }
 
   private Tag tagOf(String id) {
@@ -351,6 +387,19 @@ public class DefinitionManagementService {
     Definitions definitions = definitionsStore.current();
     saveRules(definitions, definitions.rules().stream().filter(rule -> !rule.id().equals(id)).toList());
     usageStore.delete(id);
+  }
+
+  public void resetRuleUsage(String id) {
+    usageStore.reset(Set.of(id));
+  }
+
+  public void resetAllRuleUsage() {
+    usageStore.reset(definitionsStore.current().rules().stream().map(Rule::id).collect(Collectors.toSet()));
+  }
+
+  /** Every definition's usage, all at once (the inbox's "reset everything" action). */
+  public void resetAllUsage() {
+    usageStore.resetAll();
   }
 
   private Rule ruleOf(String id) {

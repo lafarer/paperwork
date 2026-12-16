@@ -57,6 +57,9 @@
                 <div th:replace="~{web/types/fields :: typeFormFields('type-form')}"></div>
             </sl:card-content>
             <sl:card-footer border>
+                <sl:button th:if="${typeId != null}" variant="outline" type="button"
+                           th:attr="commandfor='reset-usage-type-form', command='show-modal'"
+                           th:text="#{definitions_action_reset_usage}">Réinitialiser les statistiques</sl:button>
                 <sl:button as="a" variant="outline" th:href="${returnUrl}" class="form-cancel-link" aria-keyshortcuts="Escape">
                     <span th:text="#{inbox_tag_cancel}">Annuler</span>
                     <sl:kbd aria-hidden="true">Esc</sl:kbd>
@@ -68,6 +71,22 @@
             </sl:card-footer>
         </sl:card>
     </sl:form>
+
+    <sl:alert-dialog th:if="${typeId != null}" id="reset-usage-type-form" size="sm">
+        <sl:alert-dialog-header>
+            <sl:alert-dialog-title th:text="#{definitions_reset_usage_confirm_title}">Réinitialiser les statistiques ?</sl:alert-dialog-title>
+            <sl:alert-dialog-description th:text="#{definitions_reset_usage_confirm_description}">
+                La date de dernière utilisation et le nombre d'utilisations seront remis à zéro.
+            </sl:alert-dialog-description>
+        </sl:alert-dialog-header>
+        <sl:alert-dialog-footer>
+            <sl:alert-dialog-cancel/>
+            <form method="post" th:action="@{'/types/' + ${typeId} + '/reset-usage'}">
+                <input type="hidden" name="returnUrl" th:value="${returnUrl}"/>
+                <sl:button type="submit" th:text="#{definitions_action_reset_usage}">Réinitialiser les statistiques</sl:button>
+            </form>
+        </sl:alert-dialog-footer>
+    </sl:alert-dialog>
 </th:block>
 </body>
 </html>

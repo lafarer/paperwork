@@ -77,6 +77,24 @@ public class JsonUsageStore implements UsageStore {
     update(usages -> usages.remove(definitionId));
   }
 
+  @Override
+  public void reset(Set<String> definitionIds) {
+    update(
+        usages -> {
+          for (String id : definitionIds) {
+            Usage current = usages.get(id);
+            if (current != null) {
+              usages.put(id, Usage.createdAt(id, current.createdAt()));
+            }
+          }
+        });
+  }
+
+  @Override
+  public void resetAll() {
+    update(usages -> usages.replaceAll((id, usage) -> Usage.createdAt(id, usage.createdAt())));
+  }
+
   private void update(Consumer<Map<String, Usage>> mutation) {
     synchronized (writeLock) {
       Map<String, Usage> usages = new HashMap<>(snapshot.get());

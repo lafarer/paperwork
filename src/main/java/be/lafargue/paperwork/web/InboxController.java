@@ -93,13 +93,21 @@ public class InboxController {
       @RequestParam(required = false, defaultValue = "table") String view,
       @RequestParam(required = false) Integer bulkSucceeded,
       @RequestParam(required = false) Integer bulkFailed,
+      @RequestParam(required = false) Boolean statsReset,
       Model model) {
     addRowsAndProgress(model, status, type, rule, tags, view);
     model.addAttribute("definitionsError", reviewService.lastDefinitionsError());
     model.addAttribute("tesseractStatus", reviewService.tesseractStatus());
     model.addAttribute("bulkSucceeded", bulkSucceeded);
     model.addAttribute("bulkFailed", bulkFailed);
+    model.addAttribute("statsReset", statsReset);
     return "web/inbox/list";
+  }
+
+  @PostMapping("/inbox/usage/reset-all")
+  public String resetAllUsage() {
+    definitionManagementService.resetAllUsage();
+    return "redirect:/inbox?statsReset=true";
   }
 
   @PostMapping("/inbox/tesseract/recheck")

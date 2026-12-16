@@ -777,6 +777,18 @@ class InboxControllerTest {
         .andExpect(content().string(not(containsString("avenue.pdf"))));
   }
 
+  @Test
+  void resetAllUsageResetsEveryDefinitionAndRedirectsToTheInbox() throws Exception {
+    given(inboxScanner.entries()).willReturn(List.of());
+
+    mockMvc
+        .perform(post("/inbox/usage/reset-all"))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(header().string("Location", "/inbox?statsReset=true"));
+
+    verify(definitionManagementService).resetAllUsage();
+  }
+
   private static InboxRow row(boolean ready, String selectedType, String selectedRuleId) {
     return rowWithTags(List.of(), ready, selectedType, selectedRuleId);
   }

@@ -224,6 +224,37 @@ public class TagController {
     return "web/tags/list";
   }
 
+  @PostMapping("/tags/{id}/reset-usage")
+  public String resetUsage(
+      @PathVariable String id,
+      @RequestParam(defaultValue = "all") String status,
+      @RequestParam(defaultValue = "false") boolean neverUsed,
+      @RequestParam(defaultValue = "false") boolean inInbox,
+      @RequestParam(required = false) List<String> categoryIds,
+      @RequestParam(defaultValue = "table") String view,
+      @RequestParam(required = false) String returnUrl,
+      Model model) {
+    definitions.resetTagUsage(id);
+    if (returnUrl != null) {
+      return "redirect:" + returnUrl;
+    }
+    addRows(model, status, neverUsed, inInbox, categoryIds, view);
+    return "web/tags/list";
+  }
+
+  @PostMapping("/tags/reset-usage")
+  public String resetAllUsage(
+      @RequestParam(defaultValue = "all") String status,
+      @RequestParam(defaultValue = "false") boolean neverUsed,
+      @RequestParam(defaultValue = "false") boolean inInbox,
+      @RequestParam(required = false) List<String> categoryIds,
+      @RequestParam(defaultValue = "table") String view,
+      Model model) {
+    definitions.resetAllTagUsage();
+    addRows(model, status, neverUsed, inInbox, categoryIds, view);
+    return "web/tags/list";
+  }
+
   private Tag tagOf(String id) {
     return definitions.listTags().stream().map(DefinitionRow::definition).filter(tag -> tag.id().equals(id)).findFirst().orElseThrow();
   }

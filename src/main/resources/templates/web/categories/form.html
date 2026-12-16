@@ -75,6 +75,9 @@
                 <div th:replace="~{web/categories/fields :: categoryFormFields('category-form')}"></div>
             </sl:card-content>
             <sl:card-footer border>
+                <sl:button th:if="${categoryId != null}" variant="outline" type="button"
+                           th:attr="commandfor='reset-usage-category-form', command='show-modal'"
+                           th:text="#{definitions_action_reset_usage}">Réinitialiser les statistiques</sl:button>
                 <sl:button as="a" variant="outline" th:href="${returnUrl}" class="form-cancel-link" aria-keyshortcuts="Escape">
                     <span th:text="#{inbox_tag_cancel}">Annuler</span>
                     <sl:kbd aria-hidden="true">Esc</sl:kbd>
@@ -86,6 +89,22 @@
             </sl:card-footer>
         </sl:card>
     </sl:form>
+
+    <sl:alert-dialog th:if="${categoryId != null}" id="reset-usage-category-form" size="sm">
+        <sl:alert-dialog-header>
+            <sl:alert-dialog-title th:text="#{definitions_reset_usage_confirm_title}">Réinitialiser les statistiques ?</sl:alert-dialog-title>
+            <sl:alert-dialog-description th:text="#{categories_reset_usage_confirm_description}">
+                Les statistiques de cette catégorie et de tous ses tags seront remises à zéro.
+            </sl:alert-dialog-description>
+        </sl:alert-dialog-header>
+        <sl:alert-dialog-footer>
+            <sl:alert-dialog-cancel/>
+            <form method="post" th:action="@{'/categories/' + ${categoryId} + '/reset-usage'}">
+                <input type="hidden" name="returnUrl" th:value="${returnUrl}"/>
+                <sl:button type="submit" th:text="#{definitions_action_reset_usage}">Réinitialiser les statistiques</sl:button>
+            </form>
+        </sl:alert-dialog-footer>
+    </sl:alert-dialog>
 </th:block>
 </body>
 </html>

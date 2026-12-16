@@ -13,6 +13,22 @@
 </th:block>
 <th:block th:ref="titleActions">
     <div th:replace="~{::selectionBar(oob=false)}"></div>
+    <sl:button variant="outline" th:attr="commandfor='reset-all-usage-inbox', command='show-modal'"
+               th:text="#{inbox_action_reset_all_usage}">Réinitialiser toutes les statistiques</sl:button>
+    <sl:alert-dialog id="reset-all-usage-inbox" size="sm">
+        <sl:alert-dialog-header>
+            <sl:alert-dialog-title th:text="#{inbox_action_reset_all_usage}">Réinitialiser toutes les statistiques</sl:alert-dialog-title>
+            <sl:alert-dialog-description th:text="#{inbox_reset_all_usage_confirm_description}">
+                Les statistiques de tous les types, catégories, tags et règles seront remises à zéro.
+            </sl:alert-dialog-description>
+        </sl:alert-dialog-header>
+        <sl:alert-dialog-footer>
+            <sl:alert-dialog-cancel/>
+            <form method="post" th:action="@{/inbox/usage/reset-all}">
+                <sl:button type="submit" th:text="#{inbox_action_reset_all_usage}">Réinitialiser toutes les statistiques</sl:button>
+            </form>
+        </sl:alert-dialog-footer>
+    </sl:alert-dialog>
 </th:block>
 <main>
     <sl:alert th:if="${definitionsError != null}" variant="destructive">
@@ -38,6 +54,9 @@
     </div>
     <sl:alert th:if="${bulkSucceeded != null}">
         <sl:alert-title th:text="#{inbox_bulk_result(${bulkSucceeded}, ${bulkFailed})}">3 archivés, 0 échecs</sl:alert-title>
+    </sl:alert>
+    <sl:alert th:if="${statsReset != null and statsReset}">
+        <sl:alert-title th:text="#{inbox_reset_all_usage_success}">Statistiques réinitialisées.</sl:alert-title>
     </sl:alert>
     <div th:replace="~{::list}"></div>
 </main>

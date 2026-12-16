@@ -94,6 +94,45 @@ class JsonUsageStoreTest {
   }
 
   @Test
+  void resetClearsLastUsedAndCountButKeepsCreatedAt() {
+    store.recordCreation("facture", Instant.parse("2026-01-01T10:00:00Z"));
+    store.recordUsage(Set.of("facture"), Instant.parse("2026-10-15T08:00:00Z"));
+
+    store.reset(Set.of("facture"));
+
+    Usage usage = store.find("facture").orElseThrow();
+    assertThat(usage.createdAt()).isEqualTo(Instant.parse("2026-01-01T10:00:00Z"));
+    assertThat(usage.lastUsedAt()).isNull();
+    assertThat(usage.useCount()).isZero();
+  }
+
+  @Test
+  void resetIgnoresAnUnknownId() {
+    store.reset(Set.of("no-such-id"));
+
+    assertThat(store.find("no-such-id")).isEmpty();
+  }
+
+  @Test
+  void resetAllClearsLastUsedAndCountOfEveryEntry() {
+    store.recordCreation("facture", Instant.parse("2026-01-01T10:00:00Z"));
+    store.recordUsage(Set.of("facture"), Instant.parse("2026-10-15T08:00:00Z"));
+    store.recordCreation("eau-swde", Instant.parse("2026-02-01T10:00:00Z"));
+    store.recordUsage(Set.of("eau-swde"), Instant.parse("2026-09-01T08:00:00Z"));
+
+    store.resetAll();
+
+    assertThat(store.findAll())
+        .allSatisfy(
+            usage -> {
+              assertThat(usage.lastUsedAt()).isNull();
+              assertThat(usage.useCount()).isZero();
+            });
+    assertThat(store.find("facture").orElseThrow().createdAt()).isEqualTo(Instant.parse("2026-01-01T10:00:00Z"));
+    assertThat(store.find("eau-swde").orElseThrow().createdAt()).isEqualTo(Instant.parse("2026-02-01T10:00:00Z"));
+  }
+
+  @Test
   void findAllReturnsEveryEntry() {
     store.recordCreation("facture", Instant.parse("2026-01-01T10:00:00Z"));
     store.recordCreation("eau-swde", Instant.parse("2026-02-01T10:00:00Z"));

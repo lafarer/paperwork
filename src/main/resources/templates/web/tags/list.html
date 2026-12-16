@@ -13,6 +13,27 @@
 </th:block>
 <th:block th:ref="titleActions">
     <sl:button as="a" th:href="@{/tags/new(returnUrl='/tags')}" th:text="#{tags_create}">Créer un tag</sl:button>
+    <sl:button variant="outline" th:attr="commandfor='reset-all-usage-tags', command='show-modal'"
+               th:text="#{definitions_action_reset_all_usage}">Réinitialiser toutes les statistiques</sl:button>
+    <sl:alert-dialog id="reset-all-usage-tags" size="sm">
+        <sl:alert-dialog-header>
+            <sl:alert-dialog-title th:text="#{definitions_action_reset_all_usage}">Réinitialiser toutes les statistiques</sl:alert-dialog-title>
+            <sl:alert-dialog-description th:text="#{tags_reset_all_usage_confirm_description}">
+                Les statistiques de tous les tags seront remises à zéro.
+            </sl:alert-dialog-description>
+        </sl:alert-dialog-header>
+        <sl:alert-dialog-footer>
+            <sl:alert-dialog-cancel/>
+            <form method="post" th:action="@{/tags/reset-usage}">
+                <input type="hidden" name="status" th:value="${status}"/>
+                <input type="hidden" name="neverUsed" th:value="${neverUsed}"/>
+                <input type="hidden" name="inInbox" th:value="${inInbox}"/>
+                <input type="hidden" name="categoryIds" th:each="g : ${categoryIds}" th:value="${g}"/>
+                <input type="hidden" name="view" th:value="${view}"/>
+                <sl:button type="submit" th:text="#{definitions_action_reset_all_usage}">Réinitialiser toutes les statistiques</sl:button>
+            </form>
+        </sl:alert-dialog-footer>
+    </sl:alert-dialog>
 </th:block>
 
 <main>

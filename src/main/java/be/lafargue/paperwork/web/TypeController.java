@@ -182,6 +182,35 @@ public class TypeController {
     return "web/types/list";
   }
 
+  @PostMapping("/types/{id}/reset-usage")
+  public String resetUsage(
+      @PathVariable String id,
+      @RequestParam(defaultValue = "all") String status,
+      @RequestParam(defaultValue = "false") boolean neverUsed,
+      @RequestParam(defaultValue = "false") boolean inInbox,
+      @RequestParam(defaultValue = "table") String view,
+      @RequestParam(required = false) String returnUrl,
+      Model model) {
+    definitions.resetTypeUsage(id);
+    if (returnUrl != null) {
+      return "redirect:" + returnUrl;
+    }
+    addRows(model, status, neverUsed, inInbox, view);
+    return "web/types/list";
+  }
+
+  @PostMapping("/types/reset-usage")
+  public String resetAllUsage(
+      @RequestParam(defaultValue = "all") String status,
+      @RequestParam(defaultValue = "false") boolean neverUsed,
+      @RequestParam(defaultValue = "false") boolean inInbox,
+      @RequestParam(defaultValue = "table") String view,
+      Model model) {
+    definitions.resetAllTypeUsage();
+    addRows(model, status, neverUsed, inInbox, view);
+    return "web/types/list";
+  }
+
   private Type typeOf(String id) {
     return definitions.listTypes().stream()
         .map(DefinitionRow::definition)

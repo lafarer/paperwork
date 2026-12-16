@@ -129,6 +129,32 @@ class DefinitionManagementServiceTest {
     assertThat(usageStore.find(id)).isEmpty();
   }
 
+  @Test
+  void resetTypeUsageClearsItsStatisticsWithoutDeletingIt() throws IOException {
+    service.createType("Facture", "facture");
+    String id = definitionsStore.current().types().get(0).id();
+    usageStore.recordUsage(Set.of(id), Instant.parse("2026-11-01T00:00:00Z"));
+
+    service.resetTypeUsage(id);
+
+    assertThat(definitionsStore.current().types()).hasSize(1);
+    assertThat(usageStore.find(id).orElseThrow().neverUsed()).isTrue();
+    assertThat(usageStore.find(id).orElseThrow().createdAt()).isEqualTo(Instant.parse("2026-12-02T10:00:00Z"));
+  }
+
+  @Test
+  void resetAllTypeUsageClearsEveryType() throws IOException {
+    service.createType("Facture", "facture");
+    service.createType("Paie", "paie");
+    List<Type> types = definitionsStore.current().types();
+    usageStore.recordUsage(Set.of(types.get(0).id(), types.get(1).id()), Instant.parse("2026-11-01T00:00:00Z"));
+
+    service.resetAllTypeUsage();
+
+    assertThat(usageStore.find(types.get(0).id()).orElseThrow().neverUsed()).isTrue();
+    assertThat(usageStore.find(types.get(1).id()).orElseThrow().neverUsed()).isTrue();
+  }
+
   // ---- Categories ----
 
   @Test
@@ -175,6 +201,34 @@ class DefinitionManagementServiceTest {
 
     assertThat(definitionsStore.current().categories()).isEmpty();
     assertThat(usageStore.find(id)).isEmpty();
+  }
+
+  @Test
+  void resetCategoryUsageAlsoResetsItsTags() throws IOException {
+    service.createCategory("habitation", "#22c55e");
+    String categoryId = definitionsStore.current().categories().get(0).id();
+    service.createTag("Rue de la Paix", categoryId, "rue de la paix", false);
+    String tagId = definitionsStore.current().tags().get(0).id();
+    usageStore.recordUsage(Set.of(categoryId, tagId), Instant.parse("2026-11-01T00:00:00Z"));
+
+    service.resetCategoryUsage(categoryId);
+
+    assertThat(usageStore.find(categoryId).orElseThrow().neverUsed()).isTrue();
+    assertThat(usageStore.find(tagId).orElseThrow().neverUsed()).isTrue();
+  }
+
+  @Test
+  void resetAllCategoryUsageAlsoResetsEveryTag() throws IOException {
+    service.createCategory("habitation", "#22c55e");
+    String categoryId = definitionsStore.current().categories().get(0).id();
+    service.createTag("Rue de la Paix", categoryId, "rue de la paix", false);
+    String tagId = definitionsStore.current().tags().get(0).id();
+    usageStore.recordUsage(Set.of(categoryId, tagId), Instant.parse("2026-11-01T00:00:00Z"));
+
+    service.resetAllCategoryUsage();
+
+    assertThat(usageStore.find(categoryId).orElseThrow().neverUsed()).isTrue();
+    assertThat(usageStore.find(tagId).orElseThrow().neverUsed()).isTrue();
   }
 
   // ---- Tags ----
@@ -230,6 +284,33 @@ class DefinitionManagementServiceTest {
 
     assertThat(definitionsStore.current().tags()).isEmpty();
     assertThat(usageStore.find(tagId)).isEmpty();
+  }
+
+  @Test
+  void resetTagUsageClearsItsStatisticsWithoutDeletingIt() throws IOException {
+    service.createCategory("habitation", "#22c55e");
+    String categoryId = definitionsStore.current().categories().get(0).id();
+    service.createTag("Rue de la Paix", categoryId, "rue de la paix", false);
+    String tagId = definitionsStore.current().tags().get(0).id();
+    usageStore.recordUsage(Set.of(tagId), Instant.parse("2026-11-01T00:00:00Z"));
+
+    service.resetTagUsage(tagId);
+
+    assertThat(definitionsStore.current().tags()).hasSize(1);
+    assertThat(usageStore.find(tagId).orElseThrow().neverUsed()).isTrue();
+  }
+
+  @Test
+  void resetAllTagUsageClearsEveryTag() throws IOException {
+    service.createCategory("habitation", "#22c55e");
+    String categoryId = definitionsStore.current().categories().get(0).id();
+    service.createTag("Rue de la Paix", categoryId, "rue de la paix", false);
+    String tagId = definitionsStore.current().tags().get(0).id();
+    usageStore.recordUsage(Set.of(tagId), Instant.parse("2026-11-01T00:00:00Z"));
+
+    service.resetAllTagUsage();
+
+    assertThat(usageStore.find(tagId).orElseThrow().neverUsed()).isTrue();
   }
 
   // ---- Rules ----
@@ -386,5 +467,54 @@ class DefinitionManagementServiceTest {
 
     assertThat(definitionsStore.current().rules()).isEmpty();
     assertThat(usageStore.find(ruleId)).isEmpty();
+  }
+
+  @Test
+  void resetRuleUsageClearsItsStatisticsWithoutDeletingIt() throws IOException {
+    service.createType("Facture", "facture");
+    String typeId = definitionsStore.current().types().get(0).id();
+    service.createRule("Eau SWDE", List.of(typeId), "swde", false, "divers/eau", null, Map.of(), null, null);
+    String ruleId = definitionsStore.current().rules().get(0).id();
+    usageStore.recordUsage(Set.of(ruleId), Instant.parse("2026-11-01T00:00:00Z"));
+
+    service.resetRuleUsage(ruleId);
+
+    assertThat(definitionsStore.current().rules()).hasSize(1);
+    assertThat(usageStore.find(ruleId).orElseThrow().neverUsed()).isTrue();
+  }
+
+  @Test
+  void resetAllRuleUsageClearsEveryRule() throws IOException {
+    service.createType("Facture", "facture");
+    String typeId = definitionsStore.current().types().get(0).id();
+    service.createRule("Eau SWDE", List.of(typeId), "swde", false, "divers/eau", null, Map.of(), null, null);
+    String ruleId = definitionsStore.current().rules().get(0).id();
+    usageStore.recordUsage(Set.of(ruleId), Instant.parse("2026-11-01T00:00:00Z"));
+
+    service.resetAllRuleUsage();
+
+    assertThat(usageStore.find(ruleId).orElseThrow().neverUsed()).isTrue();
+  }
+
+  // ---- Everything ----
+
+  @Test
+  void resetAllUsageClearsEverySortOfDefinition() throws IOException {
+    service.createType("Facture", "facture");
+    String typeId = definitionsStore.current().types().get(0).id();
+    service.createCategory("habitation", "#22c55e");
+    String categoryId = definitionsStore.current().categories().get(0).id();
+    service.createTag("Rue de la Paix", categoryId, "rue de la paix", false);
+    String tagId = definitionsStore.current().tags().get(0).id();
+    service.createRule("Eau SWDE", List.of(typeId), "swde", false, "divers/eau", null, Map.of(), null, null);
+    String ruleId = definitionsStore.current().rules().get(0).id();
+    usageStore.recordUsage(Set.of(typeId, categoryId, tagId, ruleId), Instant.parse("2026-11-01T00:00:00Z"));
+
+    service.resetAllUsage();
+
+    assertThat(usageStore.find(typeId).orElseThrow().neverUsed()).isTrue();
+    assertThat(usageStore.find(categoryId).orElseThrow().neverUsed()).isTrue();
+    assertThat(usageStore.find(tagId).orElseThrow().neverUsed()).isTrue();
+    assertThat(usageStore.find(ruleId).orElseThrow().neverUsed()).isTrue();
   }
 }

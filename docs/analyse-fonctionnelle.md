@@ -107,6 +107,13 @@ Pour chaque type, catégorie, tag et règle, on garde :
 
 Elles servent à repérer les définitions jamais ou peu utilisées. Elles sont stockées à part des définitions (voir 9), pour que les fichiers de définitions ne soient pas réécrits à chaque archivage.
 
+**Réinitialiser** une définition remet sa date de dernière utilisation et son nombre d'utilisations à zéro (la date de création est conservée). Possible à trois niveaux, toujours avec confirmation :
+- **par élément**, depuis son écran liste ou son écran détail ;
+- **par sorte**, une action « Réinitialiser toutes les statistiques » sur chaque écran liste (types, catégories, tags, règles), au même endroit que « Créer... » ;
+- **toutes sortes confondues**, une action du même nom sur l'écran inbox.
+
+Réinitialiser une **catégorie** réinitialise aussi tous ses tags : une statistique de tag n'a plus de sens si on considère sa catégorie comme inutilisée. La confirmation le précise explicitement.
+
 ## 4. Nom et chemin
 
 ### 4.1 Slugification
