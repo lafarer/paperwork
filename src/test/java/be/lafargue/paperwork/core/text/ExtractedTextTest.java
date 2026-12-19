@@ -81,12 +81,17 @@ class ExtractedTextTest {
   }
 
   @Test
-  void originalTextByPageJoinsEachPageSWordsWithASingleSpace() {
-    Page page1 = new Page(1, List.of(new Word("Facture", ANY), new Word("SWDE", ANY)));
-    Page page2 = new Page(2, List.of(new Word("électricité", ANY)));
-    ExtractedText text = ExtractedText.from(List.of(page1, page2));
+  void textOfJoinsTheOriginalNonNormalizedWordsOfAPosition() {
+    Page page = new Page(1, List.of(new Word("Rue", ANY), new Word("de", ANY), new Word("LA", ANY), new Word("Paix", ANY)));
+    ExtractedText text = ExtractedText.from(List.of(page));
 
-    assertThat(text.originalTextByPage())
-        .containsExactly(new ExtractedText.PageText(1, "Facture SWDE"), new ExtractedText.PageText(2, "électricité"));
+    assertThat(text.textOf(new TextPosition(1, 0, 3))).isEqualTo("Rue de LA Paix");
+  }
+
+  @Test
+  void textOfIsEmptyForAPositionOnAnUnknownPage() {
+    ExtractedText text = ExtractedText.from(List.of(new Page(1, List.of(new Word("Facture", ANY)))));
+
+    assertThat(text.textOf(new TextPosition(2, 0, 0))).isEmpty();
   }
 }

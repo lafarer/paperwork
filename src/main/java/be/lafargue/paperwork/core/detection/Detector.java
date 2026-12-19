@@ -58,7 +58,7 @@ public final class Detector {
 
     List<RuleCandidate> ruleCandidates =
         matchRules(text, definitions.activeRules(), definitions, selectedType, selectedTypeId, tagSelections, provisionalDate);
-    String selectedRuleId = resolveSelectedRule(ruleCandidates, userChoices.ruleId());
+    String selectedRuleId = resolveSelectedRule(ruleCandidates, userChoices, definitions);
     Optional<Rule> selectedRule = selectedRuleId != null ? definitions.ruleById(selectedRuleId) : Optional.empty();
 
     LocalDate selectedDate =
@@ -250,10 +250,26 @@ public final class Detector {
         .orElse(value);
   }
 
-  /** Honors a saved choice only as long as it is still a valid candidate (the type or tags may have changed since). */
-  private static String resolveSelectedRule(List<RuleCandidate> candidates, String savedChoice) {
+  /**
+   * A rule picked by hand in the review's rule search ({@code manualRuleId}) always wins, as long
+   * as it still exists and is active - unlike a candidate's own {@code ruleId}, it is never
+   * reassessed against the current type or tags (that is the point of picking one by hand: none of
+   * them had to match in the first place). Failing that, a saved candidate choice only wins while
+   * still a valid candidate (the type or tags may have changed since) - and failing that, an
+   * explicit "Aucune" ({@code ruleExplicitlyCleared}) blocks the usual single-candidate
+   * preselection below, the only way otherwise to decline a sole detected candidate.
+   */
+  private static String resolveSelectedRule(List<RuleCandidate> candidates, UserChoices userChoices, Definitions definitions) {
+    String manualChoice = userChoices.manualRuleId();
+    if (manualChoice != null && definitions.ruleById(manualChoice).filter(Rule::active).isPresent()) {
+      return manualChoice;
+    }
+    String savedChoice = userChoices.ruleId();
     if (savedChoice != null && candidates.stream().anyMatch(candidate -> candidate.id().equals(savedChoice))) {
       return savedChoice;
+    }
+    if (userChoices.ruleExplicitlyCleared()) {
+      return null; // The candidates' own "Aucune" - never re-silently-preselect a sole candidate.
     }
     return candidates.size() == 1 ? candidates.get(0).id() : null;
   }

@@ -138,9 +138,10 @@ class ArchivingEndToEndTest {
     Path typesFile = tempDir.resolve("data/definitions/types.yaml");
     Files.writeString(typesFile, "- id: \"facture\"\n  name: \"Facture\"\n  keywords: [\"facture\"]\n  active: true\n");
     // The saved type choice already shows "Facture" regardless of the keyword reload; wait for
-    // the freshly detected candidate badge instead, since createRule() below re-persists whatever
-    // types the store currently holds and must not race ahead of the hand-edited keyword.
-    awaitUntil(() -> bodyOf("/inbox/preview/facture-swde-1.pdf").contains("data-candidate=\"Facture:facture\""));
+    // the freshly detected candidate's own highlight-toggle eye instead, since createRule() below
+    // re-persists whatever types the store currently holds and must not race ahead of the
+    // hand-edited keyword.
+    awaitUntil(() -> bodyOf("/inbox/preview/facture-swde-1.pdf").contains("data-candidate=\"Facture\""));
 
     mockMvc
         .perform(

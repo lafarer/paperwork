@@ -2,6 +2,7 @@ package be.lafargue.paperwork.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import be.lafargue.paperwork.config.PaperworkProperties;
 import be.lafargue.paperwork.core.definitions.ContainsExpression;
@@ -12,6 +13,7 @@ import be.lafargue.paperwork.core.definitions.Tag;
 import be.lafargue.paperwork.core.definitions.Type;
 import be.lafargue.paperwork.core.detection.KeywordMatch;
 import be.lafargue.paperwork.core.detection.Proposition;
+import be.lafargue.paperwork.core.detection.RuleCandidate;
 import be.lafargue.paperwork.core.detection.TypeCandidate;
 import be.lafargue.paperwork.core.detection.UserChoices;
 import be.lafargue.paperwork.core.text.ExtractedText;
@@ -32,6 +34,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -185,14 +188,209 @@ class ReviewServiceTest {
   }
 
   @Test
-  void clearingTheRuleSavesANullChoice() {
+  void clearingTheRuleSavesANullChoiceAndRemembersItAsAnExplicitRefusal() {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(new Type("facture", "Facture", List.of("facture"), true)),
+            List.of(
+                new Rule(
+                    "eau-swde", "Eau SWDE", List.of("facture"), new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, true))));
     analysisStore.save(
         Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now())
             .withUserChoices(new UserChoices("facture", "eau-swde")));
 
-    reviewService.chooseRule("sha-1", " ");
+    Proposition proposition = reviewService.chooseRule("sha-1", " ");
 
-    assertThat(analysisStore.find("sha-1").orElseThrow().userChoices().ruleId()).isNull();
+    UserChoices saved = analysisStore.find("sha-1").orElseThrow().userChoices();
+    assertThat(saved.ruleId()).isNull();
+    assertThat(saved.ruleExplicitlyCleared()).isTrue();
+    // The sole candidate ("eau-swde") is not silently reselected despite the explicit "Aucune".
+    assertThat(proposition.ruleCandidates()).hasSize(1);
+    assertThat(proposition.selectedRuleId()).isNull();
+  }
+
+  @Test
+  void choosingARealCandidateRuleClearsAnEarlierExplicitRefusal() {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(new Type("facture", "Facture", List.of("facture"), true)),
+            List.of(
+                new Rule(
+                    "eau-swde", "Eau SWDE", List.of("facture"), new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, true))));
+    analysisStore.save(
+        Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now())
+            .withUserChoices(new UserChoices("facture", null, null, Map.of(), null, true)));
+
+    reviewService.chooseRule("sha-1", "eau-swde");
+
+    assertThat(analysisStore.find("sha-1").orElseThrow().userChoices().ruleExplicitlyCleared()).isFalse();
+  }
+
+  @Test
+  void choosingAManualRuleClearsAnEarlierExplicitRefusal() {
+    analysisStore.save(
+        Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now())
+            .withUserChoices(new UserChoices("facture", null, null, Map.of(), null, true)));
+
+    reviewService.chooseManualRule("sha-1", "autre");
+
+    assertThat(analysisStore.find("sha-1").orElseThrow().userChoices().ruleExplicitlyCleared()).isFalse();
+  }
+
+  /**
+   * The review has no "Aucune" item of its own among the candidates - the combobox's own
+   * "show-clear" is the only way left to explicitly land on "no rule", so clearing a manual
+   * choice (blank {@code manualRuleId}) must count as that same explicit refusal, exactly like
+   * "Aucune" used to for {@link ReviewService#chooseRule}.
+   */
+  @Test
+  void clearingAManualRuleCountsAsAnExplicitRefusalAndBlocksSoleCandidatePreselection() {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(new Type("facture", "Facture", List.of("facture"), true)),
+            List.of(
+                new Rule(
+                    "eau-swde", "Eau SWDE", List.of("facture"), new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, true))));
+    analysisStore.save(
+        Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now())
+            .withUserChoices(new UserChoices("facture", null, null, Map.of(), "autre")));
+
+    Proposition proposition = reviewService.chooseManualRule("sha-1", " ");
+
+    UserChoices saved = analysisStore.find("sha-1").orElseThrow().userChoices();
+    assertThat(saved.manualRuleId()).isNull();
+    assertThat(saved.ruleExplicitlyCleared()).isTrue();
+    assertThat(proposition.ruleCandidates()).hasSize(1);
+    assertThat(proposition.selectedRuleId()).isNull();
+  }
+
+  @Test
+  void choosingAManualRuleWinsEvenWithoutMatchingAndClearsTheCandidateChoice() {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(new Type("facture", "Facture", List.of("facture"), true), new Type("paie", "Fiche de paie", List.of("paie"), true)),
+            // Wrong type for this document ("paie") - never a candidate, matchRules excludes it outright.
+            List.of(new Rule("autre", "Autre règle", List.of("paie"), null, "divers/autre", null, true))));
+    analysisStore.save(
+        Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now())
+            .withUserChoices(new UserChoices("facture", "eau-swde")));
+
+    Proposition proposition = reviewService.chooseManualRule("sha-1", "autre");
+
+    assertThat(proposition.ruleCandidates()).isEmpty();
+    assertThat(proposition.selectedRuleId()).isEqualTo("autre");
+    UserChoices saved = analysisStore.find("sha-1").orElseThrow().userChoices();
+    assertThat(saved.ruleId()).isNull();
+    assertThat(saved.manualRuleId()).isEqualTo("autre");
+  }
+
+  @Test
+  void clearingTheManualRuleSavesANullChoice() {
+    analysisStore.save(
+        Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now())
+            .withUserChoices(new UserChoices("facture", null, null, Map.of(), "autre")));
+
+    reviewService.chooseManualRule("sha-1", " ");
+
+    assertThat(analysisStore.find("sha-1").orElseThrow().userChoices().manualRuleId()).isNull();
+  }
+
+  @Test
+  void choosingACandidateRuleClearsAPreviousManualChoice() {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(new Type("facture", "Facture", List.of("facture"), true)),
+            List.of(
+                new Rule(
+                    "eau-swde", "Eau SWDE", List.of("facture"), new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, true))));
+    analysisStore.save(
+        Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now())
+            .withUserChoices(new UserChoices("facture", null, null, Map.of(), "autre")));
+
+    reviewService.chooseRule("sha-1", "eau-swde");
+
+    assertThat(analysisStore.find("sha-1").orElseThrow().userChoices().manualRuleId()).isNull();
+  }
+
+  @Test
+  void manualRuleCandidateIsEmptyWhenTheSelectedRuleIsAlreadyACandidate() {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(new Type("facture", "Facture", List.of("facture"), true)),
+            List.of(
+                new Rule(
+                    "eau-swde", "Eau SWDE", List.of("facture"), new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, true))));
+    analysisStore.save(
+        Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now())
+            .withUserChoices(new UserChoices("facture", "eau-swde")));
+
+    Proposition proposition = reviewService.propositionFor("sha-1");
+
+    assertThat(reviewService.manualRuleCandidate(proposition)).isEmpty();
+  }
+
+  @Test
+  void manualRuleCandidateComputesItsOwnPreviewOutsideMatchingConditions() {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(new Type("facture", "Facture", List.of("facture"), true)),
+            List.of(new Rule("autre", "Autre règle", List.of("paie"), null, "divers/autre/{annee}", null, true))));
+    analysisStore.save(
+        Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now())
+            .withUserChoices(new UserChoices("facture", null, LocalDate.of(2026, 10, 15), Map.of(), "autre")));
+
+    Proposition proposition = reviewService.propositionFor("sha-1");
+
+    assertThat(reviewService.manualRuleCandidate(proposition))
+        .map(candidate -> candidate.pathPreview() + "/" + candidate.fileNamePreview())
+        .contains("divers/autre/2026/2026-10-15_facture");
+  }
+
+  @Test
+  void searchRulesExcludesCandidatesNormalizesAndOrdersByUsage() {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(new Type("facture", "Facture", List.of("facture"), true)),
+            List.of(
+                new Rule(
+                    "eau-swde", "Eau SWDE", List.of("facture"), new ContainsExpression(List.of(List.of("swde"))), "divers/eau", null, true),
+                new Rule(
+                    "eau-vmw",
+                    "Eau VMW",
+                    List.of("facture"),
+                    new ContainsExpression(List.of(List.of("vmw"))),
+                    "divers/eau-vmw",
+                    null,
+                    true),
+                new Rule(
+                    "electricite",
+                    "Electricite",
+                    List.of("facture"),
+                    new ContainsExpression(List.of(List.of("electricite"))),
+                    "divers/elec",
+                    null,
+                    true))));
+    usageStore.recordUsage(Set.of("eau-vmw"), Instant.now());
+    analysisStore.save(
+        Analysis.extracted("sha-1", "facture.pdf", textOf("facture swde du mois"), Instant.now())
+            .withUserChoices(new UserChoices("facture")));
+    Proposition proposition = reviewService.propositionFor("sha-1");
+    assertThat(proposition.ruleCandidates()).extracting("id").containsExactly("eau-swde");
+
+    List<String> results = reviewService.searchRules(proposition, "eau").stream().map(RuleCandidate::id).toList();
+
+    // "eau-swde" is already a candidate (excluded here) ; "eau-vmw" has a use, so it ranks first.
+    assertThat(results).containsExactly("eau-vmw");
+    assertThat(reviewService.searchRules(proposition, "ÉLECTRICITÉ").stream().map(RuleCandidate::id).toList())
+        .containsExactly("electricite");
   }
 
   @Test
@@ -503,10 +701,76 @@ class ReviewServiceTest {
   }
 
   @Test
+  void highlightsForGivesOneTypeCandidateKeyPerTypeRegardlessOfWhichKeywordMatched() {
+    definitionsStore.save(
+        new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture", "invoice"), true))));
+    analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("Facture et invoice du mois"), Instant.now()));
+
+    List<Highlight> highlights = reviewService.highlightsFor("sha-1");
+
+    assertThat(highlights).filteredOn(h -> h.kind().equals("type")).extracting(Highlight::candidateKey).containsOnly("Facture");
+  }
+
+  @Test
+  void detectedTextOfJoinsDistinctOriginalOccurrencesAndDropsDuplicates() {
+    analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("Facture FACTURE Dupont"), Instant.now()));
+
+    String detected =
+        reviewService.detectedTextOf(
+            "sha-1",
+            List.of(new TextPosition(1, 0, 0), new TextPosition(1, 0, 0), new TextPosition(1, 1, 1), new TextPosition(1, 2, 2)));
+
+    assertThat(detected).isEqualTo("Facture, FACTURE, Dupont");
+  }
+
+  @Test
+  void detectedTextOfIsEmptyForAnUnknownDocument() {
+    assertThat(reviewService.detectedTextOf("missing", List.of(new TextPosition(1, 0, 0)))).isEmpty();
+  }
+
+  @Test
   void highlightsForIsEmptyBeforeExtraction() {
     analysisStore.save(Analysis.waiting("sha-1", "facture.pdf", Instant.now()));
 
     assertThat(reviewService.highlightsFor("sha-1")).isEmpty();
+  }
+
+  @Test
+  void textHighlightsForMarksTypeAndTagWordsAndGroupsThePlainOnesTogether() {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(new Type("facture", "Facture", List.of("facture"), true)),
+            List.of(),
+            List.of(new Category("personne", "Personne", "#3b82f6", true)),
+            List.of(new Tag("dupont", "Dupont", "personne", new ContainsExpression(List.of(List.of("dupont"))), true))));
+    analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("Facture Dupont habite ici"), Instant.now()));
+
+    List<HighlightedPageText> pages = reviewService.textHighlightsFor("sha-1");
+
+    assertThat(pages).hasSize(1);
+    assertThat(pages.get(0).segments())
+        .extracting(TextSegment::text, TextSegment::kind, TextSegment::candidateKey)
+        .containsExactly(
+            tuple("Facture", "type", "Facture"), tuple(" Dupont", "tag", "dupont"), tuple(" habite ici", null, null));
+  }
+
+  @Test
+  void textHighlightsForGivesOneTypeCandidateKeyPerTypeRegardlessOfWhichKeywordMatched() {
+    definitionsStore.save(
+        new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture", "invoice"), true))));
+    analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("Facture et invoice du mois"), Instant.now()));
+
+    List<TextSegment> segments = reviewService.textHighlightsFor("sha-1").get(0).segments();
+
+    assertThat(segments).filteredOn(segment -> "type".equals(segment.kind())).extracting(TextSegment::candidateKey).containsOnly("Facture");
+  }
+
+  @Test
+  void textHighlightsForIsEmptyBeforeExtraction() {
+    analysisStore.save(Analysis.waiting("sha-1", "facture.pdf", Instant.now()));
+
+    assertThat(reviewService.textHighlightsFor("sha-1")).isEmpty();
   }
 
   private static ExtractedText textOf(String sentence) {

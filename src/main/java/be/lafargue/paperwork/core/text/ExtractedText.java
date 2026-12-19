@@ -81,13 +81,14 @@ public record ExtractedText(List<Page> pages, String normalizedText, List<Normal
     return List.of();
   }
 
-  /** One page's original (non-normalized) words, joined back into readable text. */
-  public record PageText(int number, String text) {}
-
-  /** The original text of each page, for display (not for matching - see {@link #normalizedText}). */
-  public List<PageText> originalTextByPage() {
-    return pages.stream()
-        .map(page -> new PageText(page.number(), page.words().stream().map(Word::text).collect(Collectors.joining(" "))))
-        .toList();
+  /** The original (non-normalized) text a {@link TextPosition} covers, for display (e.g. a candidate's own highlight-toggle tooltip). */
+  public String textOf(TextPosition position) {
+    for (Page page : pages) {
+      if (page.number() == position.page()) {
+        return page.words().subList(position.wordStart(), position.wordEnd() + 1).stream().map(Word::text).collect(Collectors.joining(" "));
+      }
+    }
+    return "";
   }
+
 }

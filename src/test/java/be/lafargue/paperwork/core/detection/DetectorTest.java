@@ -382,6 +382,76 @@ class DetectorTest {
   }
 
   @Test
+  void aManuallyPickedRuleAlwaysWinsEvenWithoutMatchingAnyCondition() {
+    ExtractedText text = textOf("facture engie du mois");
+    Definitions definitions =
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(type("facture", "Facture", "facture")),
+            // Wrong type ("paie", never detected here) and a "contains" text absent from the
+            // document: matchRules excludes it from ruleCandidates outright.
+            List.of(rule("other", "Autre règle", "paie", "divers/autre", null, "jamais-present")));
+
+    Proposition proposition = Detector.detect(text, definitions, new UserChoices("facture", null, null, Map.of(), "other"), TODAY);
+
+    assertThat(proposition.ruleCandidates()).isEmpty();
+    assertThat(proposition.selectedRuleId()).isEqualTo("other");
+  }
+
+  @Test
+  void aManuallyPickedRuleIsIgnoredOnceInactiveOrUnknown() {
+    ExtractedText text = textOf("facture engie du mois");
+    Definitions definitions =
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(type("facture", "Facture", "facture")),
+            List.of(new Rule("inactive", "Désactivée", List.of("facture"), null, "divers/x", null, false)));
+
+    Proposition withInactiveRule =
+        Detector.detect(text, definitions, new UserChoices("facture", null, null, Map.of(), "inactive"), TODAY);
+    assertThat(withInactiveRule.selectedRuleId()).isNull();
+
+    Proposition withUnknownRule =
+        Detector.detect(text, definitions, new UserChoices("facture", null, null, Map.of(), "does-not-exist"), TODAY);
+    assertThat(withUnknownRule.selectedRuleId()).isNull();
+  }
+
+  @Test
+  void explicitlyChoosingNoRuleIsNeverOverriddenBySoleCandidatePreselection() {
+    ExtractedText text = textOf("facture engie du mois");
+    Definitions definitions =
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(type("facture", "Facture", "facture")),
+            List.of(rule("engie", "Electricite Engie", "facture", "habitations/energie/engie", null, "engie")));
+
+    Proposition withoutChoice = Detector.detect(text, definitions, new UserChoices("facture"), TODAY);
+    assertThat(withoutChoice.selectedRuleId()).isEqualTo("engie");
+
+    Proposition explicitlyNone =
+        Detector.detect(text, definitions, new UserChoices("facture", null, null, Map.of(), null, true), TODAY);
+    assertThat(explicitlyNone.ruleCandidates()).hasSize(1);
+    assertThat(explicitlyNone.selectedRuleId()).isNull();
+  }
+
+  @Test
+  void aManuallyPickedRuleWinsEvenOverAnEarlierExplicitNoneChoice() {
+    ExtractedText text = textOf("facture engie du mois");
+    Definitions definitions =
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(type("facture", "Facture", "facture")),
+            List.of(
+                rule("engie", "Electricite Engie", "facture", "habitations/energie/engie", null, "engie"),
+                new Rule("other", "Autre règle", List.of("facture"), null, "divers/autre", null, true)));
+
+    Proposition proposition =
+        Detector.detect(text, definitions, new UserChoices("facture", null, null, Map.of(), "other", true), TODAY);
+
+    assertThat(proposition.selectedRuleId()).isEqualTo("other");
+  }
+
+  @Test
   void preselectsTheOnlyDateFound() {
     ExtractedText text = textOfLines(new LineSpec("Facture du 15 octobre 2026", 0));
     Definitions definitions = Definitions.empty();

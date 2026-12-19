@@ -12,18 +12,24 @@ import be.lafargue.paperwork.core.detection.Detector;
 import be.lafargue.paperwork.core.detection.CategorySelection;
 import be.lafargue.paperwork.core.detection.KeywordMatch;
 import be.lafargue.paperwork.core.detection.Proposition;
+import be.lafargue.paperwork.core.detection.RuleCandidate;
 import be.lafargue.paperwork.core.detection.TagCandidate;
 import be.lafargue.paperwork.core.detection.TypeCandidate;
 import be.lafargue.paperwork.core.detection.UserChoices;
 import be.lafargue.paperwork.core.naming.NameTemplate;
 import be.lafargue.paperwork.core.naming.Ids;
+import be.lafargue.paperwork.core.naming.PathTemplate;
 import be.lafargue.paperwork.core.text.ExtractedText;
+import be.lafargue.paperwork.core.text.Page;
+import be.lafargue.paperwork.core.text.PhraseMatcher;
 import be.lafargue.paperwork.core.text.Rectangle;
 import be.lafargue.paperwork.core.text.TextPosition;
+import be.lafargue.paperwork.core.text.Word;
 import be.lafargue.paperwork.extraction.TesseractAvailabilityCheck;
 import be.lafargue.paperwork.storage.Analysis;
 import be.lafargue.paperwork.storage.AnalysisStore;
 import be.lafargue.paperwork.storage.DefinitionsStore;
+import be.lafargue.paperwork.storage.Usage;
 import be.lafargue.paperwork.storage.UsageStore;
 import java.io.IOException;
 import java.time.Clock;
@@ -31,11 +37,13 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -156,6 +164,59 @@ public class ReviewService {
     return properties.fallbackPath() + "/" + NameTemplate.defaultName(proposition.selectedDate(), proposition.selectedType());
   }
 
+  /**
+   * The path/name preview for a rule picked by hand (the review's rule search), when it is not
+   * already one of the detected candidates - those already carry their own preview via {@link
+   * Proposition#selectedRuleCandidate()}. Empty once the rule has been deleted or deactivated since
+   * it was picked (Detector.resolveSelectedRule then ignores it and falls back as usual).
+   */
+  public Optional<RuleCandidate> manualRuleCandidate(Proposition proposition) {
+    if (proposition.selectedRuleId() == null || proposition.selectedRuleCandidate().isPresent()) {
+      return Optional.empty();
+    }
+    return definitionsStore.current().ruleById(proposition.selectedRuleId()).filter(Rule::active).map(rule -> previewOf(rule, proposition));
+  }
+
+  /**
+   * Active rules whose name matches {@code query} (analyse-fonctionnelle.md 4, normalized text),
+   * excluding those already shown as a detected candidate, for the review's rule search combobox.
+   * Ranked by use count then name, capped at 20 - a type-ahead, not an exhaustive list.
+   */
+  public List<RuleCandidate> searchRules(Proposition proposition, String query) {
+    String normalizedQuery = PhraseMatcher.normalizePhrase(query == null ? "" : query);
+    Set<String> candidateIds = proposition.ruleCandidates().stream().map(RuleCandidate::id).collect(Collectors.toSet());
+    return definitionsStore.current().activeRules().stream()
+        .filter(rule -> !candidateIds.contains(rule.id()))
+        .filter(rule -> normalizedQuery.isEmpty() || PhraseMatcher.normalizePhrase(rule.name()).contains(normalizedQuery))
+        .sorted(
+            Comparator.<Rule>comparingInt(rule -> -usageStore.find(rule.id()).map(Usage::useCount).orElse(0))
+                .thenComparing(Rule::name, String.CASE_INSENSITIVE_ORDER))
+        .limit(20)
+        .map(rule -> previewOf(rule, proposition))
+        .toList();
+  }
+
+  /**
+   * A rule's own path/name preview in the context of this proposition's current type, tags and
+   * date, regardless of whether the rule's own conditions (type, "contains", requested categories)
+   * are actually satisfied - unlike {@code Detector.matchRules}, this is for a rule picked by hand,
+   * which does not need to match anything.
+   */
+  private RuleCandidate previewOf(Rule rule, Proposition proposition) {
+    Definitions definitions = definitionsStore.current();
+    Map<String, String> values =
+        Detector.templateValues(proposition.selectedType(), proposition.tagSelections(), definitions, proposition.selectedDate());
+    Optional<String> selectedTypeId =
+        proposition.selectedType() != null ? definitions.typeByName(proposition.selectedType()).map(Type::id) : Optional.empty();
+    String pathPreview = PathTemplate.resolve(rule.path(), values);
+    String pattern = selectedTypeId.map(rule::fileNamePatternFor).orElse(rule.fileName());
+    String fileNamePreview =
+        pattern != null
+            ? PathTemplate.resolveFileName(pattern, values)
+            : NameTemplate.defaultName(proposition.selectedDate(), proposition.selectedType());
+    return new RuleCandidate(rule.id(), rule.name(), pathPreview, fileNamePreview);
+  }
+
   /** The tag's name when the selection resolves to an actual tag of its category, otherwise the free text/id as-is, for display in the review. */
   public String tagDisplayValue(CategorySelection selection) {
     String value = selection.selectedValue();
@@ -238,10 +299,9 @@ public class ReviewService {
     for (TypeCandidate candidate : proposition.typeCandidates()) {
       boolean selected = candidate.name().equals(proposition.selectedType());
       for (KeywordMatch match : candidate.keywordMatches()) {
-        String candidateKey = candidate.name() + ":" + match.keyword();
         for (TextPosition position : match.positions()) {
           for (Rectangle rectangle : text.rectanglesOf(position)) {
-            highlights.add(Highlight.type(position.page(), rectangle, candidateKey, selected));
+            highlights.add(Highlight.type(position.page(), rectangle, candidate.name(), selected));
           }
         }
       }
@@ -267,6 +327,91 @@ public class ReviewService {
     return highlights;
   }
 
+  /**
+   * The distinct text(s) actually found in the document at these positions, for a candidate's own
+   * highlight-toggle tooltip (analyse-fonctionnelle.md 6.2) - the real surface occurrence, not the
+   * configured keyword/tag name, which can differ (case, accents, an alternate search value).
+   */
+  public String detectedTextOf(String sha256, List<TextPosition> positions) {
+    return analysisStore
+        .find(sha256)
+        .map(Analysis::extractedText)
+        .map(text -> positions.stream().map(text::textOf).distinct().collect(Collectors.joining(", ")))
+        .orElse("");
+  }
+
+  /** One highlight's kind, toggle key and default visibility - same semantics as {@link Highlight}, word-indexed instead of rectangle-based. */
+  private record Mark(String kind, String candidateKey, boolean visibleByDefault) {}
+
+  /**
+   * The same candidates as {@link #highlightsFor} (same {@code kind}/{@code candidateKey}, so the
+   * same badge click toggles both), but as text segments for the "Texte extrait" tab instead of
+   * rectangles for the image/PDF overlay - no per-category color there (analyse-fonctionnelle.md
+   * 6.2 only asks for the detected words, not color fidelity with the image view).
+   */
+  public List<HighlightedPageText> textHighlightsFor(String sha256) {
+    Optional<Analysis> analysis = analysisStore.find(sha256);
+    if (analysis.isEmpty() || analysis.get().status() != Analysis.Status.EXTRACTED) {
+      return List.of();
+    }
+    ExtractedText text = analysis.get().extractedText();
+    Proposition proposition = propositionFor(sha256);
+
+    Map<Integer, Map<Integer, Mark>> marksByPage = new HashMap<>();
+    for (TypeCandidate candidate : proposition.typeCandidates()) {
+      boolean selected = candidate.name().equals(proposition.selectedType());
+      Mark mark = new Mark("type", candidate.name(), selected);
+      for (KeywordMatch match : candidate.keywordMatches()) {
+        match.positions().forEach(position -> markRange(marksByPage, position, mark));
+      }
+    }
+    for (CategorySelection selection : proposition.tagSelections()) {
+      for (TagCandidate candidate : selection.candidates()) {
+        boolean selected = candidate.id().equals(selection.selectedValue());
+        Mark mark = new Mark("tag", candidate.id(), selected);
+        candidate.positions().forEach(position -> markRange(marksByPage, position, mark));
+      }
+    }
+    for (DetectedDate date : proposition.dateCandidates()) {
+      boolean selected = date.date().equals(proposition.selectedDate());
+      String candidateKey = date.position().page() + ":" + date.position().wordStart() + ":" + date.position().wordEnd();
+      markRange(marksByPage, date.position(), new Mark("date", candidateKey, selected));
+    }
+
+    return text.pages().stream()
+        .map(page -> new HighlightedPageText(page.number(), segmentsOf(page, marksByPage.getOrDefault(page.number(), Map.of()))))
+        .toList();
+  }
+
+  /** Marks every word of {@code position} with {@code mark} - a word already marked (an earlier, overlapping match) keeps its first mark. */
+  private static void markRange(Map<Integer, Map<Integer, Mark>> marksByPage, TextPosition position, Mark mark) {
+    Map<Integer, Mark> marks = marksByPage.computeIfAbsent(position.page(), p -> new HashMap<>());
+    for (int wordIndex = position.wordStart(); wordIndex <= position.wordEnd(); wordIndex++) {
+      marks.putIfAbsent(wordIndex, mark);
+    }
+  }
+
+  /** Groups a page's words into plain/highlighted runs, a space ahead of every segment but the page's first. */
+  private static List<TextSegment> segmentsOf(Page page, Map<Integer, Mark> marks) {
+    List<TextSegment> segments = new ArrayList<>();
+    List<Word> words = page.words();
+    int index = 0;
+    while (index < words.size()) {
+      Mark mark = marks.get(index);
+      int start = index;
+      while (index < words.size() && Objects.equals(marks.get(index), mark)) {
+        index++;
+      }
+      String prefix = segments.isEmpty() ? "" : " ";
+      String segmentText = prefix + words.subList(start, index).stream().map(Word::text).collect(Collectors.joining(" "));
+      segments.add(
+          mark == null
+              ? new TextSegment(segmentText, null, null, false)
+              : new TextSegment(segmentText, mark.kind(), mark.candidateKey(), mark.visibleByDefault()));
+    }
+    return segments;
+  }
+
   /** A hand-edit error on the definitions files, if any (analyse-fonctionnelle.md 9.3). */
   public String lastDefinitionsError() {
     return definitionsStore.lastReloadError();
@@ -290,19 +435,56 @@ public class ReviewService {
     Analysis analysis = analysisOf(sha256);
     UserChoices current = Optional.ofNullable(analysis.userChoices()).orElse(UserChoices.NONE);
     analysisStore.save(
-        analysis.withUserChoices(new UserChoices(resolvedTypeId, current.ruleId(), current.date(), current.tagChoices())));
+        analysis.withUserChoices(
+            new UserChoices(
+                resolvedTypeId,
+                current.ruleId(),
+                current.date(),
+                current.tagChoices(),
+                current.manualRuleId(),
+                current.ruleExplicitlyCleared())));
 
     return propositionFor(sha256);
   }
 
-  /** Saves the rule chosen among the candidates, or clears the choice when {@code ruleId} is blank. */
+  /**
+   * Saves the rule chosen among the candidates; a blank {@code ruleId} is remembered as an
+   * explicit refusal ({@code ruleExplicitlyCleared}), the only way to decline a sole detected
+   * candidate (Detector.resolveSelectedRule would otherwise silently reselect it) - the review no
+   * longer has its own "Aucune" item among the candidates, the combobox's "show-clear" is what
+   * posts blank nowadays ({@link #chooseManualRule}), but this stays just as correct if ever
+   * called that way again. Either way, clears any rule picked by hand instead (the review's rule
+   * search): the two are mutually exclusive, and picking a candidate is always the more explicit,
+   * more recent choice.
+   */
   public Proposition chooseRule(String sha256, String ruleId) {
     String trimmed = ruleId == null ? "" : ruleId.trim();
     Analysis analysis = analysisOf(sha256);
     UserChoices current = Optional.ofNullable(analysis.userChoices()).orElse(UserChoices.NONE);
     analysisStore.save(
         analysis.withUserChoices(
-            new UserChoices(current.typeId(), trimmed.isEmpty() ? null : trimmed, current.date(), current.tagChoices())));
+            new UserChoices(
+                current.typeId(), trimmed.isEmpty() ? null : trimmed, current.date(), current.tagChoices(), null, trimmed.isEmpty())));
+
+    return propositionFor(sha256);
+  }
+
+  /**
+   * Saves a rule picked by hand in the review's rule search - and, either way, clears any
+   * candidate choice instead, for the same reason as {@link #chooseRule}. The combobox's own
+   * "show-clear" is the review's only way to explicitly land on "no rule" (there is no separate
+   * "Aucune" item among the candidates): a blank {@code manualRuleId} is therefore remembered the
+   * same way {@link #chooseRule}'s own "Aucune" is - the only way to decline a sole remaining
+   * candidate, which would otherwise be silently reselected.
+   */
+  public Proposition chooseManualRule(String sha256, String manualRuleId) {
+    String trimmed = manualRuleId == null ? "" : manualRuleId.trim();
+    Analysis analysis = analysisOf(sha256);
+    UserChoices current = Optional.ofNullable(analysis.userChoices()).orElse(UserChoices.NONE);
+    analysisStore.save(
+        analysis.withUserChoices(
+            new UserChoices(
+                current.typeId(), null, current.date(), current.tagChoices(), trimmed.isEmpty() ? null : trimmed, trimmed.isEmpty())));
 
     return propositionFor(sha256);
   }
@@ -314,7 +496,9 @@ public class ReviewService {
     Analysis analysis = analysisOf(sha256);
     UserChoices current = Optional.ofNullable(analysis.userChoices()).orElse(UserChoices.NONE);
     analysisStore.save(
-        analysis.withUserChoices(new UserChoices(current.typeId(), current.ruleId(), date, current.tagChoices())));
+        analysis.withUserChoices(
+            new UserChoices(
+                current.typeId(), current.ruleId(), date, current.tagChoices(), current.manualRuleId(), current.ruleExplicitlyCleared())));
 
     return propositionFor(sha256);
   }
@@ -336,7 +520,14 @@ public class ReviewService {
       updatedChoices.put(categoryId, resolvedValue);
     }
     analysisStore.save(
-        analysis.withUserChoices(new UserChoices(current.typeId(), current.ruleId(), current.date(), updatedChoices)));
+        analysis.withUserChoices(
+            new UserChoices(
+                current.typeId(),
+                current.ruleId(),
+                current.date(),
+                updatedChoices,
+                current.manualRuleId(),
+                current.ruleExplicitlyCleared())));
 
     return propositionFor(sha256);
   }

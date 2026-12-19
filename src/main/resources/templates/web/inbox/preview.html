@@ -247,71 +247,131 @@
         <sl:card size="sm">
             <sl:card-header>
                 <sl:card-title level="2" th:text="#{inbox_rule_label}">Règle</sl:card-title>
-                <sl:card-action th:if="${!proposition.ruleCandidates().isEmpty()}">
-                    <sl:badge variant="secondary" th:text="#{inbox_rule_matching_count(${proposition.ruleCandidates().size()})}">
-                        3 matching rules
-                    </sl:badge>
-                </sl:card-action>
-            </sl:card-header>
-            <sl:card-content>
-                <form th:if="${row.supported() and !proposition.ruleCandidates().isEmpty()}"
-                      th:with="selectedCandidate=${proposition.selectedRuleCandidate().orElse(null)}">
-                    <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
-                    <sl:field>
-                        <sl:radio-group>
-                            <sl:label>
-                                <sl:radio-group-item name="ruleId" value="" th:checked="${proposition.selectedRuleId() == null}"
-                                                      th:disabled="${waiting}"
-                                                      th:attr="hx-post=@{/inbox/choose-rule}"
-                                                      hx-trigger="change" hx-include="closest form"
-                                                      hx-target="closest #rule-section" hx-swap="outerHTML"/>
-                                <span th:text="#{inbox_select_none}">—</span>
-                            </sl:label>
-                            <sl:label th:each="candidate : ${proposition.ruleCandidates()}">
-                                <sl:radio-group-item name="ruleId" th:value="${candidate.id()}"
-                                                      th:checked="${candidate.id() == proposition.selectedRuleId()}"
-                                                      th:disabled="${waiting}"
-                                                      th:attr="hx-post=@{/inbox/choose-rule}"
-                                                      hx-trigger="change" hx-include="closest form"
-                                                      hx-target="closest #rule-section" hx-swap="outerHTML"/>
-                                <div>
-                                    <div th:text="${candidate.name()}">Eau SWDE</div>
-                                    <div class="definition-path-preview">
-                                        <sl:icon name="arrow-right" size="14"/>
-                                        <span th:text="${candidate.pathPreview()} + '/' + ${candidate.fileNamePreview()}">
-                                            divers/eau/2026-10-15_eau-swde
-                                        </span>
-                                    </div>
-                                </div>
-                            </sl:label>
-                        </sl:radio-group>
-                        <sl:field-description th:unless="${selectedCandidate != null}" th:text="#{inbox_rule_fallback(${fallbackPreview})}">
-                            Aucune règle ne convient, repli vers divers/a-classer/2026-10-15_facture.
-                        </sl:field-description>
-                    </sl:field>
+                <sl:card-action th:if="${row.supported()}">
                     <div class="field-inline">
-                        <sl:button as="a" size="icon-xs" variant="ghost" th:disabled="${selectedRuleDefinition == null or waiting}"
-                                   th:href="@{/rules/{id}/edit(id=${selectedRuleDefinition != null ? selectedRuleDefinition.id() : ''}, returnUrl=${previewUrl}, forSha256=${row.sha256()})}"
-                                   th:attr="aria-label=#{definitions_action_edit}">
-                            <sl:icon name="pencil"/>
-                        </sl:button>
+                        <sl:badge th:if="${!proposition.ruleCandidates().isEmpty()}" variant="secondary"
+                                  th:text="#{inbox_rule_matching_count(${proposition.ruleCandidates().size()})}">
+                            3 matching rules
+                        </sl:badge>
+                        <sl:separator th:if="${!proposition.ruleCandidates().isEmpty()}" orientation="vertical"/>
                         <sl:button as="a" size="icon-xs" variant="ghost" th:disabled="${waiting}"
                                    th:href="@{/rules/new(returnUrl=${previewUrl}, forSha256=${row.sha256()})}"
                                    th:attr="aria-label=#{inbox_rule_create}">
                             <sl:icon name="plus"/>
                         </sl:button>
                     </div>
+                </sl:card-action>
+            </sl:card-header>
+            <sl:card-content>
+                <form th:if="${row.supported() and (!proposition.ruleCandidates().isEmpty() or manualRuleCandidate != null)}"
+                      th:with="selectedCandidate=${proposition.selectedRuleCandidate().orElse(null)}">
+                    <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
+                    <sl:field>
+                        <sl:item-group>
+                            <sl:item variant="outline" size="sm" th:each="candidate : ${proposition.ruleCandidates()}">
+                                <sl:radio-group-item name="ruleId" th:value="${candidate.id()}"
+                                                      th:checked="${candidate.id() == proposition.selectedRuleId()}"
+                                                      th:disabled="${waiting}"
+                                                      th:attr="hx-post=@{/inbox/choose-rule}"
+                                                      hx-trigger="change" hx-include="closest form"
+                                                      hx-target="closest #rule-section" hx-swap="outerHTML"/>
+                                <sl:item-content>
+                                    <sl:item-title th:text="${candidate.name()}">Eau SWDE</sl:item-title>
+                                    <sl:item-description>
+                                        <sl:icon name="arrow-right" size="14"/>
+                                        <span th:text="${candidate.pathPreview()} + '/' + ${candidate.fileNamePreview()}">
+                                            divers/eau/2026-10-15_eau-swde
+                                        </span>
+                                    </sl:item-description>
+                                </sl:item-content>
+                                <sl:item-actions th:if="${candidate.id() == proposition.selectedRuleId()}">
+                                    <sl:button as="a" size="icon-xs" variant="ghost" th:disabled="${selectedRuleDefinition == null or waiting}"
+                                               th:href="@{/rules/{id}/edit(id=${selectedRuleDefinition != null ? selectedRuleDefinition.id() : ''}, returnUrl=${previewUrl}, forSha256=${row.sha256()})}"
+                                               th:attr="aria-label=#{definitions_action_edit}">
+                                        <sl:icon name="pencil"/>
+                                    </sl:button>
+                                </sl:item-actions>
+                            </sl:item>
+                            <!--/*
+                              A rule picked by hand (the review's rule search, below): participates in the same
+                              native radio-group (shared name="ruleId") purely for mutual-exclusion/visual
+                              selection - clicking any detected candidate above unchecks it for free, and that
+                              radio's own hx-post (/inbox/choose-rule) already clears manualRuleId server-side
+                              (ReviewService.chooseRule), so no extra wiring is needed to "take back" the
+                              selection. This item's own radio can in practice never fire a "change" (it is only
+                              ever rendered already checked), its hx-post is purely defensive. There is no
+                              separate "Aucune" item: the combobox's own "show-clear" below is the review's only
+                              way to land on "no rule" (ReviewService.chooseManualRule).
+                            */-->
+                            <sl:item th:if="${manualRuleCandidate != null}" variant="outline" size="sm">
+                                <sl:radio-group-item name="ruleId" th:value="${manualRuleCandidate.id()}" checked
+                                                      th:disabled="${waiting}"
+                                                      th:attr="hx-post=@{/inbox/choose-rule-manual}"
+                                                      hx-trigger="change" hx-include="closest form"
+                                                      hx-target="closest #rule-section" hx-swap="outerHTML"/>
+                                <sl:item-content>
+                                    <sl:item-title th:text="${manualRuleCandidate.name()} + ' — ' + #{inbox_rule_manual_chosen_suffix}">
+                                        Taxe eau pluie — toiture — choisie manuellement
+                                    </sl:item-title>
+                                    <sl:item-description>
+                                        <sl:icon name="arrow-right" size="14"/>
+                                        <span th:text="${manualRuleCandidate.pathPreview()} + '/' + ${manualRuleCandidate.fileNamePreview()}">
+                                            divers/eau/2026-10-15_taxe-pluie
+                                        </span>
+                                    </sl:item-description>
+                                </sl:item-content>
+                                <sl:item-actions>
+                                    <sl:button as="a" size="icon-xs" variant="ghost" th:disabled="${selectedRuleDefinition == null or waiting}"
+                                               th:href="@{/rules/{id}/edit(id=${selectedRuleDefinition != null ? selectedRuleDefinition.id() : ''}, returnUrl=${previewUrl}, forSha256=${row.sha256()})}"
+                                               th:attr="aria-label=#{definitions_action_edit}">
+                                        <sl:icon name="pencil"/>
+                                    </sl:button>
+                                </sl:item-actions>
+                            </sl:item>
+                        </sl:item-group>
+                        <sl:field-description th:if="${selectedCandidate == null and proposition.selectedRuleId() == null}"
+                                               th:text="#{inbox_rule_fallback(${fallbackPreview})}">
+                            Aucune règle ne convient, repli vers divers/a-classer/2026-10-15_facture.
+                        </sl:field-description>
+                    </sl:field>
                 </form>
-                <div class="rule-fallback" th:if="${row.supported() and proposition.ruleCandidates().isEmpty()}">
+                <div class="rule-fallback"
+                     th:if="${row.supported() and proposition.ruleCandidates().isEmpty() and manualRuleCandidate == null}">
                     <p th:text="#{inbox_rule_fallback(${fallbackPreview})}">
                         Aucune règle ne convient, repli vers divers/a-classer/2026-10-15_facture.
                     </p>
-                    <sl:button as="a" size="icon-xs" variant="ghost" th:disabled="${waiting}"
-                               th:href="@{/rules/new(returnUrl=${previewUrl}, forSha256=${row.sha256()})}"
-                               th:attr="aria-label=#{inbox_rule_create}">
-                        <sl:icon name="plus"/>
-                    </sl:button>
                 </div>
+                <sl:separator th:if="${row.supported()}" orientation="horizontal"/>
+                <form th:if="${row.supported()}">
+                    <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
+                    <sl:field>
+                        <sl:field-label th:text="#{inbox_rule_manual_label}">Autre règle</sl:field-label>
+                        <sl:combobox name="manualRuleId" show-clear auto-highlight th:disabled="${waiting}"
+                                     th:attr="placeholder=#{inbox_rule_manual_placeholder},
+                                              empty=#{inbox_rule_manual_empty},
+                                              search-url=@{/inbox/rules/search(relativePath=${row.relativePath()})},
+                                              hx-post=@{/inbox/choose-rule-manual}"
+                                     hx-trigger="change" hx-include="closest form"
+                                     hx-target="closest #rule-section" hx-swap="outerHTML">
+                            <!--/*
+                              Echoes whichever rule is currently selected (candidate or manual, ruleComboboxEcho -
+                              InboxController.addRuleForms): not just so the combobox shows it, but so its own
+                              "show-clear" button even appears (Shadleaf only shows it once the control has a
+                              value) - the review's only way left to land on "no rule" since the candidates no
+                              longer have their own "Aucune" item.
+                            */-->
+                            <sl:combobox-item th:if="${ruleComboboxEcho != null}" th:value="${ruleComboboxEcho.id()}"
+                                               th:text="${ruleComboboxEcho.name()}" selected>
+                                Taxe eau pluie — toiture
+                            </sl:combobox-item>
+                            <sl:combobox-item th:each="option : ${ruleOptions}"
+                                               th:if="${ruleComboboxEcho == null or option.id() != ruleComboboxEcho.id()}"
+                                               th:value="${option.id()}" th:text="${option.name()}">
+                                Eau VMW
+                            </sl:combobox-item>
+                        </sl:combobox>
+                    </sl:field>
+                </form>
             </sl:card-content>
         </sl:card>
     </div>
@@ -326,32 +386,34 @@
                 <form th:if="${row.supported() and !proposition.dateCandidates().isEmpty()}">
                     <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
                     <sl:field>
-                        <sl:field-label th:text="#{inbox_date_candidates_label}">Dates détectées</sl:field-label>
-                        <sl:radio-group>
-                            <sl:label th:each="candidate : ${proposition.dateCandidates()}">
+                        <sl:item-group>
+                            <sl:item variant="outline" size="sm" th:each="candidate : ${proposition.dateCandidates()}">
                                 <sl:radio-group-item name="date" th:value="${candidate.date()}"
                                                       th:checked="${candidate.date() == proposition.selectedDate()}"
                                                       th:disabled="${waiting}"
                                                       th:attr="hx-post=@{/inbox/choose-date}"
                                                       hx-trigger="change" hx-include="closest form"
                                                       hx-target="closest #date-section" hx-swap="outerHTML"/>
-                                <span th:text="${candidate.date()} + ' (' + (${#strings.isEmpty(candidate.label())} ? '?' : ${candidate.label()}) + ')'">
-                                    2026-10-15 (Date)
-                                </span>
-                            </sl:label>
-                        </sl:radio-group>
+                                <sl:item-content>
+                                    <sl:item-title th:text="${candidate.date()} + ' (' + (${#strings.isEmpty(candidate.label())} ? '?' : ${candidate.label()}) + ')'">
+                                        2026-10-15 (Date)
+                                    </sl:item-title>
+                                    <sl:item-description th:text="${candidate.matchedText()}">15 octobre 2026</sl:item-description>
+                                </sl:item-content>
+                                <sl:item-actions>
+                                    <sl:badge class="candidate-badge"
+                                              th:classappend="${candidate.date() == proposition.selectedDate()} ? 'candidate-badge-active' : ''"
+                                              style="--badge-bg: #3b82f6"
+                                              th:attr="data-kind='date', data-candidate=${candidate.position().page()} + ':' + ${candidate.position().wordStart()} + ':' + ${candidate.position().wordEnd()},
+                                                       aria-label=#{inbox_date_highlight_toggle}">
+                                        <sl:icon name="eye" size="14"/>
+                                    </sl:badge>
+                                </sl:item-actions>
+                            </sl:item>
+                        </sl:item-group>
                     </sl:field>
                 </form>
-                <div class="candidate-badges" th:if="${row.supported() and !proposition.dateCandidates().isEmpty()}">
-                    <sl:badge th:each="candidate : ${proposition.dateCandidates()}"
-                              class="candidate-badge"
-                              th:classappend="${candidate.date() == proposition.selectedDate()} ? 'candidate-badge-active' : ''"
-                              style="--badge-bg: #3b82f6"
-                              th:attr="data-kind='date', data-candidate=${candidate.position().page()} + ':' + ${candidate.position().wordStart()} + ':' + ${candidate.position().wordEnd()}"
-                              th:text="${candidate.matchedText()}">
-                        15 octobre 2026
-                    </sl:badge>
-                </div>
+                <sl:separator th:if="${row.supported() and !proposition.dateCandidates().isEmpty()}"/>
                 <form th:if="${row.supported()}">
                     <input type="hidden" name="relativePath" th:value="${row.relativePath()}"/>
                     <sl:field>
@@ -373,6 +435,14 @@
         <sl:card size="sm">
             <sl:card-header>
                 <sl:card-title level="2" th:text="#{inbox_type_label}">Type</sl:card-title>
+                <sl:card-action th:if="${selectedTypeDetectedText != null}">
+                    <sl:badge class="candidate-badge candidate-badge-active"
+                              style="--badge-bg: #f59e0b"
+                              th:attr="data-kind='type', data-candidate=${proposition.selectedType()},
+                                       aria-label=#{inbox_date_highlight_toggle}, title=${selectedTypeDetectedText}">
+                        <sl:icon name="eye" size="14"/>
+                    </sl:badge>
+                </sl:card-action>
             </sl:card-header>
             <sl:card-content>
                 <form th:if="${row.supported()}">
@@ -409,18 +479,6 @@
                             <sl:icon name="plus"/>
                         </sl:button>
                     </div>
-                    <div class="candidate-badges" th:if="${!proposition.typeCandidates().isEmpty()}">
-                        <th:block th:each="candidate : ${proposition.typeCandidates()}">
-                            <sl:badge th:each="match : ${candidate.keywordMatches()}"
-                                      class="candidate-badge"
-                                      th:classappend="${candidate.name() == proposition.selectedType()} ? 'candidate-badge-active' : ''"
-                                      style="--badge-bg: #f59e0b"
-                                      th:attr="data-kind='type', data-candidate=${candidate.name()} + ':' + ${match.keyword()}"
-                                      th:text="${match.keyword()}">
-                                facture
-                            </sl:badge>
-                        </th:block>
-                    </div>
                 </form>
             </sl:card-content>
         </sl:card>
@@ -434,6 +492,14 @@
                  th:if="${row.supported() and (proposition.selectedRuleId() == null or requiredCategoryIds.contains(selection.categoryId()) or selection.selectedValue() != null)}">
             <sl:card-header>
                 <sl:card-title level="2" th:text="${selection.categoryName()}">category</sl:card-title>
+                <sl:card-action th:if="${tagDetectedTextByCategoryId.get(selection.categoryId()) != null}">
+                    <sl:badge class="candidate-badge candidate-badge-active"
+                              th:style="'--badge-bg:' + ${categoryColorById.get(selection.categoryId())}"
+                              th:attr="data-kind='tag', data-candidate=${selection.selectedValue()},
+                                       aria-label=#{inbox_date_highlight_toggle}, title=${tagDetectedTextByCategoryId.get(selection.categoryId())}">
+                        <sl:icon name="eye" size="14"/>
+                    </sl:badge>
+                </sl:card-action>
             </sl:card-header>
             <sl:card-content>
                 <form>
@@ -476,26 +542,32 @@
                             <sl:icon name="plus"/>
                         </sl:button>
                     </div>
-                    <div class="candidate-badges" th:if="${!selection.candidates().isEmpty()}">
-                        <sl:badge th:each="candidate : ${selection.candidates()}"
-                                  class="candidate-badge"
-                                  th:classappend="${candidate.name() == tagDisplayByCategoryId.get(selection.categoryId())} ? 'candidate-badge-active' : ''"
-                                  th:style="'--badge-bg:' + ${categoryColorById.get(selection.categoryId())}"
-                                  th:attr="data-kind='tag', data-candidate=${candidate.id()}"
-                                  th:text="${candidate.name()}">
-                            Tag
-                        </sl:badge>
-                    </div>
                 </form>
             </sl:card-content>
         </sl:card>
     </div>
     </sl:tabs-content>
     <sl:tabs-content tab="text">
-        <p th:if="${extractedTextPages.isEmpty()}" th:text="#{inbox_text_empty}">Pas encore de texte extrait.</p>
-        <div th:each="pageText : ${extractedTextPages}">
+        <p th:if="${highlightedTextPages.isEmpty()}" th:text="#{inbox_text_empty}">Pas encore de texte extrait.</p>
+        <div th:each="pageText : ${highlightedTextPages}">
             <p class="extracted-text-page-label" th:text="#{inbox_text_page_label(${pageText.number()})}">Page 1</p>
-            <p class="extracted-text-page" th:text="${pageText.text()}">...</p>
+            <!--/*
+              Same highlight-toggle wiring as the image/PDF overlay (highlight, highlight-type/tag/date,
+              data-kind/data-candidate) - the inline script's syncHighlights() scans the whole document for
+              .highlight[data-candidate], so a candidate card's own eye (Champs tab) shows/hides these spans
+              too, with no JS change (architecture.md 6.2/6.3). No per-category color and no click-to-select
+              here, unlike the image view - ReviewService.textHighlightsFor keeps this to what was asked
+              (highlighting the detected words), not full parity with the overlay.
+            */-->
+            <p class="extracted-text-page">
+                <th:block th:each="segment : ${pageText.segments()}">
+                    <span th:if="${segment.highlighted()}"
+                          th:class="'highlight highlight-text highlight-' + ${segment.kind()} + (${segment.visibleByDefault()} ? '' : ' highlight-hidden')"
+                          th:attr="data-kind=${segment.kind()}, data-candidate=${segment.candidateKey()}"
+                          th:text="${segment.text()}">mot</span>
+                    <span th:unless="${segment.highlighted()}" th:text="${segment.text()}">texte</span>
+                </th:block>
+            </p>
         </div>
     </sl:tabs-content>
     </sl:tabs>
@@ -534,6 +606,16 @@
 <th:block th:fragment="ruleChoiceResponse">
     <div th:replace="~{::ruleChoice(oob=false)}"></div>
     <div th:replace="~{::tagChoice(oob=true)}"></div>
+</th:block>
+
+<!--/*
+  The rule search combobox's own search-url response (InboxController.searchRules): raw
+  sl:combobox-item elements, no wrapper - the format Shadleaf's combobox expects back.
+*/-->
+<th:block th:fragment="ruleSearchItems">
+    <sl:combobox-item th:each="result : ${ruleResults}" th:value="${result.id()}" th:text="${result.name()}">
+        Taxe eau pluie — toiture
+    </sl:combobox-item>
 </th:block>
 
 <!--/*

@@ -2,15 +2,14 @@ package be.lafargue.paperwork.web;
 
 import be.lafargue.paperwork.archiving.ArchivingService;
 import be.lafargue.paperwork.core.definitions.Category;
-import be.lafargue.paperwork.core.definitions.Rule;
 import be.lafargue.paperwork.core.definitions.Tag;
 import be.lafargue.paperwork.core.definitions.Type;
 import be.lafargue.paperwork.core.detection.CategorySelection;
 import be.lafargue.paperwork.core.detection.Proposition;
+import be.lafargue.paperwork.core.detection.RuleCandidate;
 import be.lafargue.paperwork.core.detection.TagCandidate;
 import be.lafargue.paperwork.core.detection.TypeCandidate;
 import be.lafargue.paperwork.core.document.DocumentFormat;
-import be.lafargue.paperwork.core.text.ExtractedText;
 import be.lafargue.paperwork.extraction.ExtractionQueue;
 import be.lafargue.paperwork.inbox.InboxEntry;
 import be.lafargue.paperwork.inbox.InboxFiles;
@@ -164,9 +163,11 @@ public class InboxController {
     model.addAttribute("activeTypeNames", reviewService.activeTypeNames());
     model.addAttribute("otherActiveTypeNames", otherActiveTypeNames(proposition));
     addTypeForms(model, reviewService.selectedTypeOf(proposition).orElse(null));
-    addRuleForms(model, reviewService.selectedRuleOf(proposition).orElse(null));
+    model.addAttribute("selectedTypeDetectedText", selectedTypeDetectedText(proposition, entry.sha256()));
+    addRuleForms(model, proposition);
     model.addAttribute("fallbackPreview", reviewService.fallbackPreview(proposition));
     model.addAttribute("tagDisplayByCategoryId", tagDisplayByCategoryId(proposition));
+    model.addAttribute("tagDetectedTextByCategoryId", tagDetectedTextByCategoryId(proposition, entry.sha256()));
     model.addAttribute("otherTagsByCategoryId", otherTagsByCategoryId(proposition));
     model.addAttribute("selectedTagByCategoryId", selectedTagByCategoryId(proposition));
     model.addAttribute("categoryColorById", categoryColorById());
@@ -183,14 +184,45 @@ public class InboxController {
     Proposition proposition = reviewService.chooseRule(entry.sha256(), ruleId);
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
     model.addAttribute("proposition", proposition);
-    addRuleForms(model, reviewService.selectedRuleOf(proposition).orElse(null));
+    addRuleForms(model, proposition);
     model.addAttribute("fallbackPreview", reviewService.fallbackPreview(proposition));
     model.addAttribute("tagDisplayByCategoryId", tagDisplayByCategoryId(proposition));
+    model.addAttribute("tagDetectedTextByCategoryId", tagDetectedTextByCategoryId(proposition, entry.sha256()));
     model.addAttribute("otherTagsByCategoryId", otherTagsByCategoryId(proposition));
     model.addAttribute("selectedTagByCategoryId", selectedTagByCategoryId(proposition));
     model.addAttribute("categoryColorById", categoryColorById());
     model.addAttribute("requiredCategoryIds", reviewService.requiredCategoryIds(proposition));
     return "web/inbox/preview :: ruleChoiceResponse";
+  }
+
+  @PostMapping("/inbox/choose-rule-manual")
+  public String chooseRuleManual(
+      @RequestParam String relativePath, @RequestParam(required = false) String manualRuleId, Model model) {
+    InboxEntry entry = entryOf(relativePath);
+    if (entry.format() == null) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+    }
+    Proposition proposition = reviewService.chooseManualRule(entry.sha256(), manualRuleId);
+    model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
+    model.addAttribute("proposition", proposition);
+    addRuleForms(model, proposition);
+    model.addAttribute("fallbackPreview", reviewService.fallbackPreview(proposition));
+    model.addAttribute("tagDisplayByCategoryId", tagDisplayByCategoryId(proposition));
+    model.addAttribute("tagDetectedTextByCategoryId", tagDetectedTextByCategoryId(proposition, entry.sha256()));
+    model.addAttribute("otherTagsByCategoryId", otherTagsByCategoryId(proposition));
+    model.addAttribute("selectedTagByCategoryId", selectedTagByCategoryId(proposition));
+    model.addAttribute("categoryColorById", categoryColorById());
+    model.addAttribute("requiredCategoryIds", reviewService.requiredCategoryIds(proposition));
+    return "web/inbox/preview :: ruleChoiceResponse";
+  }
+
+  /** Type-ahead for the review's rule search (the combobox's {@code search-url}) - raw {@code sl:combobox-item}s, no wrapper. */
+  @GetMapping("/inbox/rules/search")
+  public String searchRules(@RequestParam String relativePath, @RequestParam(required = false, defaultValue = "") String q, Model model) {
+    InboxEntry entry = entryOf(relativePath);
+    Proposition proposition = reviewService.propositionFor(entry.sha256());
+    model.addAttribute("ruleResults", reviewService.searchRules(proposition, q));
+    return "web/inbox/preview :: ruleSearchItems";
   }
 
   @PostMapping("/inbox/choose-date")
@@ -207,7 +239,7 @@ public class InboxController {
     Proposition proposition = reviewService.chooseDate(entry.sha256(), resolved);
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
     model.addAttribute("proposition", proposition);
-    addRuleForms(model, reviewService.selectedRuleOf(proposition).orElse(null));
+    addRuleForms(model, proposition);
     model.addAttribute("fallbackPreview", reviewService.fallbackPreview(proposition));
     return "web/inbox/preview :: dateChoiceResponse";
   }
@@ -222,9 +254,10 @@ public class InboxController {
     Proposition proposition = reviewService.chooseTag(entry.sha256(), categoryId, value);
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
     model.addAttribute("proposition", proposition);
-    addRuleForms(model, reviewService.selectedRuleOf(proposition).orElse(null));
+    addRuleForms(model, proposition);
     model.addAttribute("fallbackPreview", reviewService.fallbackPreview(proposition));
     model.addAttribute("tagDisplayByCategoryId", tagDisplayByCategoryId(proposition));
+    model.addAttribute("tagDetectedTextByCategoryId", tagDetectedTextByCategoryId(proposition, entry.sha256()));
     model.addAttribute("otherTagsByCategoryId", otherTagsByCategoryId(proposition));
     model.addAttribute("selectedTagByCategoryId", selectedTagByCategoryId(proposition));
     model.addAttribute("categoryColorById", categoryColorById());
@@ -392,18 +425,35 @@ public class InboxController {
     model.addAttribute("activeTypeNames", reviewService.activeTypeNames());
     model.addAttribute("otherActiveTypeNames", otherActiveTypeNames(proposition));
     addTypeForms(model, reviewService.selectedTypeOf(proposition).orElse(null));
-    addRuleForms(model, reviewService.selectedRuleOf(proposition).orElse(null));
+    model.addAttribute("selectedTypeDetectedText", selectedTypeDetectedText(proposition, entry.sha256()));
+    addRuleForms(model, proposition);
     model.addAttribute("fallbackPreview", reviewService.fallbackPreview(proposition));
     model.addAttribute("tagDisplayByCategoryId", tagDisplayByCategoryId(proposition));
+    model.addAttribute("tagDetectedTextByCategoryId", tagDetectedTextByCategoryId(proposition, entry.sha256()));
     model.addAttribute("otherTagsByCategoryId", otherTagsByCategoryId(proposition));
     model.addAttribute("selectedTagByCategoryId", selectedTagByCategoryId(proposition));
     model.addAttribute("categoryColorById", categoryColorById());
     model.addAttribute("requiredCategoryIds", reviewService.requiredCategoryIds(proposition));
   }
 
-  /** The selected rule, if any - its edit link (pointing at /rules/{id}/edit) needs the id, and the pencil button is disabled without it. */
-  private void addRuleForms(Model model, Rule selectedRule) {
-    model.addAttribute("selectedRuleDefinition", selectedRule);
+  /**
+   * The selected rule, if any - its edit link (pointing at /rules/{id}/edit) needs the id, and the
+   * pencil button is disabled without it - and, when it was picked by hand rather than detected
+   * (the review's rule search), its own path/name preview for the "choisie manuellement" summary.
+   */
+  private void addRuleForms(Model model, Proposition proposition) {
+    Optional<RuleCandidate> manualRuleCandidate = reviewService.manualRuleCandidate(proposition);
+    model.addAttribute("selectedRuleDefinition", reviewService.selectedRuleOf(proposition).orElse(null));
+    model.addAttribute("manualRuleCandidate", manualRuleCandidate.orElse(null));
+    // The combobox's own "show-clear" is the review's only way to land on "no rule" (there is no
+    // separate "Aucune" item among the candidates) - it must echo whichever rule is currently
+    // selected, candidate or manual, for that button to even appear (Shadleaf only shows it once
+    // the control has a value).
+    model.addAttribute("ruleComboboxEcho", proposition.selectedRuleCandidate().or(() -> manualRuleCandidate).orElse(null));
+    // The combobox's search-url is only ever hit once the user types (Shadleaf combobox.md): an
+    // empty input shows whatever options were rendered server-side, so the default (most used)
+    // rules must already be here for someone who doesn't remember a rule's exact name to browse.
+    model.addAttribute("ruleOptions", reviewService.searchRules(proposition, ""));
   }
 
   /** The selected type, if any - its edit link (pointing at /types/{id}/edit) needs the id, and the pencil button is disabled without it. */
@@ -422,6 +472,27 @@ public class InboxController {
       display.put(selection.categoryId(), reviewService.tagDisplayValue(selection));
     }
     return display;
+  }
+
+  /** The text actually detected for the selected type, for its highlight-toggle tooltip - absent (no eye shown) outside a detected candidate. */
+  private String selectedTypeDetectedText(Proposition proposition, String sha256) {
+    return proposition.typeCandidates().stream()
+        .filter(candidate -> candidate.name().equals(proposition.selectedType()))
+        .findFirst()
+        .map(candidate -> reviewService.detectedTextOf(sha256, candidate.positions()))
+        .orElse(null);
+  }
+
+  /** Same as {@link #selectedTypeDetectedText}, per category - absent where the selected tag isn't a detected candidate. */
+  private Map<String, String> tagDetectedTextByCategoryId(Proposition proposition, String sha256) {
+    Map<String, String> detected = new HashMap<>();
+    for (CategorySelection selection : proposition.tagSelections()) {
+      selection.candidates().stream()
+          .filter(candidate -> candidate.id().equals(selection.selectedValue()))
+          .findFirst()
+          .ifPresent(candidate -> detected.put(selection.categoryId(), reviewService.detectedTextOf(sha256, candidate.positions())));
+    }
+    return detected;
   }
 
   /** The tag actually selected for each category, for the "edit" dialog's prefill and its enabled state. */
@@ -458,13 +529,7 @@ public class InboxController {
   }
 
   private void addExtractedText(Model model, InboxEntry entry) {
-    List<ExtractedText.PageText> pages =
-        analysisStore
-            .find(entry.sha256())
-            .map(Analysis::extractedText)
-            .map(ExtractedText::originalTextByPage)
-            .orElse(List.of());
-    model.addAttribute("extractedTextPages", pages);
+    model.addAttribute("highlightedTextPages", reviewService.textHighlightsFor(entry.sha256()));
   }
 
   @GetMapping("/inbox/file/{*path}")

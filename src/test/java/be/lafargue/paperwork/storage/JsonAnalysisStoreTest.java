@@ -110,4 +110,37 @@ class JsonAnalysisStoreTest {
   void deleteOfAnUnknownFingerprintDoesNotFail() {
     store.delete("unknown");
   }
+
+  /**
+   * A real file written before {@code UserChoices.manualRuleId}/{@code ruleExplicitlyCleared}
+   * existed has neither key at all - not even {@code null} - in its {@code userChoices} object.
+   * Jackson's own default for a missing primitive ({@code ruleExplicitlyCleared}) is to fail the
+   * whole read unless {@code FAIL_ON_NULL_FOR_PRIMITIVES} is disabled (JsonAnalysisStore); this
+   * reproduces the exact shape that broke the inbox scan for every document with a saved choice.
+   */
+  @Test
+  void anAnalysisSavedBeforeRuleExplicitlyClearedExistedStillReadsWithItDefaultingToFalse() throws IOException {
+    Files.writeString(
+        analysesFolder.resolve("sha256abc.json"),
+        """
+        {
+          "version": 1,
+          "sha256": "sha256abc",
+          "relativePath": "facture.pdf",
+          "status": "WAITING",
+          "userChoices": {
+            "typeId": "facture",
+            "ruleId": "eau-swde",
+            "tagChoices": {}
+          },
+          "updatedAt": "2026-01-01T10:00:00Z"
+        }
+        """);
+
+    Analysis found = store.find("sha256abc").orElseThrow();
+
+    assertThat(found.userChoices().ruleId()).isEqualTo("eau-swde");
+    assertThat(found.userChoices().manualRuleId()).isNull();
+    assertThat(found.userChoices().ruleExplicitlyCleared()).isFalse();
+  }
 }

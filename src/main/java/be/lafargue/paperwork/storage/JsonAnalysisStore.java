@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.cfg.DateTimeFeature;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -19,14 +20,21 @@ import tools.jackson.databind.json.JsonMapper;
  * PAPERWORK_DATA/analyses/<sha256>.json} (architecture.md 6.2, 8). Each save writes a temporary
  * file in the same folder, then atomically renames it over the target: no two writers ever touch
  * the same file concurrently, since a given fingerprint is only ever processed by one worker at a
- * time (architecture.md D8).
+ * time (architecture.md D8). {@code FAIL_ON_NULL_FOR_PRIMITIVES} is disabled so a record gaining a
+ * new primitive field (e.g. {@code UserChoices.ruleExplicitlyCleared}) still reads an analysis
+ * written before that field existed - it defaults to {@code false}/{@code 0} instead of failing
+ * the whole scan (as every analysis for one install shares the same version, a missing field is
+ * never ambiguous between "absent" and "explicitly zero").
  */
 @Component
 public class JsonAnalysisStore implements AnalysisStore {
 
   private final Path root;
   private final JsonMapper mapper =
-      JsonMapper.builder().disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS).build();
+      JsonMapper.builder()
+          .disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
+          .disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
+          .build();
 
   public JsonAnalysisStore(PaperworkProperties properties) {
     this.root = Path.of(properties.data()).resolve("analyses");

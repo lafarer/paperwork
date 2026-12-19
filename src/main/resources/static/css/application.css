@@ -51,6 +51,12 @@
     gap: 1rem;
 }
 
+.review-metadata .tabs-content {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
 @media (max-width: 900px) {
     .review-layout {
         flex-direction: column;
@@ -63,7 +69,6 @@
 }
 
 .extracted-text-page {
-    white-space: pre-wrap;
     margin-block-end: 1rem;
 }
 
@@ -133,8 +138,21 @@
     gap: 0.75rem;
 }
 
-#date-section .candidate-badges {
-    margin-block-start: 0;
+#rule-section .item:has(.radio-group-item:checked),
+#date-section .item:has(.radio-group-item:checked) {
+    background-color: var(--accent);
+    border-color: var(--primary);
+}
+
+#rule-section .item-actions {
+    opacity: 0;
+    transition: opacity 0.12s ease;
+}
+
+#rule-section .item:has(.radio-group-item:checked) .item-actions,
+#rule-section .item:hover .item-actions,
+#rule-section .item:focus-within .item-actions {
+    opacity: 1;
 }
 
 #tag-section {
@@ -211,6 +229,30 @@
 
 .highlight-hidden {
     display: none;
+}
+
+/* The "Texte extrait" tab's own highlighted words: inline text, not an absolutely-positioned
+   overlay box - .highlight-type/tag/date above still supply the background color. No
+   click-to-select for dates here, unlike the image view. */
+.highlight-text {
+    position: static;
+    display: inline;
+    padding: 0 1px;
+    border-radius: 2px;
+}
+
+.highlight-text.highlight-date {
+    pointer-events: none;
+    cursor: inherit;
+}
+
+/* Hiding a word must never remove it from the text (unlike the overlay's own .highlight-hidden,
+   display:none is fine there since it only hides a decorative box over the image) - just drop
+   the background. Two classes beat .highlight-type/tag/date's one on equal specificity ties. */
+.highlight-text.highlight-hidden {
+    display: inline;
+    background-color: transparent;
+    opacity: 1;
 }
 
 .contains-row {

@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
@@ -206,6 +207,28 @@ class InboxControllerTest {
   }
 
   @Test
+  void previewRendersTheHighlightedExtractedTextSegments() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
+    given(reviewService.textHighlightsFor("abc123"))
+        .willReturn(
+            List.of(
+                new HighlightedPageText(
+                    1,
+                    List.of(
+                        new TextSegment("Facture", "type", "Facture", true),
+                        new TextSegment(" du mois", null, null, false)))));
+
+    mockMvc
+        .perform(get("/inbox/preview/facture.pdf"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("highlight highlight-text highlight-type")))
+        .andExpect(content().string(containsString("data-candidate=\"Facture\"")))
+        .andExpect(content().string(containsString("du mois")));
+  }
+
+  @Test
   void previewOfAnUnsupportedDocumentShowsAMessageInsteadOfRenderingIt() throws Exception {
     given(inboxScanner.entries())
         .willReturn(List.of(new InboxEntry("photo.heic", 2048, Instant.now(), "def456", null, "heic", false)));
@@ -400,6 +423,37 @@ class InboxControllerTest {
   }
 
   @Test
+  void chooseTypeRendersTheHighlightToggleEyeForTheDetectedCandidate() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
+    given(reviewService.chooseType("abc123", "Facture"))
+        .willReturn(new Proposition(List.of(new TypeCandidate("Facture", List.of(new KeywordMatch("facture", List.of())))), "Facture"));
+    given(reviewService.activeTypeNames()).willReturn(List.of("Facture"));
+    given(reviewService.detectedTextOf(eq("abc123"), any())).willReturn("Facture");
+
+    mockMvc
+        .perform(post("/inbox/choose-type").param("relativePath", "facture.pdf").param("type", "Facture"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("data-kind=\"type\"")))
+        .andExpect(content().string(containsString("data-candidate=\"Facture\"")));
+  }
+
+  @Test
+  void chooseTypeRendersNoEyeWhenTheSelectedTypeIsNotADetectedCandidate() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
+    given(reviewService.chooseType("abc123", "Autre")).willReturn(new Proposition(List.of(), "Autre"));
+    given(reviewService.activeTypeNames()).willReturn(List.of("Autre"));
+
+    mockMvc
+        .perform(post("/inbox/choose-type").param("relativePath", "facture.pdf").param("type", "Autre"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(not(containsString("data-kind=\"type\""))));
+  }
+
+  @Test
   void chooseTypeOfAnUnsupportedDocumentReturnsNotFound() throws Exception {
     given(inboxScanner.entries())
         .willReturn(List.of(new InboxEntry("photo.heic", 2048, Instant.now(), "def456", null, "heic", false)));
@@ -443,6 +497,47 @@ class InboxControllerTest {
     mockMvc
         .perform(post("/inbox/choose-rule").param("relativePath", "facture.pdf").param("ruleId", "eau-swde"))
         .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void chooseRuleManualSavesTheChoiceAndRendersTheUpdatedFragment() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
+    given(reviewService.chooseManualRule("abc123", "autre"))
+        .willReturn(new Proposition(List.of(), "Facture", List.of(), "autre"));
+    given(reviewService.manualRuleCandidate(any()))
+        .willReturn(Optional.of(new RuleCandidate("autre", "Autre règle", "divers/autre", "2026-10-15_facture")));
+
+    mockMvc
+        .perform(post("/inbox/choose-rule-manual").param("relativePath", "facture.pdf").param("manualRuleId", "autre"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("Autre règle")));
+
+    verify(reviewService).chooseManualRule("abc123", "autre");
+  }
+
+  @Test
+  void chooseRuleManualOfAnUnknownPathReturnsNotFound() throws Exception {
+    given(inboxScanner.entries()).willReturn(List.of());
+
+    mockMvc
+        .perform(post("/inbox/choose-rule-manual").param("relativePath", "facture.pdf").param("manualRuleId", "autre"))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void searchRulesRendersTheComboboxItemsFragment() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
+    given(reviewService.searchRules(any(), eq("eau")))
+        .willReturn(List.of(new RuleCandidate("eau-vmw", "Eau VMW", "divers/eau-vmw", null)));
+
+    mockMvc
+        .perform(get("/inbox/rules/search").param("relativePath", "facture.pdf").param("q", "eau"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("Eau VMW")));
   }
 
   @Test
@@ -588,6 +683,71 @@ class InboxControllerTest {
         .andExpect(content().string(containsString("Rue de la Paix")));
 
     verify(reviewService).chooseTag("abc123", "habitation", "Rue de la Paix");
+  }
+
+  @Test
+  void chooseTagRendersTheHighlightToggleEyeForTheDetectedCandidate() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
+    given(reviewService.chooseTag("abc123", "habitation", "Rue de la Paix"))
+        .willReturn(
+            new Proposition(
+                List.of(),
+                null,
+                List.of(),
+                null,
+                List.of(),
+                null,
+                List.of(
+                    new CategorySelection(
+                        "habitation",
+                        "habitation",
+                        List.of(new TagCandidate("rue-de-la-paix", "Rue de la Paix")),
+                        "rue-de-la-paix")),
+                List.of(),
+                List.of()));
+    given(reviewService.detectedTextOf(eq("abc123"), any())).willReturn("Rue de la Paix");
+    given(reviewService.activeCategories()).willReturn(List.of());
+
+    mockMvc
+        .perform(
+            post("/inbox/choose-tag")
+                .param("relativePath", "facture.pdf")
+                .param("categoryId", "habitation")
+                .param("value", "Rue de la Paix"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("data-kind=\"tag\"")))
+        .andExpect(content().string(containsString("data-candidate=\"rue-de-la-paix\"")));
+  }
+
+  @Test
+  void chooseTagRendersNoEyeForFreeTextNotMatchingAnyDetectedCandidate() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
+    given(reviewService.chooseTag("abc123", "habitation", "Une maison"))
+        .willReturn(
+            new Proposition(
+                List.of(),
+                null,
+                List.of(),
+                null,
+                List.of(),
+                null,
+                List.of(new CategorySelection("habitation", "habitation", List.of(), "Une maison")),
+                List.of(),
+                List.of()));
+    given(reviewService.activeCategories()).willReturn(List.of());
+
+    mockMvc
+        .perform(
+            post("/inbox/choose-tag")
+                .param("relativePath", "facture.pdf")
+                .param("categoryId", "habitation")
+                .param("value", "Une maison"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(not(containsString("data-kind=\"tag\""))));
   }
 
   @Test
