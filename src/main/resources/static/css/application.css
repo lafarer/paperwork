@@ -231,28 +231,26 @@
     display: none;
 }
 
-/* The "Texte extrait" tab's own highlighted words: inline text, not an absolutely-positioned
-   overlay box - .highlight-type/tag/date above still supply the background color. No
-   click-to-select for dates here, unlike the image view. */
+/* The "Texte extrait" tab's own highlighted words: inline text, always shown (not the
+   overlay's toggleable, absolutely-positioned box - see ReviewService.textHighlightsFor). Its
+   own translucent background colors, not .highlight-type/tag/date's solid ones above: those
+   are meant for an empty decorative box, not a span with real, legible text in it. */
 .highlight-text {
-    position: static;
     display: inline;
     padding: 0 1px;
     border-radius: 2px;
 }
 
-.highlight-text.highlight-date {
-    pointer-events: none;
-    cursor: inherit;
+.highlight-text.highlight-type {
+    background-color: rgb(245 158 11 / 35%);
 }
 
-/* Hiding a word must never remove it from the text (unlike the overlay's own .highlight-hidden,
-   display:none is fine there since it only hides a decorative box over the image) - just drop
-   the background. Two classes beat .highlight-type/tag/date's one on equal specificity ties. */
-.highlight-text.highlight-hidden {
-    display: inline;
-    background-color: transparent;
-    opacity: 1;
+.highlight-text.highlight-tag {
+    background-color: rgb(16 185 129 / 35%);
+}
+
+.highlight-text.highlight-date {
+    background-color: rgb(59 130 246 / 35%);
 }
 
 .contains-row {

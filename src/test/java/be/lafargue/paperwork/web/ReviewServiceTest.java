@@ -750,20 +750,26 @@ class ReviewServiceTest {
 
     assertThat(pages).hasSize(1);
     assertThat(pages.get(0).segments())
-        .extracting(TextSegment::text, TextSegment::kind, TextSegment::candidateKey)
-        .containsExactly(
-            tuple("Facture", "type", "Facture"), tuple(" Dupont", "tag", "dupont"), tuple(" habite ici", null, null));
+        .extracting(TextSegment::text, TextSegment::kind)
+        .containsExactly(tuple("Facture", "type"), tuple(" Dupont", "tag"), tuple(" habite ici", null));
   }
 
+  /**
+   * Unlike {@code highlightsFor} (the image overlay, only the selected candidate's own highlight
+   * wins the "active" badge, the rest start hidden), the extracted text always shows every
+   * detected occurrence regardless of selection - there is only one highlight-toggle eye per
+   * field (the selected value's), so a non-selected candidate would otherwise never show here.
+   */
   @Test
-  void textHighlightsForGivesOneTypeCandidateKeyPerTypeRegardlessOfWhichKeywordMatched() {
+  void textHighlightsForShowsEveryOccurrenceRegardlessOfWhichOneIsSelected() {
     definitionsStore.save(
         new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture", "invoice"), true))));
     analysisStore.save(Analysis.extracted("sha-1", "facture.pdf", textOf("Facture et invoice du mois"), Instant.now()));
 
     List<TextSegment> segments = reviewService.textHighlightsFor("sha-1").get(0).segments();
 
-    assertThat(segments).filteredOn(segment -> "type".equals(segment.kind())).extracting(TextSegment::candidateKey).containsOnly("Facture");
+    assertThat(segments).filteredOn(segment -> "type".equals(segment.kind())).extracting(TextSegment::text).containsExactly(
+        "Facture", " invoice");
   }
 
   @Test

@@ -213,18 +213,12 @@ class InboxControllerTest {
             List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
     given(reviewService.textHighlightsFor("abc123"))
         .willReturn(
-            List.of(
-                new HighlightedPageText(
-                    1,
-                    List.of(
-                        new TextSegment("Facture", "type", "Facture", true),
-                        new TextSegment(" du mois", null, null, false)))));
+            List.of(new HighlightedPageText(1, List.of(new TextSegment("Facture", "type"), new TextSegment(" du mois", null)))));
 
     mockMvc
         .perform(get("/inbox/preview/facture.pdf"))
         .andExpect(status().isOk())
-        .andExpect(content().string(containsString("highlight highlight-text highlight-type")))
-        .andExpect(content().string(containsString("data-candidate=\"Facture\"")))
+        .andExpect(content().string(containsString("highlight-text highlight-type")))
         .andExpect(content().string(containsString("du mois")));
   }
 

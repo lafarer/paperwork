@@ -341,13 +341,13 @@ public class ReviewService {
   }
 
   /** One highlight's kind, toggle key and default visibility - same semantics as {@link Highlight}, word-indexed instead of rectangle-based. */
-  private record Mark(String kind, String candidateKey, boolean visibleByDefault) {}
+  private record Mark(String kind) {}
 
   /**
-   * The same candidates as {@link #highlightsFor} (same {@code kind}/{@code candidateKey}, so the
-   * same badge click toggles both), but as text segments for the "Texte extrait" tab instead of
-   * rectangles for the image/PDF overlay - no per-category color there (analyse-fonctionnelle.md
-   * 6.2 only asks for the detected words, not color fidelity with the image view).
+   * Every type/tag/date candidate (not just the one currently selected), as text segments for the
+   * "Texte extrait" tab - unlike {@link #highlightsFor}'s image/PDF rectangles, always shown: there
+   * is only one highlight-toggle eye per field (the selected value's), so a non-selected candidate
+   * would otherwise have no way to ever be shown here.
    */
   public List<HighlightedPageText> textHighlightsFor(String sha256) {
     Optional<Analysis> analysis = analysisStore.find(sha256);
@@ -359,23 +359,20 @@ public class ReviewService {
 
     Map<Integer, Map<Integer, Mark>> marksByPage = new HashMap<>();
     for (TypeCandidate candidate : proposition.typeCandidates()) {
-      boolean selected = candidate.name().equals(proposition.selectedType());
-      Mark mark = new Mark("type", candidate.name(), selected);
+      Mark mark = new Mark("type");
       for (KeywordMatch match : candidate.keywordMatches()) {
         match.positions().forEach(position -> markRange(marksByPage, position, mark));
       }
     }
     for (CategorySelection selection : proposition.tagSelections()) {
+      Mark mark = new Mark("tag");
       for (TagCandidate candidate : selection.candidates()) {
-        boolean selected = candidate.id().equals(selection.selectedValue());
-        Mark mark = new Mark("tag", candidate.id(), selected);
         candidate.positions().forEach(position -> markRange(marksByPage, position, mark));
       }
     }
+    Mark dateMark = new Mark("date");
     for (DetectedDate date : proposition.dateCandidates()) {
-      boolean selected = date.date().equals(proposition.selectedDate());
-      String candidateKey = date.position().page() + ":" + date.position().wordStart() + ":" + date.position().wordEnd();
-      markRange(marksByPage, date.position(), new Mark("date", candidateKey, selected));
+      markRange(marksByPage, date.position(), dateMark);
     }
 
     return text.pages().stream()
@@ -404,10 +401,7 @@ public class ReviewService {
       }
       String prefix = segments.isEmpty() ? "" : " ";
       String segmentText = prefix + words.subList(start, index).stream().map(Word::text).collect(Collectors.joining(" "));
-      segments.add(
-          mark == null
-              ? new TextSegment(segmentText, null, null, false)
-              : new TextSegment(segmentText, mark.kind(), mark.candidateKey(), mark.visibleByDefault()));
+      segments.add(new TextSegment(segmentText, mark == null ? null : mark.kind()));
     }
     return segments;
   }

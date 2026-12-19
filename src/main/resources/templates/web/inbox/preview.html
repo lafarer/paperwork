@@ -552,18 +552,17 @@
         <div th:each="pageText : ${highlightedTextPages}">
             <p class="extracted-text-page-label" th:text="#{inbox_text_page_label(${pageText.number()})}">Page 1</p>
             <!--/*
-              Same highlight-toggle wiring as the image/PDF overlay (highlight, highlight-type/tag/date,
-              data-kind/data-candidate) - the inline script's syncHighlights() scans the whole document for
-              .highlight[data-candidate], so a candidate card's own eye (Champs tab) shows/hides these spans
-              too, with no JS change (architecture.md 6.2/6.3). No per-category color and no click-to-select
-              here, unlike the image view - ReviewService.textHighlightsFor keeps this to what was asked
-              (highlighting the detected words), not full parity with the overlay.
+              Every detected type/tag/date word, always shown here regardless of which one is
+              currently selected elsewhere (ReviewService.textHighlightsFor) - deliberately not the
+              .highlight/data-candidate wiring the image/PDF overlay uses (there is only one
+              highlight-toggle eye per field, for the selected value; a non-selected candidate would
+              otherwise have no way to ever show here). No per-category color and no
+              click-to-select either, unlike the image view - not asked for.
             */-->
             <p class="extracted-text-page">
                 <th:block th:each="segment : ${pageText.segments()}">
                     <span th:if="${segment.highlighted()}"
-                          th:class="'highlight highlight-text highlight-' + ${segment.kind()} + (${segment.visibleByDefault()} ? '' : ' highlight-hidden')"
-                          th:attr="data-kind=${segment.kind()}, data-candidate=${segment.candidateKey()}"
+                          th:class="'highlight-text highlight-' + ${segment.kind()}"
                           th:text="${segment.text()}">mot</span>
                     <span th:unless="${segment.highlighted()}" th:text="${segment.text()}">texte</span>
                 </th:block>
