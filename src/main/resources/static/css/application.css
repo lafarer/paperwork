@@ -131,6 +131,19 @@
     flex: 0 0 auto;
 }
 
+/* Shadleaf 1.2.0 caps .popover-content's height (max-block-size + overflow-y: auto) but not
+   .select-content/.select::picker(select) - a long type/tag list overflows the viewport with no
+   scrollbar. Same cap as .popover-content, applied here until upstream fixes it. */
+.select-content {
+    max-block-size: calc(100dvh - calc(var(--spacing, 0.25rem) * 4));
+    overflow-y: auto;
+}
+
+.select::picker(select) {
+    max-block-size: calc(100dvh - calc(var(--spacing, 0.25rem) * 4));
+    overflow-y: auto;
+}
+
 #date-section .card-content,
 #rule-section .card-content {
     display: flex;
