@@ -259,7 +259,7 @@ La liste des documents en attente. Pour chacun : son sous-dossier éventuel, le 
 Un clic sur une date surlignée la sélectionne.
 
 **Choix**, chacun présélectionné quand il n'y a qu'un candidat :
-- **type** : parmi ceux trouvés, ou n'importe quel autre, ou un nouveau ;
+- **type** : parmi ceux trouvés, ou n'importe quel autre, ou un nouveau ; une fois une règle choisie, la liste regroupe d'abord ses types associés, puis les autres, et marque ceux détectés dans le texte (associés à la règle ou non) ;
 - **tags** : par catégorie, parmi ceux trouvés, ou n'importe quel autre, ou une saisie (avec l'option « créer un tag ») ;
 - **date** : parmi celles trouvées, avec leur libellé, ou une saisie ;
 - **règle** : parmi les règles valides, de la plus précise (le plus de conditions) à la moins précise. Pour chacune, on voit le nom et le chemin qu'elle donnerait, et pourquoi elle convient.

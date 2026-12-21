@@ -20,6 +20,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import be.lafargue.paperwork.archiving.ArchivingService;
+import be.lafargue.paperwork.core.definitions.Rule;
+import be.lafargue.paperwork.core.definitions.Type;
 import be.lafargue.paperwork.core.detection.CategorySelection;
 import be.lafargue.paperwork.core.detection.KeywordMatch;
 import be.lafargue.paperwork.core.detection.Proposition;
@@ -448,6 +450,52 @@ class InboxControllerTest {
   }
 
   @Test
+  void chooseTypeGroupsOptionsByWhetherTheSelectedRuleCitesThemAndMarksDetectedOnes() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
+    given(reviewService.chooseType("abc123", "Avis"))
+        .willReturn(
+            new Proposition(
+                List.of(new TypeCandidate("Avis", List.of(new KeywordMatch("avis", List.of())))),
+                "Avis",
+                List.of(),
+                "eau-swde",
+                List.of(),
+                null));
+    given(reviewService.activeTypeNames()).willReturn(List.of("Facture", "Avis"));
+    given(reviewService.allTypes())
+        .willReturn(
+            List.of(
+                new Type("facture-id", "Facture", List.of("facture"), true),
+                new Type("avis-id", "Avis", List.of("avis"), true)));
+    given(reviewService.selectedRuleOf(any()))
+        .willReturn(Optional.of(new Rule("eau-swde", "Eau SWDE", List.of("facture-id"), null, "divers/eau", null, true)));
+
+    mockMvc
+        .perform(post("/inbox/choose-type").param("relativePath", "facture.pdf").param("type", "Avis"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("Associés à la règle")))
+        .andExpect(content().string(containsString("Facture")))
+        .andExpect(content().string(containsString("Avis")));
+  }
+
+  @Test
+  void chooseTypeWithNoSelectedRuleShowsEveryActiveTypeUnderOthers() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
+    given(reviewService.chooseType("abc123", "Facture")).willReturn(new Proposition(List.of(), "Facture"));
+    given(reviewService.activeTypeNames()).willReturn(List.of("Facture", "Avis"));
+
+    mockMvc
+        .perform(post("/inbox/choose-type").param("relativePath", "facture.pdf").param("type", "Facture"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(not(containsString("Associés à la règle"))))
+        .andExpect(content().string(containsString("Autres")));
+  }
+
+  @Test
   void chooseTypeOfAnUnsupportedDocumentReturnsNotFound() throws Exception {
     given(inboxScanner.entries())
         .willReturn(List.of(new InboxEntry("photo.heic", 2048, Instant.now(), "def456", null, "heic", false)));
@@ -482,6 +530,32 @@ class InboxControllerTest {
         .andExpect(content().string(containsString("Eau SWDE")));
 
     verify(reviewService).chooseRule("abc123", "eau-swde");
+  }
+
+  @Test
+  void choosingARuleAlsoRefreshesTheTypeSectionOutOfBandWithTheRulesOwnTypesGrouped() throws Exception {
+    given(inboxScanner.entries())
+        .willReturn(
+            List.of(new InboxEntry("facture.pdf", 1024, Instant.now(), "abc123", DocumentFormat.PDF, null, false)));
+    given(reviewService.chooseRule("abc123", "eau-swde"))
+        .willReturn(
+            new Proposition(
+                List.of(), "Facture", List.of(new RuleCandidate("eau-swde", "Eau SWDE", "divers/eau", null)), "eau-swde"));
+    given(reviewService.activeTypeNames()).willReturn(List.of("Facture", "Avis"));
+    given(reviewService.allTypes())
+        .willReturn(
+            List.of(
+                new Type("facture-id", "Facture", List.of("facture"), true),
+                new Type("avis-id", "Avis", List.of("avis"), true)));
+    given(reviewService.selectedRuleOf(any()))
+        .willReturn(Optional.of(new Rule("eau-swde", "Eau SWDE", List.of("facture-id"), null, "divers/eau", null, true)));
+
+    mockMvc
+        .perform(post("/inbox/choose-rule").param("relativePath", "facture.pdf").param("ruleId", "eau-swde"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("id=\"type-section\"")))
+        .andExpect(content().string(containsString("hx-swap-oob")))
+        .andExpect(content().string(containsString("Associés à la règle")));
   }
 
   @Test

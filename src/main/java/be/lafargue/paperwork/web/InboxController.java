@@ -2,6 +2,7 @@ package be.lafargue.paperwork.web;
 
 import be.lafargue.paperwork.archiving.ArchivingService;
 import be.lafargue.paperwork.core.definitions.Category;
+import be.lafargue.paperwork.core.definitions.Rule;
 import be.lafargue.paperwork.core.definitions.Tag;
 import be.lafargue.paperwork.core.definitions.Type;
 import be.lafargue.paperwork.core.detection.CategorySelection;
@@ -161,7 +162,7 @@ public class InboxController {
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
     model.addAttribute("proposition", proposition);
     model.addAttribute("activeTypeNames", reviewService.activeTypeNames());
-    model.addAttribute("otherActiveTypeNames", otherActiveTypeNames(proposition));
+    addTypeSelectGroups(model, proposition);
     addTypeForms(model, reviewService.selectedTypeOf(proposition).orElse(null));
     model.addAttribute("selectedTypeDetectedText", selectedTypeDetectedText(proposition, entry.sha256()));
     addRuleForms(model, proposition);
@@ -184,6 +185,9 @@ public class InboxController {
     Proposition proposition = reviewService.chooseRule(entry.sha256(), ruleId);
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
     model.addAttribute("proposition", proposition);
+    addTypeSelectGroups(model, proposition);
+    addTypeForms(model, reviewService.selectedTypeOf(proposition).orElse(null));
+    model.addAttribute("selectedTypeDetectedText", selectedTypeDetectedText(proposition, entry.sha256()));
     addRuleForms(model, proposition);
     model.addAttribute("fallbackPreview", reviewService.fallbackPreview(proposition));
     model.addAttribute("tagDisplayByCategoryId", tagDisplayByCategoryId(proposition));
@@ -205,6 +209,9 @@ public class InboxController {
     Proposition proposition = reviewService.chooseManualRule(entry.sha256(), manualRuleId);
     model.addAttribute("row", InboxRow.of(entry, analysisStore.find(entry.sha256())));
     model.addAttribute("proposition", proposition);
+    addTypeSelectGroups(model, proposition);
+    addTypeForms(model, reviewService.selectedTypeOf(proposition).orElse(null));
+    model.addAttribute("selectedTypeDetectedText", selectedTypeDetectedText(proposition, entry.sha256()));
     addRuleForms(model, proposition);
     model.addAttribute("fallbackPreview", reviewService.fallbackPreview(proposition));
     model.addAttribute("tagDisplayByCategoryId", tagDisplayByCategoryId(proposition));
@@ -423,7 +430,7 @@ public class InboxController {
     Proposition proposition = reviewService.propositionFor(entry.sha256());
     model.addAttribute("proposition", proposition);
     model.addAttribute("activeTypeNames", reviewService.activeTypeNames());
-    model.addAttribute("otherActiveTypeNames", otherActiveTypeNames(proposition));
+    addTypeSelectGroups(model, proposition);
     addTypeForms(model, reviewService.selectedTypeOf(proposition).orElse(null));
     model.addAttribute("selectedTypeDetectedText", selectedTypeDetectedText(proposition, entry.sha256()));
     addRuleForms(model, proposition);
@@ -504,10 +511,27 @@ public class InboxController {
     return selected;
   }
 
-  /** Active types not already shown as a detected candidate, for the select's "autres" group. */
-  private List<String> otherActiveTypeNames(Proposition proposition) {
-    Set<String> candidateNames = proposition.typeCandidates().stream().map(TypeCandidate::name).collect(Collectors.toSet());
-    return reviewService.activeTypeNames().stream().filter(name -> !candidateNames.contains(name)).toList();
+  /**
+   * The type select's groups: those tied to the selected rule (detected or not), then the rest -
+   * each name also carries a "detected" indicator regardless of its group (analyse-fonctionnelle.md
+   * 5.3, 6.2). Without a selected rule, "associated with the rule" is simply empty.
+   */
+  private void addTypeSelectGroups(Model model, Proposition proposition) {
+    Set<String> detectedTypeNames = proposition.typeCandidates().stream().map(TypeCandidate::name).collect(Collectors.toSet());
+    List<String> ruleTypeNames = ruleTypeNames(reviewService.selectedRuleOf(proposition).orElse(null));
+    Set<String> ruleTypeNameSet = Set.copyOf(ruleTypeNames);
+    model.addAttribute("detectedTypeNames", detectedTypeNames);
+    model.addAttribute("ruleTypeNames", ruleTypeNames);
+    model.addAttribute("otherTypeNames", reviewService.activeTypeNames().stream().filter(name -> !ruleTypeNameSet.contains(name)).toList());
+  }
+
+  /** Active types among a rule's typeIds, empty without a selected rule. */
+  private List<String> ruleTypeNames(Rule rule) {
+    if (rule == null) {
+      return List.of();
+    }
+    Set<String> typeIds = Set.copyOf(rule.typeIds());
+    return reviewService.allTypes().stream().filter(Type::active).filter(type -> typeIds.contains(type.id())).map(Type::name).toList();
   }
 
   /** Active tags of each category not already shown as a detected candidate, for the select's "autres" group. */

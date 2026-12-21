@@ -429,9 +429,10 @@
         </sl:card>
     </div>
 
-    <div id="type-section" th:fragment="typeChoice"
+    <div id="type-section" th:fragment="typeChoice(oob)"
          th:with="waiting=${row.extractionStatus() != null and row.extractionStatus().name() == 'WAITING'},
-                  previewUrl=@{'/inbox/preview/' + ${row.encodedPath()}}">
+                  previewUrl=@{'/inbox/preview/' + ${row.encodedPath()}}"
+         th:attr="hx-swap-oob=${oob} ? 'true' : null">
         <sl:card size="sm">
             <sl:card-header>
                 <sl:card-title level="2" th:text="#{inbox_type_label}">Type</sl:card-title>
@@ -453,18 +454,16 @@
                                    hx-trigger="change" hx-include="closest form"
                                    hx-target="closest #type-section" hx-swap="outerHTML">
                             <sl:select-item value="" th:selected="${proposition.selectedType() == null}" th:text="#{inbox_select_none}">—</sl:select-item>
-                            <sl:select-group th:if="${!proposition.typeCandidates().isEmpty()}" th:attr="label=#{inbox_group_candidates}">
-                                <sl:select-item th:each="candidate : ${proposition.typeCandidates()}"
-                                                th:value="${candidate.name()}"
-                                                th:selected="${candidate.name() == proposition.selectedType()}"
-                                                th:text="${candidate.name()}">
-                                    Facture
+                            <sl:select-group th:if="${!ruleTypeNames.isEmpty()}" th:attr="label=#{inbox_group_rule_types}">
+                                <sl:select-item th:each="name : ${ruleTypeNames}" th:value="${name}"
+                                                th:selected="${name == proposition.selectedType()}">
+                                    <sl:icon th:if="${detectedTypeNames.contains(name)}" name="eye" size="14"/><th:block th:text="${name}">Facture</th:block>
                                 </sl:select-item>
                             </sl:select-group>
-                            <sl:select-group th:if="${!otherActiveTypeNames.isEmpty()}" th:attr="label=#{inbox_group_others}">
-                                <sl:select-item th:each="name : ${otherActiveTypeNames}" th:value="${name}"
-                                                th:selected="${name == proposition.selectedType()}" th:text="${name}">
-                                    Autre
+                            <sl:select-group th:if="${!otherTypeNames.isEmpty()}" th:attr="label=#{inbox_group_others}">
+                                <sl:select-item th:each="name : ${otherTypeNames}" th:value="${name}"
+                                                th:selected="${name == proposition.selectedType()}">
+                                    <sl:icon th:if="${detectedTypeNames.contains(name)}" name="eye" size="14"/><th:block th:text="${name}">Autre</th:block>
                                 </sl:select-item>
                             </sl:select-group>
                         </sl:select>
@@ -583,11 +582,13 @@
   selected, and the category cards shown depend on that rule's own requested categories and precise tags
   (ReviewService.requiredCategoryIds) — so choosing a type, or the rule itself, also refreshes
   #tag-section out of band. Choosing a date never changes which rule matches, so it does not.
+  Choosing the rule also refreshes #type-section out of band: the type select's own grouping
+  (which types are "associated with the rule") depends on the selected rule's typeIds.
   Kept outside <main> so it is never also pulled in whole when the page itself renders
   (content=~{::main} would otherwise capture it a second time, the way the title actions once were).
 */-->
 <th:block th:fragment="typeChoiceResponse">
-    <div th:replace="~{::typeChoice}"></div>
+    <div th:replace="~{::typeChoice(oob=false)}"></div>
     <div th:replace="~{::ruleChoice(oob=true)}"></div>
     <div th:replace="~{::tagChoice(oob=true)}"></div>
 </th:block>
@@ -604,6 +605,7 @@
 
 <th:block th:fragment="ruleChoiceResponse">
     <div th:replace="~{::ruleChoice(oob=false)}"></div>
+    <div th:replace="~{::typeChoice(oob=true)}"></div>
     <div th:replace="~{::tagChoice(oob=true)}"></div>
 </th:block>
 
