@@ -161,6 +161,12 @@
     gap: 0.75rem;
 }
 
+.definition-form-content {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
 .candidate-badges {
     display: flex;
     flex-wrap: wrap;

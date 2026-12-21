@@ -2,6 +2,7 @@ package be.lafargue.paperwork.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import be.lafargue.paperwork.core.definitions.ContainsExpression;
 import be.lafargue.paperwork.core.definitions.Definitions;
@@ -106,6 +107,16 @@ class DefinitionManagementServiceTest {
   }
 
   @Test
+  void rulesCitingTypeDetailsReturnsTheFullRuleSoATemplateCanLinkToIt() throws IOException {
+    service.createType("Facture", "facture");
+    String typeId = definitionsStore.current().types().get(0).id();
+    service.createRule("Eau SWDE", List.of(typeId), "swde", false, "divers/eau", null, Map.of(), null, null);
+    String ruleId = definitionsStore.current().rules().get(0).id();
+
+    assertThat(service.rulesCitingTypeDetails(typeId)).extracting(Rule::id, Rule::name).containsExactly(tuple(ruleId, "Eau SWDE"));
+  }
+
+  @Test
   void rulesCitingTypeListsARuleThatAlsoCitesOtherTypes() throws IOException {
     service.createType("Facture", "facture");
     service.createType("Avis", "avis");
@@ -190,6 +201,21 @@ class DefinitionManagementServiceTest {
         "Facture generique", List.of(typeId), "facture", false, "personnes/{habitation}", null, Map.of(), null, List.of(categoryId));
 
     assertThat(service.rulesCitingCategory(categoryId)).containsExactly("Facture generique");
+  }
+
+  @Test
+  void rulesCitingCategoryDetailsReturnsTheFullRuleSoATemplateCanLinkToIt() throws IOException {
+    service.createType("Facture", "facture");
+    service.createCategory("habitation", "#22c55e");
+    String typeId = definitionsStore.current().types().get(0).id();
+    String categoryId = definitionsStore.current().categories().get(0).id();
+    service.createRule(
+        "Facture generique", List.of(typeId), "facture", false, "personnes/{habitation}", null, Map.of(), null, List.of(categoryId));
+    String ruleId = definitionsStore.current().rules().get(0).id();
+
+    assertThat(service.rulesCitingCategoryDetails(categoryId))
+        .extracting(Rule::id, Rule::name)
+        .containsExactly(tuple(ruleId, "Facture generique"));
   }
 
   @Test

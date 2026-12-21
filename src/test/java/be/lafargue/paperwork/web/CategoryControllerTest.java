@@ -17,6 +17,7 @@ import be.lafargue.paperwork.core.definitions.Type;
 import be.lafargue.paperwork.storage.InMemoryDefinitionsStore;
 import be.lafargue.paperwork.storage.InMemoryUsageStore;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -87,6 +88,39 @@ class CategoryControllerTest {
         new Definitions(Definitions.CURRENT_VERSION, List.of(), List.of(), List.of(new Category("habitation", "habitation", "#22c55e", true)), List.of()));
 
     mockMvc.perform(get("/categories/habitation/edit")).andExpect(status().isOk()).andExpect(content().string(containsString("habitation")));
+  }
+
+  @Test
+  void editFormLinksToEachRuleCitingThisCategory() throws Exception {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(new Type("facture", "Facture", List.of("facture"), true)),
+            List.of(
+                new Rule(
+                    "rule-1",
+                    "Facture generique",
+                    List.of("facture"),
+                    null,
+                    "personnes/{habitation}",
+                    null,
+                    Map.of(),
+                    null,
+                    List.of("habitation"),
+                    true)),
+            List.of(new Category("habitation", "habitation", "#22c55e", true)),
+            List.of()));
+
+    mockMvc
+        .perform(get("/categories/habitation/edit"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("Facture generique")))
+        .andExpect(content().string(containsString("/rules/rule-1/edit")));
+  }
+
+  @Test
+  void createFormShowsNoRuleForTheCitingRulesSection() throws Exception {
+    mockMvc.perform(get("/categories/new")).andExpect(status().isOk()).andExpect(content().string(containsString("Aucune règle")));
   }
 
   @Test

@@ -227,6 +227,7 @@ public class TypeController {
     model.addAttribute("forSha256", forSha256);
     model.addAttribute("formAction", typeId == null ? "/types" : "/types/" + typeId + "/update");
     model.addAttribute("validateUrl", typeId == null ? "/types/validate" : "/types/" + typeId + "/validate");
+    model.addAttribute("citingRules", typeId == null ? List.of() : definitions.rulesCitingTypeDetails(typeId));
   }
 
   private void addRows(Model model, String status, boolean neverUsed, boolean inInbox, String view) {

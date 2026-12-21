@@ -13,6 +13,7 @@ import be.lafargue.paperwork.core.definitions.Type;
 import be.lafargue.paperwork.storage.InMemoryDefinitionsStore;
 import be.lafargue.paperwork.storage.InMemoryUsageStore;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -89,6 +90,28 @@ class TypeControllerTest {
     definitionsStore.save(new Definitions(Definitions.CURRENT_VERSION, List.of(new Type("facture", "Facture", List.of("facture"), true))));
 
     mockMvc.perform(get("/types/facture/edit")).andExpect(status().isOk()).andExpect(content().string(containsString("Facture")));
+  }
+
+  @Test
+  void editFormLinksToEachRuleCitingThisType() throws Exception {
+    definitionsStore.save(
+        new Definitions(
+            Definitions.CURRENT_VERSION,
+            List.of(new Type("facture", "Facture", List.of("facture"), true)),
+            List.of(new Rule("rule-1", "Eau SWDE", List.of("facture"), null, "divers/eau", null, Map.of(), null, List.of(), true)),
+            List.of(),
+            List.of()));
+
+    mockMvc
+        .perform(get("/types/facture/edit"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("Eau SWDE")))
+        .andExpect(content().string(containsString("/rules/rule-1/edit")));
+  }
+
+  @Test
+  void createFormShowsNoRuleForTheCitingRulesSection() throws Exception {
+    mockMvc.perform(get("/types/new")).andExpect(status().isOk()).andExpect(content().string(containsString("Aucune règle")));
   }
 
   private void assertCreated() {

@@ -72,8 +72,12 @@ public class DefinitionManagementService {
     replaceType(new Type(id, existing.name(), existing.keywords(), active));
   }
 
+  public List<Rule> rulesCitingTypeDetails(String id) {
+    return rulesWhere(rule -> rule.typeIds().contains(id));
+  }
+
   public List<String> rulesCitingType(String id) {
-    return ruleNamesWhere(rule -> rule.typeIds().contains(id));
+    return rulesCitingTypeDetails(id).stream().map(Rule::name).toList();
   }
 
   public void deleteType(String id) throws IOException {
@@ -133,8 +137,12 @@ public class DefinitionManagementService {
     return definitionsStore.current().tags().stream().filter(tag -> tag.categoryId().equals(categoryId)).map(Tag::name).toList();
   }
 
+  public List<Rule> rulesCitingCategoryDetails(String categoryId) {
+    return rulesWhere(rule -> rule.requestedCategories().contains(categoryId));
+  }
+
   public List<String> rulesCitingCategory(String categoryId) {
-    return ruleNamesWhere(rule -> rule.requestedCategories().contains(categoryId));
+    return rulesCitingCategoryDetails(categoryId).stream().map(Rule::name).toList();
   }
 
   public void deleteCategory(String id) throws IOException {
@@ -429,8 +437,8 @@ public class DefinitionManagementService {
 
   // ---- Shared ----
 
-  private List<String> ruleNamesWhere(java.util.function.Predicate<Rule> predicate) {
-    return definitionsStore.current().rules().stream().filter(predicate).map(Rule::name).toList();
+  private List<Rule> rulesWhere(java.util.function.Predicate<Rule> predicate) {
+    return definitionsStore.current().rules().stream().filter(predicate).toList();
   }
 
   private <T> List<DefinitionRow<T>> rowsOf(List<T> definitions, Function<T, String> idOf) {

@@ -53,8 +53,20 @@
         <input type="hidden" name="returnUrl" th:value="${returnUrl}"/>
         <input type="hidden" name="forSha256" th:if="${forSha256 != null}" th:value="${forSha256}"/>
         <sl:card>
-            <sl:card-content>
+            <sl:card-content class="definition-form-content">
                 <div th:replace="~{web/types/fields :: typeFormFields('type-form')}"></div>
+                <sl:alert>
+                    <sl:alert-title level="3" th:text="#{types_form_rules_title}">Règles qui utilisent ce type</sl:alert-title>
+                    <sl:alert-description>
+                        <span th:if="${citingRules.isEmpty()}" th:text="#{types_form_rules_empty}">Aucune règle.</span>
+                        <ul th:unless="${citingRules.isEmpty()}">
+                            <li th:each="rule : ${citingRules}">
+                                <a th:href="@{/rules/{id}/edit(id=${rule.id()}, returnUrl=@{/types/{id}/edit(id=${typeId})})}"
+                                   th:text="${rule.name()}">Nom de la règle</a>
+                            </li>
+                        </ul>
+                    </sl:alert-description>
+                </sl:alert>
             </sl:card-content>
             <sl:card-footer border>
                 <sl:button th:if="${typeId != null}" variant="outline" type="button"

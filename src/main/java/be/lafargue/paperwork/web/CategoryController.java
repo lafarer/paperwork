@@ -202,6 +202,7 @@ public class CategoryController {
     model.addAttribute("returnUrl", returnUrl);
     model.addAttribute("formAction", categoryId == null ? "/categories" : "/categories/" + categoryId + "/update");
     model.addAttribute("validateUrl", categoryId == null ? "/categories/validate" : "/categories/" + categoryId + "/validate");
+    model.addAttribute("citingRules", categoryId == null ? List.of() : definitions.rulesCitingCategoryDetails(categoryId));
   }
 
   private void addRows(Model model, String status, boolean neverUsed, String view) {

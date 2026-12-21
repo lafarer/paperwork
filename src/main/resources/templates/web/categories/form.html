@@ -71,8 +71,20 @@
     <sl:form id="category-form" th:object="${categoryForm}" method="post" th:action="${formAction}" th:validate="${validateUrl}">
         <input type="hidden" name="returnUrl" th:value="${returnUrl}"/>
         <sl:card>
-            <sl:card-content>
+            <sl:card-content class="definition-form-content">
                 <div th:replace="~{web/categories/fields :: categoryFormFields('category-form')}"></div>
+                <sl:alert>
+                    <sl:alert-title level="3" th:text="#{categories_form_rules_title}">Règles qui utilisent cette catégorie</sl:alert-title>
+                    <sl:alert-description>
+                        <span th:if="${citingRules.isEmpty()}" th:text="#{categories_form_rules_empty}">Aucune règle.</span>
+                        <ul th:unless="${citingRules.isEmpty()}">
+                            <li th:each="rule : ${citingRules}">
+                                <a th:href="@{/rules/{id}/edit(id=${rule.id()}, returnUrl=@{/categories/{id}/edit(id=${categoryId})})}"
+                                   th:text="${rule.name()}">Nom de la règle</a>
+                            </li>
+                        </ul>
+                    </sl:alert-description>
+                </sl:alert>
             </sl:card-content>
             <sl:card-footer border>
                 <sl:button th:if="${categoryId != null}" variant="outline" type="button"
